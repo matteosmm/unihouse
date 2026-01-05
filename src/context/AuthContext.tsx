@@ -1,0 +1,467 @@
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../config/supabase';
+import { User, UserRole } from '../types';
+import { Session, RealtimeChannel } from '@supabase/supabase-js';
+import { registerForPushNotifications, unregisterPushNotifications, sendPushNotification } from '../services/pushNotificationService';
+import { 
+  initializeNotificationSystem, 
+  cleanupRealtimeSubscriptions,
+  processOfflineQueue 
+} from '../services/realtimeNotificationService';
+import {
+  initializeIncomingCallListener,
+  cleanupIncomingCallListener,
+} from '../services/incomingCallService';
+
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  loading: boolean;
+  showWelcomeModal: boolean;
+  setShowWelcomeModal: (show: boolean) => void;
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    university: 'CBU' | 'Northrise',
+    role: UserRole,
+    avatarUrl?: string | null,
+    agentVerification?: {
+      studentNumber: string;
+      portalPassword: string;
+      mobileLine: string;
+    } | null
+  ) => Promise<void>;
+  signOut: () => Promise<void>;
+  updateProfile: (updates: {
+    full_name?: string;
+    phone?: string | null;
+    university?: 'CBU' | 'Northrise';
+    avatar_url?: string | null;
+  }) => Promise<void>;
+  refreshUserProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+  const notificationsInitializedRef = useRef(false);
+  const initializedForUserRef = useRef<string | null>(null);
+  const profileChannelRef = useRef<RealtimeChannel | null>(null);
+  const profileChannelUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Initialize auth state
+    initializeAuth();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      setSession(session);
+      if (session) {
+        // Store minimal session data for auto-login (avoid SecureStore size limit)
+        try {
+          await AsyncStorage.setItem('user_session', JSON.stringify({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+          }));
+        } catch (e) {
+          console.warn('Failed to store session:', e);
+        }
+        fetchUserProfile(session.user.id);
+      } else {
+        // Clear stored session on logout
+        await AsyncStorage.removeItem('user_session');
+        setUser(null);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      if (profileChannelRef.current) {
+        void supabase.removeChannel(profileChannelRef.current);
+        profileChannelRef.current = null;
+        profileChannelUserRef.current = null;
+      }
+    };
+  }, []);
+
+  const subscribeToProfileChanges = async (userId: string) => {
+    if (!userId) return;
+
+    if (profileChannelUserRef.current === userId && profileChannelRef.current) {
+      return;
+    }
+
+    if (profileChannelRef.current) {
+      await supabase.removeChannel(profileChannelRef.current);
+      profileChannelRef.current = null;
+      profileChannelUserRef.current = null;
+    }
+
+    const channel = supabase
+      .channel(`users:profile:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'users',
+          filter: `id=eq.${userId}`,
+        },
+        (payload) => {
+          if (payload?.new) {
+            setUser(payload.new as User);
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log('Profile channel status:', status);
+      });
+
+    profileChannelRef.current = channel;
+    profileChannelUserRef.current = userId;
+  };
+
+  const initializeAuth = async () => {
+    try {
+      // Add a timeout to prevent hanging indefinitely
+      const timeoutPromise = new Promise<void>((_, reject) => {
+        setTimeout(() => reject(new Error('Auth initialization timeout')), 10000);
+      });
+
+      const authPromise = async () => {
+        // Check for stored session first
+        const storedSession = await AsyncStorage.getItem('user_session');
+        
+        if (storedSession) {
+          try {
+            const parsedSession = JSON.parse(storedSession);
+            // Verify session is still valid
+            const { data: { session }, error } = await supabase.auth.setSession({
+              access_token: parsedSession.access_token,
+              refresh_token: parsedSession.refresh_token,
+            });
+
+            if (session && !error) {
+              setSession(session);
+              await fetchUserProfile(session.user.id);
+              return;
+            } else if (error) {
+              // Clear invalid session
+              console.log('Stored session invalid, clearing:', error.message);
+              await AsyncStorage.removeItem('user_session');
+              await AsyncStorage.removeItem('remember_me');
+            }
+          } catch (parseError) {
+            console.warn('Failed to parse stored session:', parseError);
+            await AsyncStorage.removeItem('user_session');
+          }
+        }
+
+        // Fallback to checking active session
+        const { data: { session } } = await supabase.auth.getSession();
+        setSession(session);
+        if (session) {
+          await fetchUserProfile(session.user.id);
+        } else {
+          setLoading(false);
+        }
+      };
+
+      await Promise.race([authPromise(), timeoutPromise]);
+    } catch (error) {
+      console.error('Error initializing auth:', error);
+      // Clear potentially corrupted session data
+      await AsyncStorage.removeItem('user_session');
+      setLoading(false);
+    }
+  };
+
+  const refreshUserProfile = async () => {
+    if (session?.user?.id) {
+      await fetchUserProfile(session.user.id);
+    }
+  };
+
+  const updateProfile = async (updates: {
+    full_name?: string;
+    phone?: string | null;
+    university?: 'CBU' | 'Northrise';
+    avatar_url?: string | null;
+  }) => {
+    if (!user) {
+      throw new Error('No authenticated user');
+    }
+
+    const payload = {
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('users')
+      .update(payload)
+      .eq('id', user.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    setUser(data as User);
+  };
+
+  const fetchUserProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        await subscribeToProfileChanges(data.id);
+
+        const pushToken = await registerForPushNotifications(data.id, data.push_token ?? null);
+        const mergedUser = {
+          ...data,
+          push_token: pushToken ?? data.push_token ?? null,
+        } as User;
+
+        setUser(mergedUser);
+
+        const userChanged = initializedForUserRef.current && initializedForUserRef.current !== mergedUser.id;
+
+        if (userChanged) {
+          await cleanupRealtimeSubscriptions();
+          notificationsInitializedRef.current = false;
+        }
+
+        if (!notificationsInitializedRef.current) {
+          await initializeNotificationSystem(mergedUser.id, {
+            onNotificationReceived: (notification) => {
+              console.log('Real-time notification received:', notification);
+              // Notification will be shown automatically by the service
+            },
+            onMessageReceived: (message) => {
+              console.log('Real-time message received:', message);
+              // Message notification will be shown automatically
+            },
+          });
+          
+          // Initialize incoming call listener
+          await initializeIncomingCallListener(mergedUser.id);
+          
+          notificationsInitializedRef.current = true;
+          initializedForUserRef.current = mergedUser.id;
+        } else {
+          await processOfflineQueue();
+        }
+
+        // Check if user has seen welcome modal
+        if (!mergedUser.has_seen_welcome) {
+          setShowWelcomeModal(true);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signIn = async (email: string, password: string, rememberMe: boolean = true) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    
+    if (error) throw error;
+
+    // Store session if remember me is enabled
+    if (rememberMe && data.session) {
+      await AsyncStorage.setItem('user_session', JSON.stringify({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      }));
+      await AsyncStorage.setItem('remember_me', 'true');
+    } else {
+      await AsyncStorage.removeItem('user_session');
+      await AsyncStorage.setItem('remember_me', 'false');
+    }
+  };
+
+  const signUp = async (
+    email: string,
+    password: string,
+    fullName: string,
+    university: 'CBU' | 'Northrise',
+    role: UserRole,
+    avatarUrl?: string | null,
+    agentVerification?: {
+      studentNumber: string;
+      portalPassword: string;
+      mobileLine: string;
+    } | null
+  ) => {
+    const isAgent = role === 'agent';
+    const trialEndsAt = new Date();
+    if (isAgent) {
+      // 5 months trial period for agents
+      trialEndsAt.setMonth(trialEndsAt.getMonth() + 5);
+    }
+
+    const metadata: Record<string, any> = {
+      full_name: fullName,
+      university,
+      role,
+      avatar_url: avatarUrl ?? null,
+      can_upload_marketplace: role === 'admin' || role === 'agent',
+      marketplace_permission_requested: false,
+      agent_trial_ends_at: isAgent ? trialEndsAt.toISOString() : null,
+      agent_subscription_status: isAgent ? 'trial' : null,
+      agent_subscription_plan: isAgent ? 'weekly' : null,
+      agent_subscription_renew_at: isAgent ? trialEndsAt.toISOString() : null,
+    };
+
+    if (isAgent && agentVerification) {
+      metadata.agent_verification = {
+        student_number: agentVerification.studentNumber,
+        portal_password: agentVerification.portalPassword,
+        mobile_line: agentVerification.mobileLine,
+      };
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: metadata,
+      },
+    });
+
+    if (error) throw error;
+
+    if (data.user) {
+      // Create user profile
+      const { data: profileData, error: profileError } = await supabase.from('users').insert({
+        id: data.user.id,
+        email,
+        full_name: fullName,
+        university,
+        role,
+        avatar_url: avatarUrl ?? null,
+        can_upload_marketplace: role === 'admin' || role === 'agent',
+        marketplace_permission_requested: false,
+        agent_trial_ends_at: isAgent ? trialEndsAt.toISOString() : null,
+        agent_subscription_status: isAgent ? 'trial' : null,
+        agent_subscription_plan: isAgent ? 'weekly' : null,
+        agent_subscription_renew_at: isAgent ? trialEndsAt.toISOString() : null,
+      }).select().single();
+
+      if (profileError) throw profileError;
+
+      if (isAgent && agentVerification && profileData) {
+        const { studentNumber, portalPassword, mobileLine } = agentVerification;
+
+        await supabase.from('agent_verification_requests').insert({
+          user_id: profileData.id,
+          student_number: studentNumber,
+          portal_password: portalPassword,
+          mobile_line: mobileLine,
+          status: 'pending',
+        });
+      }
+
+      // Notify admins about new user registration
+      try {
+        const { data: admins } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'admin');
+
+        if (admins && admins.length > 0) {
+          for (const admin of admins) {
+            // Create in-app notification
+            await supabase.rpc('create_notification', {
+              p_user_id: admin.id,
+              p_type: 'new_user',
+              p_title: 'New User Registration',
+              p_message: `${fullName} (${role}) has joined UniHouse from ${university}`,
+              p_data: { user_id: data.user.id, role, university },
+            });
+            
+            // Send push notification
+            await sendPushNotification(
+              admin.id,
+              '🎉 New User Registration',
+              `${fullName} (${role}) has joined UniHouse from ${university}`,
+              { type: 'new_user', user_id: data.user.id, role, university }
+            );
+          }
+        }
+      } catch (notifyError) {
+        console.warn('Failed to notify admins about new user:', notifyError);
+      }
+    }
+  };
+
+  const signOut = async () => {
+    // Cleanup real-time subscriptions
+    await cleanupRealtimeSubscriptions();
+    await cleanupIncomingCallListener();
+    notificationsInitializedRef.current = false;
+    initializedForUserRef.current = null;
+    if (profileChannelRef.current) {
+      await supabase.removeChannel(profileChannelRef.current);
+      profileChannelRef.current = null;
+      profileChannelUserRef.current = null;
+    }
+    
+    // Unregister push notifications
+    if (user) {
+      await unregisterPushNotifications(user.id);
+    }
+    
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    
+    // Clear stored session
+    await AsyncStorage.removeItem('user_session');
+    await AsyncStorage.removeItem('remember_me');
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        loading,
+        showWelcomeModal,
+        setShowWelcomeModal,
+        signIn,
+        signUp,
+        signOut,
+        updateProfile,
+        refreshUserProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

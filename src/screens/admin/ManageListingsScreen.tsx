@@ -1,0 +1,249 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  RefreshControl,
+  Alert,
+  Image,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import { supabase } from '../../config/supabase';
+import { Listing } from '../../types';
+import { colors, typography, spacing } from '../../theme';
+
+export const ManageListingsScreen = ({ navigation }: any) => {
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    fetchListings();
+  }, []);
+
+  const fetchListings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setListings(data || []);
+    } catch (error) {
+      console.error('Error fetching listings:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const toggleAvailability = async (listing: Listing) => {
+    try {
+      const { error } = await supabase
+        .from('listings')
+        .update({ available: !listing.available })
+        .eq('id', listing.id);
+
+      if (error) throw error;
+      fetchListings();
+    } catch (error: any) {
+      Alert.alert('Error', error.message);
+    }
+  };
+
+  const deleteListing = async (id: string) => {
+    Alert.alert(
+      'Delete Listing',
+      'Are you sure you want to delete this listing?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const { error } = await supabase
+                .from('listings')
+                .delete()
+                .eq('id', id);
+
+              if (error) throw error;
+              fetchListings();
+            } catch (error: any) {
+              Alert.alert('Error', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const renderListing = ({ item }: { item: Listing }) => (
+    <View style={styles.listingCard}>
+      <Image source={{ uri: item.images[0] }} style={styles.listingImage} />
+      <View style={styles.listingInfo}>
+        <Text style={styles.listingTitle} numberOfLines={1}>{item.title}</Text>
+        <Text style={styles.listingLocation}>{item.location}</Text>
+        <Text style={styles.listingPrice}>K{item.price}/month</Text>
+        <View style={styles.statusBadge}>
+          <View style={[styles.statusDot, { backgroundColor: item.available ? colors.success : colors.error }]} />
+          <Text style={styles.statusText}>{item.available ? 'Available' : 'Unavailable'}</Text>
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: item.available ? colors.warning : colors.success }]}
+          onPress={() => toggleAvailability(item)}
+        >
+          <Ionicons name={item.available ? 'pause' : 'play'} size={18} color={colors.white} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: colors.error }]}
+          onPress={() => deleteListing(item.id)}
+        >
+          <Ionicons name="trash" size={18} color={colors.white} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={24} color={colors.black} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Manage Listings</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('AddListing')}>
+          <Ionicons name="add-circle" size={24} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        data={listings}
+        renderItem={renderListing}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => {
+            setRefreshing(true);
+            fetchListings();
+          }} />
+        }
+        ListEmptyComponent={
+          !loading ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="home-outline" size={64} color={colors.lightGray} />
+              <Text style={styles.emptyText}>No listings found</Text>
+            </View>
+          ) : null
+        }
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.backgroundGray,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing['2xl'],
+    paddingBottom: spacing.md,
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderGray,
+  },
+  headerTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    color: colors.black,
+  },
+  listContent: {
+    padding: spacing.lg,
+  },
+  listingCard: {
+    flexDirection: 'row',
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    marginBottom: spacing.md,
+    overflow: 'hidden',
+    elevation: 2,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  listingImage: {
+    width: 100,
+    height: 100,
+  },
+  listingInfo: {
+    flex: 1,
+    padding: spacing.md,
+  },
+  listingTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.black,
+    marginBottom: spacing.xs,
+  },
+  listingLocation: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    marginBottom: spacing.xs,
+  },
+  listingPrice: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    color: colors.primary,
+    marginBottom: spacing.xs,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: typography.xs,
+    color: colors.darkGray,
+  },
+  actions: {
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    gap: spacing.sm,
+  },
+  actionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing['3xl'],
+  },
+  emptyText: {
+    fontSize: typography.lg,
+    fontWeight: typography.semibold,
+    color: colors.darkGray,
+    marginTop: spacing.md,
+  },
+});

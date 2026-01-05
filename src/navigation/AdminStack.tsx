@@ -1,0 +1,53 @@
+import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
+import { AdminTabs } from './AdminTabs';
+import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
+import { ManageBookingsScreen } from '../screens/admin/ManageBookingsScreen';
+import { ManageMarketplaceScreen } from '../screens/admin/ManageMarketplaceScreen';
+import { ManageStudentsScreen } from '../screens/admin/ManageStudentsScreen';
+import { AddListingScreen } from '../screens/admin/AddListingScreen';
+import { AddMarketplaceItemScreen } from '../screens/admin/AddMarketplaceItemScreen';
+import { ManagePaymentsScreen } from '../screens/admin/ManagePaymentsScreen';
+import { AdminSupportDashboardScreen } from '../screens/admin/AdminSupportDashboardScreen';
+import { AdminSupportChatScreen } from '../screens/admin/AdminSupportChatScreen';
+import { AdminNoticeScreen } from '../screens/admin/AdminNoticeScreen';
+import { EditListingScreen } from '../screens/admin/EditListingScreen';
+import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
+import { ManageHomeAdsScreen } from '../screens/admin/ManageHomeAdsScreen';
+import { NotificationScreen } from '../screens/NotificationScreen';
+import { AdminPhoneBookScreen } from '../screens/admin/AdminPhoneBookScreen';
+import { TestNotificationsScreen } from '../screens/admin/TestNotificationsScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
+import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVerificationsScreen';
+import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+
+const Stack = createStackNavigator();
+
+export const AdminStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="AdminTabs" component={AdminTabs} />
+      <Stack.Screen name="ManageListings" component={ManageListingsScreen} />
+      <Stack.Screen name="ManageBookings" component={ManageBookingsScreen} />
+      <Stack.Screen name="ManageMarketplace" component={ManageMarketplaceScreen} />
+      <Stack.Screen name="ManageStudents" component={ManageStudentsScreen} />
+      <Stack.Screen name="AddListing" component={AddListingScreen} />
+      <Stack.Screen name="EditListing" component={EditListingScreen} />
+      <Stack.Screen name="AddMarketplaceItem" component={AddMarketplaceItemScreen} />
+      <Stack.Screen name="ManagePayments" component={ManagePaymentsScreen} />
+      <Stack.Screen name="AdminSupportDashboard" component={AdminSupportDashboardScreen} />
+      <Stack.Screen name="AdminSupportChat" component={AdminSupportChatScreen} />
+      <Stack.Screen name="AdminNotice" component={AdminNoticeScreen} />
+      <Stack.Screen name="UploadAd" component={UploadAdScreen} />
+      <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
+      <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="AdminPhoneBook" component={AdminPhoneBookScreen} />
+      <Stack.Screen name="TestNotifications" component={TestNotificationsScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
+      <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+    </Stack.Navigator>
+  );
+};

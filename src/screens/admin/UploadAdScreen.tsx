@@ -1,0 +1,364 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../config/supabase';
+import { uploadAdvertisementMedia } from '../../services/imageUploadService';
+import { Input } from '../../components/Input';
+import { Button } from '../../components/Button';
+import { colors, typography, spacing, gradients } from '../../theme';
+import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+
+export const UploadAdScreen = ({ navigation }: any) => {
+  const { user } = useAuth();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [mediaUri, setMediaUri] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const canUpload = canAgentUpload(user);
+  const trialStatus = getTrialStatusInfo(user);
+
+  const pickMedia = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.All,
+        allowsEditing: false, // Disable editing to prevent memory issues
+        quality: 0.7, // Lower quality to reduce file size
+        videoMaxDuration: 30, // Limit video to 30 seconds
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        
+        // Check file size (limit to 20MB for better performance)
+        if (asset.fileSize && asset.fileSize > 20 * 1024 * 1024) {
+          Alert.alert(
+            'File Too Large',
+            'Please select a file smaller than 20MB. For videos, try recording a shorter clip or use a compression app.',
+            [{ text: 'OK' }]
+          );
+          return;
+        }
+        
+        setMediaUri(asset.uri);
+      }
+    } catch (error: any) {
+      console.error('Error picking media:', error);
+      Alert.alert('Error', 'Failed to select media. Please try again.');
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!user) {
+      Alert.alert('Error', 'You must be logged in to upload an advertisement');
+      return;
+    }
+
+    // Check if agent can upload (only applies to agents, admins are not affected)
+    if (user.role === 'agent' && !canUpload) {
+      if (trialStatus.trialEnded) {
+        Alert.alert(
+          'Trial Ended',
+          trialStatus.message,
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+            },
+            {
+              text: 'Subscribe',
+              onPress: () => navigation.navigate('AgentBilling'),
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Upload Restricted',
+          'Your account does not have permission to upload advertisements. Contact support for assistance.'
+        );
+      }
+      return;
+    }
+
+    if (!title.trim()) {
+      Alert.alert('Error', 'Please enter a title for the advertisement');
+      return;
+    }
+
+    if (!mediaUri) {
+      Alert.alert('Error', 'Please select an image or video to upload');
+      return;
+    }
+
+    setLoading(true);
+    setUploading(true);
+
+    try {
+      // Upload with error handling
+      const uploadedUrl = await uploadAdvertisementMedia(mediaUri, user.id);
+      
+      if (!uploadedUrl) {
+        throw new Error('Upload failed - no URL returned');
+      }
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+
+      const { error } = await supabase.from('home_ads').insert({
+        user_id: user.id,
+        title: title.trim(),
+        description: description.trim() || null,
+        media_url: uploadedUrl,
+        media_type: 'image',
+        link_url: linkUrl.trim() || null,
+        status: 'approved',
+        payment_status: 'verified',
+        payment_amount: 0,
+        approved_by: user.id,
+        approved_at: new Date().toISOString(),
+        expires_at: expiresAt.toISOString(),
+        views: 0,
+        clicks: 0,
+      });
+
+      if (error) throw error;
+
+      Alert.alert('Success', 'Advertisement uploaded successfully!', [
+        {
+          text: 'OK',
+          onPress: () => navigation.goBack(),
+        },
+      ]);
+    } catch (error: any) {
+      console.error('Error uploading advertisement:', error);
+      Alert.alert('Error', error.message || 'Failed to upload advertisement');
+    } finally {
+      setUploading(false);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <LinearGradient colors={gradients.primary} style={styles.header}>
+        <View style={styles.headerContent}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Ionicons name="arrow-back" size={24} color={colors.white} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Upload Home Ad</Text>
+          <View style={{ width: 24 }} />
+        </View>
+      </LinearGradient>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.infoCard}>
+          <Ionicons name="information-circle" size={24} color={colors.primary} />
+          <Text style={styles.infoText}>
+            Upload an advertisement to the home screen. Ads remain active for 30 days and
+            are visible immediately.
+          </Text>
+        </View>
+
+        <Input
+          label="Title *"
+          placeholder="e.g., Student Discount Week"
+          value={title}
+          onChangeText={setTitle}
+        />
+
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Description</Text>
+          <Input
+            placeholder="Describe the promotion or advert details..."
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            numberOfLines={4}
+            style={styles.textArea}
+          />
+        </View>
+
+        <Input
+          label="Link (optional)"
+          placeholder="https://..."
+          value={linkUrl}
+          onChangeText={setLinkUrl}
+          autoCapitalize="none"
+        />
+
+        <View style={styles.mediaSection}>
+          <Text style={styles.label}>Advertisement Media (Image or Video) *</Text>
+
+          {mediaUri ? (
+            <View style={styles.mediaPreview}>
+              {mediaUri.includes('.mp4') || mediaUri.includes('.mov') ? (
+                <View style={[styles.previewImage, { backgroundColor: colors.darkGray, justifyContent: 'center', alignItems: 'center' }]}>
+                  <Ionicons name="videocam" size={64} color={colors.white} />
+                  <Text style={{ color: colors.white, marginTop: spacing.sm }}>Video Selected</Text>
+                </View>
+              ) : (
+                <Image source={{ uri: mediaUri }} style={styles.previewImage} />
+              )}
+              <TouchableOpacity
+                style={styles.removeButton}
+                onPress={() => setMediaUri(null)}
+              >
+                <Ionicons name="close-circle" size={28} color={colors.error} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.uploadButton} onPress={pickMedia}>
+              <Ionicons name="cloud-upload" size={48} color={colors.primary} />
+              <Text style={styles.uploadText}>Select Image or Video</Text>
+              <Text style={styles.uploadHint}>Images: PNG/JPG | Videos: MP4/MOV (Max 50MB)</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {uploading && (
+          <View style={styles.uploadingIndicator}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.uploadingText}>Uploading advertisement...</Text>
+          </View>
+        )}
+
+        <Button
+          title="Publish Advertisement"
+          onPress={handleSubmit}
+          loading={loading}
+          disabled={loading}
+          style={styles.submitButton}
+        />
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.backgroundGray,
+  },
+  header: {
+    paddingTop: spacing['3xl'],
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    color: colors.white,
+  },
+  content: {
+    flex: 1,
+    padding: spacing.lg,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+    alignItems: 'center',
+  },
+  infoText: {
+    flex: 1,
+    fontSize: typography.sm,
+    color: colors.gray,
+    lineHeight: 20,
+  },
+  inputGroup: {
+    marginVertical: spacing.md,
+  },
+  label: {
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+    color: colors.black,
+    marginBottom: spacing.xs,
+  },
+  textArea: {
+    height: 120,
+    textAlignVertical: 'top',
+  },
+  mediaSection: {
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  uploadButton: {
+    height: 220,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  uploadText: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.primary,
+    marginTop: spacing.md,
+  },
+  uploadHint: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    marginTop: spacing.xs,
+  },
+  mediaPreview: {
+    position: 'relative',
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+  },
+  previewImage: {
+    width: '100%',
+    height: 260,
+  },
+  removeButton: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    backgroundColor: colors.white,
+    borderRadius: 16,
+  },
+  uploadingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  uploadingText: {
+    fontSize: typography.base,
+    color: colors.darkGray,
+  },
+  submitButton: {
+    marginBottom: spacing['2xl'],
+  },
+});

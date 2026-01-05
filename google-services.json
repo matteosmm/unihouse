@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "99548610288",
+    "project_id": "unihouse-b6066",
+    "storage_bucket": "unihouse-b6066.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:99548610288:android:4cfa5574344df7ca8d8c35",
+        "android_client_info": {
+          "package_name": "com.unihome.unihouse"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwv99wHKd5CO2Kgbq2gxGin8DvFBpbgOk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

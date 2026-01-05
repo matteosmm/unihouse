@@ -1,0 +1,64 @@
+import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
+import { AgentTabs } from './AgentTabs';
+import { AgentAddListingScreen } from '../screens/agent/AgentAddListingScreen';
+import { AgentManageListingsScreen } from '../screens/agent/AgentManageListingsScreen';
+import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen';
+import { AgentPaywallSettingsScreen } from '../screens/agent/AgentPaywallSettingsScreen';
+import { AgentBillingScreen } from '../screens/agent/AgentBillingScreen';
+import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsScreen';
+import { AgentSupportChatScreen } from '../screens/agent/AgentSupportChatScreen';
+import { ManageBookingsScreen } from '../screens/admin/ManageBookingsScreen';
+import { EditListingScreen } from '../screens/admin/EditListingScreen';
+import { AddMarketplaceItemScreen } from '../screens/student/AddMarketplaceItemScreen';
+import { ApplyAdvertisingScreen } from '../screens/student/ApplyAdvertisingScreen';
+import { NotificationScreen } from '../screens/NotificationScreen';
+import { MarketplaceDetailScreen } from '../screens/student/MarketplaceDetailScreen';
+import { AdvertisementDetailScreen } from '../screens/student/AdvertisementDetailScreen';
+import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
+import { ChatScreen } from '../screens/student/ChatScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
+import { UserReviewsScreen } from '../screens/UserReviewsScreen';
+import { RateSellerScreen } from '../screens/student/RateSellerScreen';
+import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
+import { VideoCallScreen } from '../screens/VideoCallScreen';
+import { ActiveCallScreen } from '../screens/ActiveCallScreen';
+import { IncomingCallScreen } from '../screens/IncomingCallScreen';
+import { ZegoCallScreen } from '../screens/ZegoCallScreen';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+
+const Stack = createStackNavigator();
+
+export const AgentStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="AgentTabs" component={AgentTabs} />
+      <Stack.Screen name="AgentManageListings" component={AgentManageListingsScreen} />
+      <Stack.Screen name="AgentAddListing" component={AgentAddListingScreen} />
+      <Stack.Screen name="AgentSupportChat" component={AgentSupportChatScreen} />
+      <Stack.Screen name="AgentPaywallSettings" component={AgentPaywallSettingsScreen} />
+      <Stack.Screen name="AgentBilling" component={AgentBillingScreen} />
+      {/* TODO: replace admin screens with agent-specific variants */}
+      <Stack.Screen name="AgentMarketplace" component={AgentMarketplaceScreen} />
+      <Stack.Screen name="AgentAdvertisements" component={AgentAdvertisementsScreen} />
+      <Stack.Screen name="UploadAd" component={UploadAdScreen} />
+      <Stack.Screen name="AgentAddMarketplaceItem" component={AddMarketplaceItemScreen} />
+      <Stack.Screen name="ApplyAdvertising" component={ApplyAdvertisingScreen} />
+      <Stack.Screen name="AgentManageBookings" component={ManageBookingsScreen} />
+      <Stack.Screen name="AgentEditListing" component={EditListingScreen} />
+      <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="AgentMarketplaceDetail" component={MarketplaceDetailScreen} />
+      <Stack.Screen name="AgentAdvertisementDetail" component={AdvertisementDetailScreen} />
+      <Stack.Screen name="Chat" component={ChatScreen} />
+      <Stack.Screen name="VideoCall" component={VideoCallScreen} />
+      <Stack.Screen name="ActiveCall" component={ActiveCallScreen} />
+      <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
+      <Stack.Screen name="ZegoCall" component={ZegoCallScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="RateSeller" component={RateSellerScreen} />
+      <Stack.Screen name="UserReviews" component={UserReviewsScreen} />
+      <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+    </Stack.Navigator>
+  );
+};
