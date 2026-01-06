@@ -12,7 +12,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -65,8 +65,8 @@ export const LoginScreen = ({ navigation }: any) => {
 
   const loadPreferences = async () => {
     try {
-      const rememberMePref = await SecureStore.getItemAsync('remember_me');
-      const termsAgreed = await SecureStore.getItemAsync('terms_agreed');
+      const rememberMePref = await AsyncStorage.getItem('remember_me');
+      const termsAgreed = await AsyncStorage.getItem('terms_agreed');
       
       if (rememberMePref !== null) {
         setRememberMe(rememberMePref === 'true');
@@ -105,8 +105,8 @@ export const LoginScreen = ({ navigation }: any) => {
   const handleTermsChange = async (newValue: boolean) => {
     setAgreeToTerms(newValue);
     try {
-      // Save terms agreement to secure storage
-      await SecureStore.setItemAsync('terms_agreed', newValue.toString());
+      // Save terms agreement to AsyncStorage
+      await AsyncStorage.setItem('terms_agreed', newValue.toString());
     } catch (error) {
       console.error('Error saving terms preference:', error);
     }

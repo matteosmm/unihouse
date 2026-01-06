@@ -70,6 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             access_token: session.access_token,
             refresh_token: session.refresh_token,
           }));
+          // Store user ID for push notification routing when app is closed
+          await AsyncStorage.setItem('logged_in_user_id', session.user.id);
         } catch (e) {
           console.warn('Failed to store session:', e);
         }
@@ -77,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         // Clear stored session on logout
         await AsyncStorage.removeItem('user_session');
+        await AsyncStorage.removeItem('logged_in_user_id');
         setUser(null);
         setLoading(false);
       }
@@ -137,10 +140,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       const authPromise = async () => {
-        // Check for stored session first
+        // Check remember_me preference first
+        const rememberMe = await AsyncStorage.getItem('remember_me');
+        
+        // Check for stored session
         const storedSession = await AsyncStorage.getItem('user_session');
         
-        if (storedSession) {
+        if (storedSession && rememberMe !== 'false') {
           try {
             const parsedSession = JSON.parse(storedSession);
             // Verify session is still valid
@@ -151,6 +157,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             if (session && !error) {
               setSession(session);
+              // Update stored user ID for push notifications
+              await AsyncStorage.setItem('logged_in_user_id', session.user.id);
               await fetchUserProfile(session.user.id);
               return;
             } else if (error) {
@@ -158,17 +166,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               console.log('Stored session invalid, clearing:', error.message);
               await AsyncStorage.removeItem('user_session');
               await AsyncStorage.removeItem('remember_me');
+              await AsyncStorage.removeItem('logged_in_user_id');
             }
           } catch (parseError) {
             console.warn('Failed to parse stored session:', parseError);
             await AsyncStorage.removeItem('user_session');
+            await AsyncStorage.removeItem('logged_in_user_id');
           }
+        } else if (rememberMe === 'false') {
+          // User chose not to remember, clear session data
+          await AsyncStorage.removeItem('user_session');
+          await AsyncStorage.removeItem('logged_in_user_id');
         }
 
         // Fallback to checking active session
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
         if (session) {
+          await AsyncStorage.setItem('logged_in_user_id', session.user.id);
           await fetchUserProfile(session.user.id);
         } else {
           setLoading(false);
@@ -180,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Error initializing auth:', error);
       // Clear potentially corrupted session data
       await AsyncStorage.removeItem('user_session');
+      await AsyncStorage.removeItem('logged_in_user_id');
       setLoading(false);
     }
   };
@@ -285,16 +301,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     if (error) throw error;
 
-    // Store session if remember me is enabled
-    if (rememberMe && data.session) {
+    // Always store session for push notifications to work when app is closed
+    // The rememberMe flag controls whether we auto-login on app restart
+    if (data.session) {
       await AsyncStorage.setItem('user_session', JSON.stringify({
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
       }));
-      await AsyncStorage.setItem('remember_me', 'true');
-    } else {
-      await AsyncStorage.removeItem('user_session');
-      await AsyncStorage.setItem('remember_me', 'false');
+      await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
+      
+      // Store user ID for push notification routing when app is closed
+      await AsyncStorage.setItem('logged_in_user_id', data.session.user.id);
     }
   };
 
@@ -433,9 +450,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     
-    // Clear stored session
+    // Clear all stored session data
     await AsyncStorage.removeItem('user_session');
     await AsyncStorage.removeItem('remember_me');
+    await AsyncStorage.removeItem('logged_in_user_id');
   };
 
   return (
