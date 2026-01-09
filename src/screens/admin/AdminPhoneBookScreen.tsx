@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { LandlordContact } from '../../types';
 import {
   getLandlordContacts,
@@ -26,8 +27,9 @@ import {
 import { colors, gradients, spacing, typography } from '../../theme';
 
 export const AdminPhoneBookScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [contacts, setContacts] = useState<LandlordContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,7 +47,7 @@ export const AdminPhoneBookScreen = () => {
   });
 
   const fetchContacts = useCallback(async () => {
-    if (!user?.role === 'admin') return;
+    if (user?.role !== 'admin') return;
 
     try {
       setLoading(true);
@@ -194,10 +196,10 @@ export const AdminPhoneBookScreen = () => {
   };
 
   const renderContact = ({ item }: { item: LandlordContact }) => (
-    <View style={styles.contactCard}>
+    <View style={[styles.contactCard, { backgroundColor: theme.card }]}>
       <View style={styles.contactHeader}>
         <View style={styles.contactInfo}>
-          <Text style={styles.contactName}>{item.name}</Text>
+          <Text style={[styles.contactName, { color: theme.text }]}>{item.name}</Text>
           {item.location && (
             <Text style={styles.contactLocation}>{item.location}</Text>
           )}
@@ -257,7 +259,7 @@ export const AdminPhoneBookScreen = () => {
           {editingContact ? 'Edit Contact' : 'Add New Contact'}
         </Text>
         <TouchableOpacity onPress={resetForm}>
-          <Ionicons name="close" size={24} color={colors.text} />
+          <Ionicons name="close" size={24} color={theme.text} />
         </TouchableOpacity>
       </View>
 
@@ -354,14 +356,15 @@ export const AdminPhoneBookScreen = () => {
         </View>
       </LinearGradient>
 
-      <View style={styles.content}>
+      <View style={[styles.content, { backgroundColor: theme.background }]}>
         {!showAddForm && (
           <>
-            <View style={styles.searchContainer}>
-              <Ionicons name="search" size={20} color={colors.textSecondary} style={styles.searchIcon} />
+            <View style={[styles.searchContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Ionicons name="search" size={20} color={theme.textSecondary} style={styles.searchIcon} />
               <TextInput
-                style={styles.searchInput}
+                style={[styles.searchInput, { color: theme.text }]}
                 placeholder="Search contacts..."
+                placeholderTextColor={theme.textSecondary}
                 value={searchQuery}
                 onChangeText={(value) => {
                   setSearchQuery(value);
@@ -395,9 +398,9 @@ export const AdminPhoneBookScreen = () => {
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Ionicons name="people-outline" size={56} color={colors.lightGray} />
-                <Text style={styles.emptyTitle}>No contacts yet</Text>
-                <Text style={styles.emptyMessage}>
+                <Ionicons name="people-outline" size={56} color={theme.textTertiary} />
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>No contacts yet</Text>
+                <Text style={[styles.emptyMessage, { color: theme.textSecondary }]}>
                   Add landlord contacts to build your phone book database.
                 </Text>
               </View>
@@ -465,7 +468,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: typography.base,
-    color: colors.text,
+    color: colors.black,
   },
   addButton: {
     flexDirection: 'row',
@@ -516,12 +519,12 @@ const styles = StyleSheet.create({
   contactName: {
     fontSize: typography.lg,
     fontWeight: typography.semibold,
-    color: colors.text,
+    color: colors.black,
     marginBottom: spacing.xs,
   },
   contactLocation: {
     fontSize: typography.sm,
-    color: colors.textSecondary,
+    color: colors.gray,
   },
   contactActions: {
     flexDirection: 'row',
@@ -539,7 +542,7 @@ const styles = StyleSheet.create({
   },
   phoneNumber: {
     fontSize: typography.base,
-    color: colors.text,
+    color: colors.black,
     fontWeight: typography.medium,
   },
   detailRow: {
@@ -549,7 +552,7 @@ const styles = StyleSheet.create({
   },
   detailText: {
     fontSize: typography.sm,
-    color: colors.textSecondary,
+    color: colors.gray,
   },
   notesRow: {
     flexDirection: 'row',
@@ -558,7 +561,7 @@ const styles = StyleSheet.create({
   },
   notesText: {
     fontSize: typography.sm,
-    color: colors.textSecondary,
+    color: colors.gray,
     flex: 1,
     lineHeight: 18,
   },
@@ -577,7 +580,7 @@ const styles = StyleSheet.create({
   formTitle: {
     fontSize: typography.xl,
     fontWeight: typography.bold,
-    color: colors.text,
+    color: colors.black,
   },
   formContent: {
     flex: 1,
@@ -590,7 +593,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: spacing.md,
     fontSize: typography.base,
-    color: colors.text,
+    color: colors.black,
     backgroundColor: colors.white,
   },
   textArea: {
@@ -638,13 +641,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: typography.xl,
     fontWeight: typography.bold,
-    color: colors.text,
+    color: colors.black,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
   emptyMessage: {
     fontSize: typography.base,
-    color: colors.textSecondary,
+    color: colors.gray,
     textAlign: 'center',
     lineHeight: 22,
   },

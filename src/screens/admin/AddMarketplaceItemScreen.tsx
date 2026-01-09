@@ -15,11 +15,13 @@ import { Picker } from '@react-native-picker/picker';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { colors, typography, spacing } from '../../theme';
 
 export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -77,13 +79,13 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Add Marketplace Item</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Add Marketplace Item</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -96,7 +98,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Description *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Description *</Text>
           <Input
             placeholder="Describe the item..."
             value={description}
@@ -116,8 +118,8 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>Category</Text>
-          <View style={styles.pickerWrapper}>
+          <Text style={[styles.label, { color: theme.text }]}>Category</Text>
+          <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
             <Picker
               selectedValue={category}
               onValueChange={(value: any) => setCategory(value)}
@@ -133,8 +135,8 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>Condition</Text>
-          <View style={styles.pickerWrapper}>
+          <Text style={[styles.label, { color: theme.text }]}>Condition</Text>
+          <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
             <Picker
               selectedValue={condition}
               onValueChange={(value: any) => setCondition(value)}
@@ -149,8 +151,8 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.imagesSection}>
-          <Text style={styles.label}>Images</Text>
-          <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
+          <Text style={[styles.label, { color: theme.text }]}>Images</Text>
+          <TouchableOpacity style={[styles.addImageButton, { borderColor: theme.border }]} onPress={pickImage}>
             <Ionicons name="camera" size={32} color={colors.primary} />
             <Text style={styles.addImageText}>Add Photos</Text>
           </TouchableOpacity>

@@ -12,12 +12,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 
 export const ManageMarketplaceScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('all');
   const [loading, setLoading] = useState(true);
@@ -100,12 +102,12 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
   };
 
   const renderItem = ({ item }: { item: MarketplaceItem }) => (
-    <View style={styles.itemCard}>
+    <View style={[styles.itemCard, { backgroundColor: theme.card }]}>
       <Image source={{ uri: item.images[0] }} style={styles.itemImage} />
       <View style={styles.itemInfo}>
-        <Text style={styles.itemTitle} numberOfLines={1}>{item.title}</Text>
-        <Text style={styles.itemCategory}>{item.category}</Text>
-        <Text style={styles.itemPrice}>K{item.price}</Text>
+        <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
+        <Text style={[styles.itemCategory, { color: theme.textSecondary }]}>{item.category}</Text>
+        <Text style={[styles.itemPrice, { color: colors.primary }]}>K{item.price}</Text>
         <View style={styles.statusRow}>
           {item.pending_approval && (
             <View style={[styles.badge, styles.pendingBadge]}>
@@ -139,38 +141,38 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage Marketplace</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Manage Marketplace</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={styles.filterContainer}>
+      <View style={[styles.filterContainer, { backgroundColor: theme.card }]}>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'all' && styles.filterButtonActive]}
           onPress={() => setFilter('all')}
         >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'all' && styles.filterTextActive]}>
             All
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'pending' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'pending' && styles.filterButtonActive]}
           onPress={() => setFilter('pending')}
         >
-          <Text style={[styles.filterText, filter === 'pending' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'pending' && styles.filterTextActive]}>
             Pending
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'approved' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'approved' && styles.filterButtonActive]}
           onPress={() => setFilter('approved')}
         >
-          <Text style={[styles.filterText, filter === 'approved' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'approved' && styles.filterTextActive]}>
             Approved
           </Text>
         </TouchableOpacity>
@@ -190,8 +192,8 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
-              <Ionicons name="cart-outline" size={64} color={colors.lightGray} />
-              <Text style={styles.emptyText}>No items found</Text>
+              <Ionicons name="cart-outline" size={64} color={theme.textTertiary} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No items found</Text>
             </View>
           ) : null
         }

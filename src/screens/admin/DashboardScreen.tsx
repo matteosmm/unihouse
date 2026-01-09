@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Analytics } from '../../types';
 import { colors, typography, spacing, gradients } from '../../theme';
@@ -27,6 +28,7 @@ interface Activity {
 
 export const DashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -144,7 +146,7 @@ export const DashboardScreen = ({ navigation }: any) => {
     <TouchableOpacity style={styles.statCard} onPress={onPress} activeOpacity={0.8}>
       <LinearGradient colors={gradient} style={styles.statGradient}>
         <View style={styles.statIcon}>
-          <Ionicons name={icon} size={24} color={colors.white} />
+          <Ionicons name={icon} size={24} color="#FFFFFF" />
         </View>
         <Text style={styles.statValue}>{value}</Text>
         <Text style={styles.statTitle}>{title}</Text>
@@ -153,18 +155,18 @@ export const DashboardScreen = ({ navigation }: any) => {
   );
 
   const QuickAction = ({ title, icon, onPress, color }: any) => (
-    <TouchableOpacity style={styles.quickAction} onPress={onPress}>
+    <TouchableOpacity style={[styles.quickAction, { backgroundColor: theme.card }]} onPress={onPress}>
       <View style={[styles.quickActionIcon, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={24} color={colors.white} />
+        <Ionicons name={icon} size={24} color="#FFFFFF" />
       </View>
-      <Text style={styles.quickActionText}>{title}</Text>
+      <Text style={[styles.quickActionText, { color: theme.text }]}>{title}</Text>
     </TouchableOpacity>
   );
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="light" />
-      <LinearGradient colors={gradients.primary} style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? "light" : "dark"} />
+      <LinearGradient colors={isDarkMode ? ['#1A3C34', '#0F2A24'] : gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.greeting}>Admin Dashboard</Text>
@@ -231,7 +233,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick Actions</Text>
           <View style={styles.quickActionsGrid}>
             <QuickAction
               title="Add Listing"
@@ -303,18 +305,18 @@ export const DashboardScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Recent Activity</Text>
           {recentActivity.length > 0 ? (
             <View>
               {recentActivity.map((activity) => (
-                <View key={activity.id} style={styles.activityItem}>
-                  <View style={styles.activityIcon}>
+                <View key={activity.id} style={[styles.activityItem, { backgroundColor: theme.card }]}>
+                  <View style={[styles.activityIcon, { backgroundColor: isDarkMode ? theme.highlightColor : colors.backgroundGray }]}>
                     <Ionicons name="calendar" size={20} color={colors.primary} />
                   </View>
                   <View style={styles.activityContent}>
-                    <Text style={styles.activityAction}>{activity.action}</Text>
-                    <Text style={styles.activityUser}>by {activity.user_name}</Text>
-                    <Text style={styles.activityTime}>
+                    <Text style={[styles.activityAction, { color: theme.text }]}>{activity.action}</Text>
+                    <Text style={[styles.activityUser, { color: theme.textSecondary }]}>by {activity.user_name}</Text>
+                    <Text style={[styles.activityTime, { color: theme.textTertiary }]}>
                       {new Date(activity.created_at).toLocaleDateString()} at {new Date(activity.created_at).toLocaleTimeString()}
                     </Text>
                   </View>
@@ -322,9 +324,9 @@ export const DashboardScreen = ({ navigation }: any) => {
               ))}
             </View>
           ) : (
-            <View style={styles.activityCard}>
-              <Ionicons name="time-outline" size={48} color={colors.lightGray} />
-              <Text style={styles.activityText}>No recent activity</Text>
+            <View style={[styles.activityCard, { backgroundColor: theme.card }]}>
+              <Ionicons name="time-outline" size={48} color={theme.textTertiary} />
+              <Text style={[styles.activityText, { color: theme.textSecondary }]}>No recent activity</Text>
             </View>
           )}
         </View>

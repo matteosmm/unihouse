@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadImage } from '../../services/imageUploadService';
 import { Input } from '../../components/Input';
@@ -29,6 +30,7 @@ const PRIORITY_OPTIONS = [
 
 export const PostNoticeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -107,7 +109,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -120,9 +122,9 @@ export const PostNoticeScreen = ({ navigation }: any) => {
       </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.infoCard}>
+        <View style={[styles.infoCard, { backgroundColor: theme.card }]}>
           <Ionicons name="information-circle" size={24} color={colors.primary} />
-          <Text style={styles.infoText}>
+          <Text style={[styles.infoText, { color: theme.text }]}>
             Post important announcements to all students. Notices will be visible on the home
             screen for 3 days.
           </Text>
@@ -136,7 +138,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Content *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Content *</Text>
           <Input
             placeholder="Enter the full notice details..."
             value={content}
@@ -148,7 +150,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.prioritySection}>
-          <Text style={styles.label}>Priority Level</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Priority Level</Text>
           <View style={styles.priorityOptions}>
             {PRIORITY_OPTIONS.map((option) => (
               <TouchableOpacity
@@ -185,7 +187,6 @@ export const PostNoticeScreen = ({ navigation }: any) => {
           placeholder="https://..."
           value={linkUrl}
           onChangeText={setLinkUrl}
-          autoCapitalize="none"
         />
 
         <View style={styles.imageSection}>

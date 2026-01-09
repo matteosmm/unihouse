@@ -11,10 +11,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../config/supabase';
+import { useTheme } from '../../context/ThemeContext';
 import { Booking } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 
 export const ManageBookingsScreen = ({ navigation }: any) => {
+  const { theme, isDarkMode } = useTheme();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,13 +106,13 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
   };
 
   const renderBooking = ({ item }: { item: Booking }) => (
-    <View style={styles.bookingCard}>
+    <View style={[styles.bookingCard, { backgroundColor: theme.card }]}>
       <View style={styles.bookingHeader}>
         <View style={styles.flex1}>
-          <Text style={styles.listingTitle} numberOfLines={1}>
+          <Text style={[styles.listingTitle, { color: theme.text }]} numberOfLines={1}>
             {item.listing?.title || 'Unknown Listing'}
           </Text>
-          <Text style={styles.studentName}>{item.student?.full_name || 'Unknown Student'}</Text>
+          <Text style={[styles.studentName, { color: theme.textSecondary }]}>{item.student?.full_name || 'Unknown Student'}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
           <Text style={styles.statusText}>{item.status.toUpperCase()}</Text>
@@ -119,14 +121,14 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
 
       <View style={styles.bookingDetails}>
         <View style={styles.detailRow}>
-          <Ionicons name="calendar" size={16} color={colors.gray} />
-          <Text style={styles.detailText}>
+          <Ionicons name="calendar" size={16} color={theme.textSecondary} />
+          <Text style={[styles.detailText, { color: theme.textSecondary }]}>
             Reporting on {new Date(item.start_date).toLocaleDateString()}
           </Text>
         </View>
         <View style={styles.detailRow}>
-          <Ionicons name="cash" size={16} color={colors.gray} />
-          <Text style={styles.detailText}>K{item.total_price}</Text>
+          <Ionicons name="cash" size={16} color={theme.textSecondary} />
+          <Text style={[styles.detailText, { color: theme.textSecondary }]}>K{item.total_price}</Text>
         </View>
         <View style={styles.detailRow}>
           <Ionicons name="wallet" size={16} color={item.payment_status === 'paid' ? colors.success : colors.warning} />
@@ -136,26 +138,26 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
         </View>
         {item.payment_method && (
           <View style={styles.detailRow}>
-            <Ionicons name="phone-portrait" size={16} color={colors.gray} />
-            <Text style={styles.detailText}>
+            <Ionicons name="phone-portrait" size={16} color={theme.textSecondary} />
+            <Text style={[styles.detailText, { color: theme.textSecondary }]}>
               {item.payment_method === 'mtn_money' ? 'MTN Money' : 'Airtel Money'}
             </Text>
           </View>
         )}
         <View style={styles.detailRow}>
-          <Ionicons name="location" size={16} color={colors.gray} />
-          <Text style={styles.detailText}>{item.listing?.location || 'N/A'}</Text>
+          <Ionicons name="location" size={16} color={theme.textSecondary} />
+          <Text style={[styles.detailText, { color: theme.textSecondary }]}>{item.listing?.location || 'N/A'}</Text>
         </View>
         {item.student?.phone && (
           <View style={styles.detailRow}>
-            <Ionicons name="call" size={16} color={colors.gray} />
-            <Text style={styles.detailText}>{item.student.phone}</Text>
+            <Ionicons name="call" size={16} color={theme.textSecondary} />
+            <Text style={[styles.detailText, { color: theme.textSecondary }]}>{item.student.phone}</Text>
           </View>
         )}
         {item.notes && (
-          <View style={styles.notesContainer}>
-            <Text style={styles.notesLabel}>Notes:</Text>
-            <Text style={styles.notesText}>{item.notes}</Text>
+          <View style={[styles.notesContainer, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }]}>
+            <Text style={[styles.notesLabel, { color: theme.textSecondary }]}>Notes:</Text>
+            <Text style={[styles.notesText, { color: theme.textSecondary }]}>{item.notes}</Text>
           </View>
         )}
       </View>
@@ -194,13 +196,13 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage Bookings</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Manage Bookings</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -218,8 +220,8 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
-              <Ionicons name="calendar-outline" size={64} color={colors.lightGray} />
-              <Text style={styles.emptyText}>No bookings found</Text>
+              <Ionicons name="calendar-outline" size={64} color={theme.textTertiary} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No bookings found</Text>
             </View>
           ) : null
         }

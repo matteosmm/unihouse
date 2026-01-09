@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
+import { useTheme } from '../../context/ThemeContext';
 import { Listing, User } from '../../types';
 import { colors, gradients, spacing, typography } from '../../theme';
 
@@ -30,6 +31,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
   const route = useRoute();
   const { listingId } = route.params as RouteParams;
+  const { theme, isDarkMode } = useTheme();
 
   const [listing, setListing] = useState<ListingWithOwner | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,7 +132,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={[styles.header, { paddingTop: insets.top + spacing.lg }]}> 
         <View style={styles.headerBar}>
@@ -164,8 +166,8 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
           ))}
         </ScrollView>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Overview</Text>
+        <View style={[styles.sectionCard, { backgroundColor: theme.card }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Overview</Text>
           <View style={styles.metaRow}>
             <InfoMetric icon="pricetag" label="Price" value={`K${listing.price.toLocaleString()}/month`} />
             <InfoMetric icon="home" label="Type" value={listing.type} />
@@ -178,18 +180,18 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
           </View>
         </View>
 
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Description</Text>
-          <Text style={styles.description}>{listing.description}</Text>
+        <View style={[styles.sectionCard, { backgroundColor: theme.card }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Description</Text>
+          <Text style={[styles.description, { color: theme.textSecondary }]}>{listing.description}</Text>
         </View>
 
         {listing.amenities?.length > 0 && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Amenities</Text>
+          <View style={[styles.sectionCard, { backgroundColor: theme.card }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Amenities</Text>
             <View style={styles.chipGrid}>
               {listing.amenities.map((amenity) => (
-                <View key={amenity} style={styles.chip}>
-                  <Text style={styles.chipText}>{amenity}</Text>
+                <View key={amenity} style={[styles.chip, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }]}>
+                  <Text style={[styles.chipText, { color: theme.text }]}>{amenity}</Text>
                 </View>
               ))}
             </View>
