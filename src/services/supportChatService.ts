@@ -10,6 +10,7 @@ export interface SupportMessage {
   message: string;
   attachments?: string[];
   read: boolean;
+  read_by?: string[]; // Track which admins have read the message
   created_at: string;
   sender?: User;
   receiver?: User;
@@ -24,6 +25,21 @@ export interface SupportConversationSummary {
 }
 
 const SUPPORT_NOTIFICATION_TITLE = 'New Support Message';
+
+// Get all admin/agent user IDs for broadcasting messages
+const getAllAdminIds = async (): Promise<string[]> => {
+  const { data, error } = await supabase
+    .from('users')
+    .select('id')
+    .in('role', ['admin', 'agent']);
+
+  if (error || !data) {
+    console.error('Failed to fetch admin IDs:', error);
+    return [];
+  }
+
+  return data.map((u) => u.id);
+};
 
 const getDefaultAdminId = async (): Promise<string | null> => {
   const { data, error } = await supabase
@@ -61,6 +77,30 @@ const insertNotification = async (
     await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
   } catch (error) {
     console.error('Failed to create support notification:', error);
+  }
+};
+
+// Notify ALL admins when a student sends a support message
+const notifyAllAdmins = async (
+  message: string,
+  conversationId: string,
+  senderId: string
+) => {
+  try {
+    const adminIds = await getAllAdminIds();
+    const notificationData = {
+      conversation_id: conversationId,
+      sender_id: senderId,
+    };
+
+    // Send notification to each admin
+    await Promise.all(
+      adminIds.map((adminId) =>
+        insertNotification(adminId, message, notificationData)
+      )
+    );
+  } catch (error) {
+    console.error('Failed to notify all admins:', error);
   }
 };
 
@@ -120,25 +160,36 @@ export const sendStudentSupportMessage = async (
   // Re-use student's UUID as conversation id
   const conversationId = studentId;
 
-  // Determine the admin to receive the message
-  const { data: existingMessages, error: existingError } = await supabase
-    .from('admin_messages')
-    .select('receiver_id')
-    .eq('conversation_id', conversationId)
-    .limit(1)
-    .maybeSingle();
-
-  let adminId = !existingError && existingMessages ? existingMessages.receiver_id : null;
-
-  if (!adminId) {
-    adminId = await getDefaultAdminId();
-  }
+  // Get a default admin for the receiver_id field (for backwards compatibility)
+  // But ALL admins will see this conversation
+  let adminId = await getDefaultAdminId();
 
   if (!adminId) {
     throw new Error('No admin available to receive support messages.');
   }
 
-  return sendSupportMessage(conversationId, studentId, adminId, message);
+  // Insert the message
+  const { data, error } = await supabase
+    .from('admin_messages')
+    .insert({
+      conversation_id: conversationId,
+      sender_id: studentId,
+      receiver_id: adminId, // Default admin, but all admins can see
+      message,
+    })
+    .select(`
+      *,
+      sender:sender_id(*),
+      receiver:receiver_id(*)
+    `)
+    .single();
+
+  if (error) throw error;
+
+  // Notify ALL admins about the new message
+  await notifyAllAdmins(message, conversationId, studentId);
+
+  return data as SupportMessage;
 };
 
 export const sendAgentSupportMessage = async (
@@ -147,30 +198,35 @@ export const sendAgentSupportMessage = async (
 ): Promise<SupportMessage | null> => {
   const conversationId = agentId;
 
-  const { data: existingMessages, error: existingError } = await supabase
-    .from('admin_messages')
-    .select('receiver_id, sender_id')
-    .eq('conversation_id', conversationId)
-    .limit(1)
-    .maybeSingle();
-
-  let supportReceiverId: string | null = null;
-
-  if (!existingError && existingMessages) {
-    supportReceiverId = existingMessages.receiver_id === agentId
-      ? existingMessages.sender_id
-      : existingMessages.receiver_id;
-  }
-
-  if (!supportReceiverId) {
-    supportReceiverId = await getDefaultAdminId();
-  }
+  // Get a default admin for the receiver_id field
+  let supportReceiverId = await getDefaultAdminId();
 
   if (!supportReceiverId) {
     throw new Error('No admin or agent available to receive support messages.');
   }
 
-  return sendSupportMessage(conversationId, agentId, supportReceiverId, message);
+  // Insert the message
+  const { data, error } = await supabase
+    .from('admin_messages')
+    .insert({
+      conversation_id: conversationId,
+      sender_id: agentId,
+      receiver_id: supportReceiverId,
+      message,
+    })
+    .select(`
+      *,
+      sender:sender_id(*),
+      receiver:receiver_id(*)
+    `)
+    .single();
+
+  if (error) throw error;
+
+  // Notify ALL admins about the new message
+  await notifyAllAdmins(message, conversationId, agentId);
+
+  return data as SupportMessage;
 };
 
 export const sendAdminSupportMessage = async (
@@ -261,19 +317,20 @@ export const subscribeToSupportMessages = (
     )
     .subscribe();
 
+// Subscribe to ALL new support messages (for admin inbox)
+// This ensures all admins see new messages in real-time
 export const subscribeToAdminSupportInbox = (
   adminId: string,
   callback: (message: SupportMessage) => void
 ) =>
   supabase
-    .channel(`support_inbox:${adminId}`)
+    .channel(`support_inbox_all:${adminId}`)
     .on(
       'postgres_changes',
       {
         event: 'INSERT',
         schema: 'public',
         table: 'admin_messages',
-        filter: `receiver_id=eq.${adminId}`,
       },
       async (payload) => {
         const { data, error } = await supabase
@@ -296,6 +353,8 @@ export const subscribeToAdminSupportInbox = (
 export const getAdminSupportConversations = async (
   adminId: string
 ): Promise<SupportConversationSummary[]> => {
+  // Get ALL support conversations (not just ones where this admin is sender/receiver)
+  // This ensures all admins see the same inbox
   const { data, error } = await supabase
     .from('admin_messages')
     .select(`
@@ -303,7 +362,6 @@ export const getAdminSupportConversations = async (
       sender:sender_id(*),
       receiver:receiver_id(*)
     `)
-    .or(`sender_id.eq.${adminId},receiver_id.eq.${adminId}`)
     .order('created_at', { ascending: false });
 
   if (error) throw error;
@@ -311,11 +369,12 @@ export const getAdminSupportConversations = async (
   const summaries: Record<string, SupportConversationSummary> = {};
 
   (data as SupportMessage[]).forEach((message) => {
-    const { conversation_id, sender, receiver, sender_id, receiver_id } = message;
+    const { conversation_id, sender, receiver, sender_id } = message;
 
     const senderUser = sender as User | undefined;
     const receiverUser = receiver as User | undefined;
 
+    // Find the student in this conversation
     const student = senderUser?.role === 'student' ? senderUser : receiverUser;
 
     if (!student) return;
@@ -330,7 +389,9 @@ export const getAdminSupportConversations = async (
       };
     }
 
-    if (!message.read && receiver_id === adminId) {
+    // Count unread messages from students (messages not sent by any admin)
+    // Check if the sender is a student and message is unread
+    if (!message.read && senderUser?.role === 'student') {
       summaries[conversation_id].unread_count += 1;
     }
   });
