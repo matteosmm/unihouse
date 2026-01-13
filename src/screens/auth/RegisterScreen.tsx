@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,15 +8,15 @@ import {
   Platform,
   Alert,
   TouchableOpacity,
-  ImageBackground,
+  Animated,
+  Easing,
+  TextInput,
+  Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
-import { Picker } from '@react-native-picker/picker';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { Input } from '../../components/Input';
-import { Button } from '../../components/Button';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Picker } from '@react-native-picker/picker';
 import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing } from '../../theme';
 import { UserRole } from '../../types';
@@ -26,14 +26,42 @@ export const RegisterScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [university, setUniversity] = useState<'CBU' | 'Northrise'>('CBU');
   const [accountType, setAccountType] = useState<UserRole>('student');
+  const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const { signUp } = useAuth();
+
+  // Animation refs
+  const slideAnim = useRef(new Animated.Value(50)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic),
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   const handleRegister = async () => {
     if (!fullName || !email || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    if (!agreeToTerms) {
+      Alert.alert('Terms Required', 'Please agree to the Terms of Service to continue');
       return;
     }
 
@@ -79,9 +107,8 @@ export const RegisterScreen = ({ navigation }: any) => {
 
       await signUp(email, password, fullName, university, role, null, null);
 
-      // Show email confirmation popup
       Alert.alert(
-        '\ud83d\udce7 Check Your Email!',
+        '📧 Check Your Email!',
         `We've sent a confirmation email to:\n\n${email}\n\nPlease check your Gmail inbox and click the confirmation link to activate your account.\n\nAfter confirming, you can sign in!`,
         [
           {
@@ -98,259 +125,449 @@ export const RegisterScreen = ({ navigation }: any) => {
     }
   };
 
+  const handleSocialSignUp = (provider: string) => {
+    Alert.alert('Coming Soon', `${provider} sign up will be available soon!`);
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <StatusBar style="light" />
-      <ImageBackground
-        source={require('../../../assets/intro-background.jpg')}
-        style={styles.background}
-        resizeMode="cover"
+    <SafeAreaView style={styles.container}>
+      <StatusBar style="dark" />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <LinearGradient
-          colors={["rgba(6, 15, 26, 0.45)", "rgba(6, 15, 26, 0.9)"]}
-          style={styles.overlay}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
+          <Animated.View
+            style={[
+              styles.content,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
           >
-            <View style={styles.header}>
-              <Text style={styles.title}>Sign up</Text>
-              <Text style={styles.subtitle}>
-                Already have an account?{' '}
-                <Text style={styles.linkAccent} onPress={() => navigation.navigate('Login')}>
-                  Log in
-                </Text>
-              </Text>
+            {/* Back Button */}
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.darkGray} />
+            </TouchableOpacity>
+
+            {/* Logo/Brand */}
+            <View style={styles.brandContainer}>
+              <Image
+                source={require('../../../assets/icon.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+              <Text style={styles.brandText}>UniHouse</Text>
             </View>
 
-            <BlurView intensity={110} tint="dark" style={styles.glassCard}>
-              <Input
-                placeholder="Name and Surname"
-                value={fullName}
-                onChangeText={setFullName}
-                icon="person-outline"
-                variant="frosted"
-              />
+            {/* Card */}
+            <View style={styles.card}>
+              <Text style={styles.title}>Create an Account?</Text>
 
-              <Input
-                placeholder="Email Address"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                icon="mail-outline"
-                variant="frosted"
-              />
-
-              <View style={styles.frostedField}>
-                <Ionicons name="briefcase-outline" size={18} color="rgba(255,255,255,0.8)" />
-                <Picker
-                  selectedValue={accountType}
-                  onValueChange={(value) => setAccountType(value as UserRole)}
-                  style={styles.picker}
-                  dropdownIconColor="rgba(255,255,255,0.85)"
-                >
-                  <Picker.Item label="Student" value="student" color="#000000" />
-                  <Picker.Item label="(Student) Agent" value="agent" color="#000000" />
-                </Picker>
+              {/* Name Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Name</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Full Name"
+                    placeholderTextColor={colors.gray}
+                    value={fullName}
+                    onChangeText={setFullName}
+                    autoComplete="name"
+                  />
+                </View>
               </View>
 
-              <View style={styles.frostedField}>
-                <Ionicons name="school-outline" size={18} color="rgba(255,255,255,0.8)" />
-                <Picker
-                  selectedValue={university}
-                  onValueChange={(value) => setUniversity(value as 'CBU' | 'Northrise')}
-                  style={styles.picker}
-                  dropdownIconColor="rgba(255,255,255,0.85)"
-                >
-                  <Picker.Item label="Copperbelt University (CBU)" value="CBU" color="#000000" />
-                  <Picker.Item label="Northrise University" value="Northrise" color="#000000" />
-                </Picker>
+              {/* Email Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="example75@gmail.com"
+                    placeholderTextColor={colors.gray}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                  />
+                </View>
               </View>
 
-              <Input
-                placeholder="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                icon="lock-closed-outline"
-                variant="frosted"
-              />
+              {/* Account Type Picker */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Account Type</Text>
+                <View style={styles.pickerContainer}>
+                  <Ionicons name="briefcase-outline" size={18} color={colors.darkGray} style={styles.pickerIcon} />
+                  <Picker
+                    selectedValue={accountType}
+                    onValueChange={(value) => setAccountType(value as UserRole)}
+                    style={styles.picker}
+                  >
+                    <Picker.Item label="Student" value="student" color={colors.black} />
+                    <Picker.Item label="(Student) Agent" value="agent" color={colors.black} />
+                  </Picker>
+                </View>
+              </View>
 
-              <Input
-                placeholder="Confirm Password"
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry
-                icon="lock-closed-outline"
-                variant="frosted"
-              />
+              {/* University Picker */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>University</Text>
+                <View style={styles.pickerContainer}>
+                  <Ionicons name="school-outline" size={18} color={colors.darkGray} style={styles.pickerIcon} />
+                  <Picker
+                    selectedValue={university}
+                    onValueChange={(value) => setUniversity(value as 'CBU' | 'Northrise')}
+                    style={styles.picker}
+                  >
+                    <Picker.Item label="Copperbelt University (CBU)" value="CBU" color={colors.black} />
+                    <Picker.Item label="CBU School of Medicine" value="CBU-SOM" color={colors.black} />
+                    <Picker.Item label="Northrise University" value="Northrise" color={colors.black} />
+                  </Picker>
+                </View>
+              </View>
 
-              <Button
-                title="Register"
+              {/* Password Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Password</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="••••••••"
+                    placeholderTextColor={colors.gray}
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    autoComplete="password-new"
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeButton}
+                    onPress={() => setShowPassword(!showPassword)}
+                  >
+                    <Ionicons
+                      name={showPassword ? 'eye-outline' : 'eye-off-outline'}
+                      size={20}
+                      color={colors.gray}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Confirm Password Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Confirm Password</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="••••••••"
+                    placeholderTextColor={colors.gray}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPassword}
+                    autoComplete="password-new"
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeButton}
+                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    <Ionicons
+                      name={showConfirmPassword ? 'eye-outline' : 'eye-off-outline'}
+                      size={20}
+                      color={colors.gray}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Terms Checkbox */}
+              <TouchableOpacity
+                style={styles.termsContainer}
+                onPress={() => setAgreeToTerms(!agreeToTerms)}
+              >
+                <View style={[styles.checkbox, agreeToTerms && styles.checkboxChecked]}>
+                  {agreeToTerms && (
+                    <Ionicons name="checkmark" size={12} color={colors.white} />
+                  )}
+                </View>
+                <Text style={styles.termsText}>
+                  I agree to the{' '}
+                  <Text
+                    style={styles.termsLink}
+                    onPress={() => navigation.navigate('TermsConditions')}
+                  >
+                    Terms of Service
+                  </Text>
+                </Text>
+              </TouchableOpacity>
+
+              {/* Create Account Button */}
+              <TouchableOpacity
+                style={[
+                  styles.createButton,
+                  (!agreeToTerms || loading) && styles.createButtonDisabled,
+                ]}
                 onPress={handleRegister}
-                loading={loading}
-                gradientColors={['#A855F7', '#7C3AED']}
-                style={styles.primaryButton}
-              />
+                disabled={!agreeToTerms || loading}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.createButtonText}>
+                  {loading ? 'Creating account...' : 'Create account'}
+                </Text>
+              </TouchableOpacity>
 
-              <View style={styles.secondaryActions}>
-                <Text style={styles.secondaryText}>Already have an account?</Text>
-                <TouchableOpacity onPress={() => navigation.navigate('Login')} activeOpacity={0.85}>
-                  <Text style={styles.linkAccent}>Sign In</Text>
+              {/* Social Sign Up Divider */}
+              <View style={styles.dividerContainer}>
+                <View style={styles.divider} />
+                <Text style={styles.dividerText}>Or Sign in with</Text>
+                <View style={styles.divider} />
+              </View>
+
+              {/* Social Sign Up Buttons */}
+              <View style={styles.socialContainer}>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  onPress={() => handleSocialSignUp('Facebook')}
+                >
+                  <Ionicons name="logo-facebook" size={24} color="#1877F2" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  onPress={() => handleSocialSignUp('Google')}
+                >
+                  <Ionicons name="logo-google" size={24} color="#DB4437" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.socialButton}
+                  onPress={() => handleSocialSignUp('Apple')}
+                >
+                  <Ionicons name="logo-apple" size={24} color={colors.black} />
                 </TouchableOpacity>
               </View>
-            </BlurView>
+            </View>
 
-            <Text style={styles.helperText}>By registering you agree to our Terms, Privacy Policy, and community guidelines.</Text>
-          </ScrollView>
-        </LinearGradient>
-      </ImageBackground>
-    </KeyboardAvoidingView>
+            {/* Login Link */}
+            <View style={styles.loginContainer}>
+              <Text style={styles.loginText}>Already have an account? </Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+                <Text style={styles.loginLink}>Sign in</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#F5F7FA',
   },
-  background: {
+  keyboardView: {
     flex: 1,
-    justifyContent: 'flex-end',
-  },
-  overlay: {
-    flex: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing['3xl'],
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    gap: spacing['2xl'],
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
   },
-  header: {
+  content: {
+    flex: 1,
+  },
+  backButton: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: 0,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.white,
     alignItems: 'center',
-    gap: spacing.xs,
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    zIndex: 1,
   },
-  title: {
-    fontSize: typography['4xl'],
-    fontWeight: typography.bold,
-    color: colors.white,
+  brandContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+  },
+  logo: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+  },
+  brandText: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: colors.primary,
     letterSpacing: 0.5,
   },
-  subtitle: {
-    fontSize: typography.base,
-    color: 'rgba(255,255,255,0.8)',
-    textAlign: 'center',
-    lineHeight: 22,
-    paddingHorizontal: spacing.lg,
-  },
-  glassCard: {
-    marginHorizontal: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: 40,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    shadowColor: '#120028',
-    shadowOpacity: 0.4,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: 16 },
-    overflow: 'hidden',
-    gap: spacing.md,
-  },
-  photoSection: {
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  photoButton: {
-    alignSelf: 'center',
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  photoButtonText: {
-    fontSize: typography.xs,
-    color: 'rgba(255,255,255,0.85)',
-  },
-  photoPreview: {
-    width: '100%',
-    height: '100%',
-  },
-  photoOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removePhotoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  removePhotoText: {
-    fontSize: typography.xs,
-    color: 'rgba(255,255,255,0.8)',
-  },
-  frostedField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: spacing.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    backgroundColor: 'rgba(255,255,255,0.14)',
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 24,
+    padding: spacing.xl,
     shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  title: {
+    fontSize: typography.xl,
+    fontWeight: '700',
+    color: colors.black,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
+  },
+  inputGroup: {
+    marginBottom: spacing.md,
+  },
+  inputLabel: {
+    fontSize: typography.sm,
+    fontWeight: '500',
+    color: colors.darkGray,
+    marginBottom: spacing.xs,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F7FA',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.lightGray,
+    paddingHorizontal: spacing.md,
+  },
+  input: {
+    flex: 1,
+    height: 50,
+    fontSize: typography.base,
+    color: colors.black,
+  },
+  eyeButton: {
+    padding: spacing.xs,
+  },
+  pickerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F7FA',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.lightGray,
+    paddingLeft: spacing.md,
+  },
+  pickerIcon: {
+    marginRight: spacing.xs,
   },
   picker: {
     flex: 1,
-    color: '#ffffff',
-    height: 48,
-    marginLeft: spacing.md,
+    height: 50,
+    color: colors.black,
   },
-  primaryButton: {
-    borderRadius: 999,
-    overflow: 'hidden',
+  termsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
     marginTop: spacing.sm,
   },
-  secondaryActions: {
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: colors.gray,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.sm,
+  },
+  checkboxChecked: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  termsText: {
+    fontSize: typography.sm,
+    color: colors.darkGray,
+    flex: 1,
+  },
+  termsLink: {
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  createButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 28,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  createButtonDisabled: {
+    opacity: 0.5,
+  },
+  createButtonText: {
+    fontSize: typography.base,
+    fontWeight: '600',
+    color: colors.white,
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.lightGray,
+  },
+  dividerText: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    paddingHorizontal: spacing.md,
+  },
+  socialContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
+    gap: spacing.lg,
+  },
+  socialButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#F5F7FA',
+    borderWidth: 1,
+    borderColor: colors.lightGray,
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.sm,
+    justifyContent: 'center',
   },
-  secondaryText: {
+  loginContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: spacing.xl,
+  },
+  loginText: {
     fontSize: typography.sm,
-    color: 'rgba(255,255,255,0.7)',
+    color: colors.darkGray,
   },
-  linkText: {
+  loginLink: {
     fontSize: typography.sm,
-    color: '#D8B4FE',
-    fontWeight: typography.semibold,
-  },
-  linkAccent: {
-    color: '#FACA15',
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  helperText: {
-    fontSize: typography.xs,
-    color: 'rgba(255,255,255,0.75)',
-    textAlign: 'center',
-    paddingHorizontal: spacing['2xl'],
+    color: colors.primary,
+    fontWeight: '600',
   },
 });

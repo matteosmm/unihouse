@@ -16,6 +16,7 @@ import { Picker } from '@react-native-picker/picker';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
@@ -23,6 +24,7 @@ import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService
 
 export const AddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -33,7 +35,7 @@ export const AddListingScreen = ({ navigation }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'Both'>('Both');
+  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'CBU-SOM' | 'Both'>('Both');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
@@ -136,13 +138,13 @@ export const AddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Add Listing</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Add Listing</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -206,7 +208,7 @@ export const AddListingScreen = ({ navigation }: any) => {
         <View style={styles.row}>
           <View style={styles.halfInput}>
             <Input
-              label="Bedrooms"
+              label="Bedspaces"
               placeholder="1"
               value={bedrooms}
               onChangeText={setBedrooms}
@@ -243,7 +245,7 @@ export const AddListingScreen = ({ navigation }: any) => {
               <Picker.Item label="All Campuses" value="Both" />
               <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
               <Picker.Item label="Northrise University" value="Northrise" />
-              <Picker.Item label="Ndola Campus" value="Ndola" />
+              <Picker.Item label="CBU School of Medicine" value="CBU-SOM" />
             </Picker>
           </View>
         </View>

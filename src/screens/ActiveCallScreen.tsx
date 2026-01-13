@@ -19,7 +19,6 @@ import {
   TouchableOpacity,
   Vibration,
   AppState,
-  AppStateStatus,
   Animated,
   Easing,
   Dimensions,
@@ -162,7 +161,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     return () => subscription.remove();
   }, []);
 
-  const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {
+  const handleAppStateChange = useCallback((nextAppState: 'active' | 'background' | 'inactive' | 'unknown' | 'extension') => {
     if (nextAppState === 'background' && callStateRef.current === 'connected') {
       console.log('[CALL] App backgrounded, call continues');
     }

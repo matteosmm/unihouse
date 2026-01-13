@@ -12,10 +12,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../config/supabase';
+import { useTheme } from '../../context/ThemeContext';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 
 export const ManageListingsScreen = ({ navigation }: any) => {
+  const { theme, isDarkMode } = useTheme();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -83,15 +85,15 @@ export const ManageListingsScreen = ({ navigation }: any) => {
   };
 
   const renderListing = ({ item }: { item: Listing }) => (
-    <View style={styles.listingCard}>
+    <View style={[styles.listingCard, { backgroundColor: theme.card }]}>
       <Image source={{ uri: item.images[0] }} style={styles.listingImage} />
       <View style={styles.listingInfo}>
-        <Text style={styles.listingTitle} numberOfLines={1}>{item.title}</Text>
-        <Text style={styles.listingLocation}>{item.location}</Text>
+        <Text style={[styles.listingTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
+        <Text style={[styles.listingLocation, { color: theme.textSecondary }]}>{item.location}</Text>
         <Text style={styles.listingPrice}>K{item.price}/month</Text>
         <View style={styles.statusBadge}>
           <View style={[styles.statusDot, { backgroundColor: item.available ? colors.success : colors.error }]} />
-          <Text style={styles.statusText}>{item.available ? 'Available' : 'Unavailable'}</Text>
+          <Text style={[styles.statusText, { color: theme.textSecondary }]}>{item.available ? 'Available' : 'Unavailable'}</Text>
         </View>
       </View>
       <View style={styles.actions}>
@@ -99,26 +101,26 @@ export const ManageListingsScreen = ({ navigation }: any) => {
           style={[styles.actionButton, { backgroundColor: item.available ? colors.warning : colors.success }]}
           onPress={() => toggleAvailability(item)}
         >
-          <Ionicons name={item.available ? 'pause' : 'play'} size={18} color={colors.white} />
+          <Ionicons name={item.available ? 'pause' : 'play'} size={18} color="#FFFFFF" />
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: colors.error }]}
           onPress={() => deleteListing(item.id)}
         >
-          <Ionicons name="trash" size={18} color={colors.white} />
+          <Ionicons name="trash" size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </View>
   );
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Manage Listings</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Manage Listings</Text>
         <TouchableOpacity onPress={() => navigation.navigate('AddListing')}>
           <Ionicons name="add-circle" size={24} color={colors.primary} />
         </TouchableOpacity>
@@ -138,8 +140,8 @@ export const ManageListingsScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
-              <Ionicons name="home-outline" size={64} color={colors.lightGray} />
-              <Text style={styles.emptyText}>No listings found</Text>
+              <Ionicons name="home-outline" size={64} color={theme.textTertiary} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings found</Text>
             </View>
           ) : null
         }

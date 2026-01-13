@@ -14,12 +14,13 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { HomeAd } from '../../types';
 import { colors, spacing, typography, gradients } from '../../theme';
 import { approveHomeAd, rejectHomeAd } from '../../services/homeAdService';
 
-interface HomeAdWithUser extends HomeAd {
+interface HomeAdWithUser extends Omit<HomeAd, 'user'> {
   user?: {
     full_name?: string | null;
     email?: string | null;
@@ -37,6 +38,7 @@ const FILTERS: { id: 'pending' | 'approved' | 'rejected' | 'all'; label: string 
 
 export const ManageHomeAdsScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [ads, setAds] = useState<HomeAdWithUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -190,9 +192,9 @@ export const ManageHomeAdsScreen = ({ navigation }: any) => {
       : colors.error;
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: theme.card }]}>
         <View style={styles.cardHeader}>
-          <Text style={styles.cardTitle} numberOfLines={2}>
+          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
             {item.title}
           </Text>
           <View style={[styles.statusBadge, { backgroundColor: statusColor }] }>
@@ -278,16 +280,16 @@ export const ManageHomeAdsScreen = ({ navigation }: any) => {
 
   const listEmpty = !loading ? (
     <View style={styles.emptyState}>
-      <Ionicons name="megaphone-outline" size={40} color={colors.lightGray} />
-      <Text style={styles.emptyTitle}>No advertisements found</Text>
-      <Text style={styles.emptyText}>
+      <Ionicons name="megaphone-outline" size={40} color={theme.textTertiary} />
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>No advertisements found</Text>
+      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
         There are no home advertisements matching this filter.
       </Text>
     </View>
   ) : null;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>

@@ -7,27 +7,36 @@ import {
   TouchableOpacity,
   RefreshControl,
   TextInput,
+  Image,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MarketplaceCard } from '../../components/Card';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
-import { colors, typography, spacing, gradients, borderRadius } from '../../theme';
+import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
 
 export const MarketplaceScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
   const [canUpload, setCanUpload] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  // Single card background color
+  const cardBackground = colors.primaryMuted;
 
   useEffect(() => {
     fetchItems();
@@ -84,51 +93,198 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   };
 
   const categories = [
-    { id: null, name: 'All', icon: 'grid' },
-    { id: 'electronics', name: 'Electronics', icon: 'laptop' },
+    { id: null, name: 'All', icon: 'apps' },
+    { id: 'electronics', name: 'Electronics', icon: 'phone-portrait' },
     { id: 'books', name: 'Books', icon: 'book' },
     { id: 'furniture', name: 'Furniture', icon: 'bed' },
     { id: 'clothing', name: 'Clothing', icon: 'shirt' },
+    { id: 'headphones', name: 'Headphones', icon: 'headset' },
     { id: 'other', name: 'Other', icon: 'ellipsis-horizontal' },
   ];
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Marketplace</Text>
-        <TouchableOpacity 
-          onPress={() => {
-            if (canUpload) {
-              navigation.navigate('AddMarketplaceItem');
-            } else {
-              navigation.navigate('RequestMarketplaceAccess');
-            }
-          }}
-        >
-          <Ionicons name="add-circle" size={24} color={canUpload ? colors.primary : colors.gray} />
-        </TouchableOpacity>
-      </View>
+  // Check if item is new (created within last 7 days)
+  const isNewItem = (createdAt: string) => {
+    const itemDate = new Date(createdAt);
+    const now = new Date();
+    const diffTime = Math.abs(now.getTime() - itemDate.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays <= 7;
+  };
 
-      <View style={[styles.searchContainer, { backgroundColor: theme.surface }]}>
-        <View style={[styles.searchBar, { backgroundColor: theme.inputBackground }]}>
-          <Ionicons name="search" size={20} color={theme.textSecondary} />
+  // Render product card for GRID view
+  const renderProductCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
+    const isNew = isNewItem(item.created_at);
+    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+
+    return (
+      <TouchableOpacity
+        style={[styles.productCard, { backgroundColor: theme.card }]}
+        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        activeOpacity={0.9}
+      >
+        {/* Image Container with colored background */}
+        <View style={[styles.productImageContainer, { backgroundColor: cardBackground }]}>
+          {isNew && (
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>NEW</Text>
+            </View>
+          )}
+          <Image
+            source={{ uri: imageUri }}
+            style={styles.productImage}
+            resizeMode="cover"
+          />
+          {item.sold && (
+            <View style={styles.soldOverlay}>
+              <Text style={styles.soldText}>SOLD</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Product Info */}
+        <View style={styles.productInfo}>
+          <Text style={[styles.productTitle, { color: theme.text }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={[styles.productDescription, { color: theme.textSecondary }]} numberOfLines={1}>
+            {item.description || 'No description'}
+          </Text>
+          <Text style={styles.productPrice}>K{item.price.toLocaleString()}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // Render product card for LIST view
+  const renderProductListCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
+    const isNew = isNewItem(item.created_at);
+    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+
+    return (
+      <TouchableOpacity
+        style={[styles.productCardList, { backgroundColor: theme.card }]}
+        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        activeOpacity={0.9}
+      >
+        {/* Image Container with colored background */}
+        <View style={[styles.productImageContainerList, { backgroundColor: cardBackground }]}>
+          {isNew && (
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>NEW</Text>
+            </View>
+          )}
+          <Image
+            source={{ uri: imageUri }}
+            style={styles.productImageList}
+            resizeMode="cover"
+          />
+          {item.sold && (
+            <View style={styles.soldOverlay}>
+              <Text style={styles.soldText}>SOLD</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Product Info */}
+        <View style={styles.productInfoList}>
+          <Text style={[styles.productTitle, { color: theme.text }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={[styles.productDescriptionList, { color: theme.textSecondary }]} numberOfLines={2}>
+            {item.description || 'No description'}
+          </Text>
+          <View style={styles.productBottomRow}>
+            <Text style={styles.productPrice}>K{item.price.toLocaleString()}</Text>
+            <View style={[styles.conditionBadge, { backgroundColor: colors.primaryMuted }]}>
+              <Text style={[styles.conditionText, { color: colors.primary }]}>{item.condition}</Text>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#FFFFFF' }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      
+      {/* Search Bar */}
+      <View style={[styles.searchSection, { paddingTop: insets.top + spacing.md }]}>
+        <View style={[styles.searchBar, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted }]}>
+          <Ionicons name="search" size={20} color={isDarkMode ? theme.textSecondary : colors.primary} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search items..."
-            placeholderTextColor={theme.placeholderText}
+            placeholder="Search ....."
+            placeholderTextColor={isDarkMode ? theme.placeholderText : colors.gray}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={20} color={theme.textSecondary} />
-            </TouchableOpacity>
-          )}
         </View>
+        <TouchableOpacity 
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted }]}
+          onPress={() => navigation.navigate('Search')}
+        >
+          <Ionicons name="options-outline" size={20} color={isDarkMode ? theme.text : colors.primary} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Categories Header */}
+      <View style={styles.categoriesHeader}>
+        <Text style={[styles.categoriesTitle, { color: theme.text }]}>Categories</Text>
+        <TouchableOpacity onPress={() => {}}>
+          <Text style={styles.viewAllText}>View All</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Category Pills */}
+      <View style={styles.categoryRow}>
+        <FlatList
+          horizontal
+          data={categories}
+          renderItem={({ item }) => {
+            const isActive = filter === item.id;
+            return (
+              <TouchableOpacity
+                style={[
+                  styles.categoryPill,
+                  {
+                    backgroundColor: isActive 
+                      ? colors.primary 
+                      : (isDarkMode ? theme.card : '#F5F5F5'),
+                  },
+                ]}
+                onPress={() => setFilter(item.id)}
+              >
+                <Text
+                  style={[
+                    styles.categoryPillText,
+                    {
+                      color: isActive ? colors.white : theme.text,
+                      fontWeight: isActive ? '600' : '500',
+                    },
+                  ]}
+                >
+                  {item.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
+          keyExtractor={(item) => item.id || 'all'}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryList}
+        />
+        
+        {/* Grid Toggle */}
+        <TouchableOpacity
+          style={[styles.gridToggle, { backgroundColor: isDarkMode ? theme.card : '#F5F5F5' }]}
+          onPress={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
+        >
+          <Ionicons
+            name={viewMode === 'grid' ? 'grid-outline' : 'list-outline'}
+            size={18}
+            color={theme.textSecondary}
+          />
+        </TouchableOpacity>
       </View>
 
       {!canUpload && (
@@ -137,89 +293,54 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           onPress={() => navigation.navigate('RequestMarketplaceAccess')}
         >
           <LinearGradient colors={gradients.secondary} style={styles.bannerGradient}>
-            <Ionicons name="lock-closed" size={20} color={colors.white} />
-            <Text style={styles.bannerText}>Request Access to Upload Items</Text>
-            <Ionicons name="arrow-forward" size={20} color={colors.white} />
+            <Ionicons name="lock-closed" size={18} color={colors.white} />
+            <Text style={styles.bannerText}>Request Access to Sell Items</Text>
+            <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </LinearGradient>
         </TouchableOpacity>
       )}
 
-      <View style={[styles.categoriesContainer, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <View style={styles.categoriesHeader}>
-          <FlatList
-            horizontal
-            data={categories}
-            renderItem={({ item }) => (
-            <TouchableOpacity
-              style={[
-                styles.categoryChip,
-                filter === item.id && styles.categoryChipActive,
-                filter !== item.id && { backgroundColor: theme.inputBackground },
-              ]}
-              onPress={() => setFilter(item.id)}
-            >
-              <Ionicons
-                name={item.icon as any}
-                size={16}
-                color={filter === item.id ? colors.white : theme.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.categoryText,
-                  filter === item.id && styles.categoryTextActive,
-                  filter !== item.id && { color: theme.textSecondary },
-                ]}
-              >
-                {item.name}
-              </Text>
-            </TouchableOpacity>
-          )}
-          keyExtractor={(item) => item.id || 'all'}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoriesList}
-        />
-        
-        {/* View Mode Toggle */}
-        <TouchableOpacity
-          style={[styles.viewToggleButton, { backgroundColor: theme.inputBackground }]}
-          onPress={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-        >
-          <Ionicons
-            name={viewMode === 'grid' ? 'list' : 'grid'}
-            size={20}
-            color={colors.primary}
-          />
-        </TouchableOpacity>
-        </View>
-      </View>
-
+      {/* Product Grid/List */}
       <FlatList
         data={items}
-        renderItem={({ item }) => (
-          <MarketplaceCard
-            item={item}
-            onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
-            isListView={viewMode === 'list'}
-          />
-        )}
+        renderItem={viewMode === 'grid' ? renderProductCard : renderProductListCard}
         keyExtractor={(item) => item.id}
         key={viewMode} // Force re-render when view mode changes
         numColumns={viewMode === 'grid' ? 2 : 1}
-        contentContainerStyle={styles.listContent}
-        columnWrapperStyle={viewMode === 'grid' ? styles.columnWrapper : undefined}
+        columnWrapperStyle={viewMode === 'grid' ? styles.productRow : undefined}
+        contentContainerStyle={styles.productList}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
         }
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
               <Ionicons name="cart-outline" size={64} color={theme.textSecondary} />
               <Text style={[styles.emptyText, { color: theme.text }]}>No items available</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back later for new listings</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>
+                Check back later for new listings
+              </Text>
             </View>
           ) : null
         }
       />
+
+      {/* Floating Add Button */}
+      <TouchableOpacity
+        style={styles.floatingAddButton}
+        onPress={() => {
+          if (canUpload) {
+            navigation.navigate('AddMarketplaceItem');
+          } else {
+            navigation.navigate('RequestMarketplaceAccess');
+          }
+        }}
+      >
+        <LinearGradient colors={gradients.primary} style={styles.floatingAddGradient}>
+          <Ionicons name="add" size={28} color={colors.white} />
+        </LinearGradient>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -227,31 +348,18 @@ export const MarketplaceScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.backgroundGray,
+    backgroundColor: '#FFFFFF',
   },
-  header: {
+  // Search Section
+  searchSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing['2xl'],
     paddingBottom: spacing.md,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  headerTitle: {
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
-    color: colors.black,
-  },
-  searchContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    gap: spacing.sm,
   },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
@@ -264,54 +372,190 @@ const styles = StyleSheet.create({
     fontSize: typography.base,
     paddingVertical: spacing.xs,
   },
-  categoriesContainer: {
-    backgroundColor: colors.white,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderGray,
+  filterButton: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  // Categories Section
   categoriesHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  categoriesList: {
+    alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    flexGrow: 0,
+    marginBottom: spacing.sm,
   },
-  viewToggleButton: {
-    padding: spacing.sm,
-    borderRadius: 8,
-    backgroundColor: colors.backgroundGray,
-    marginRight: spacing.lg,
+  categoriesTitle: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.black,
   },
-  categoryChip: {
+  viewAllText: {
+    fontSize: typography.sm,
+    color: colors.gray,
+  },
+  categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
+    marginBottom: spacing.md,
+  },
+  categoryList: {
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.sm,
+  },
+  categoryPill: {
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: 20,
-    backgroundColor: colors.backgroundGray,
+    borderRadius: borderRadius.full,
     marginRight: spacing.sm,
   },
-  categoryChipActive: {
-    backgroundColor: colors.secondary,
+  categoryPillActive: {
+    backgroundColor: colors.primary,
   },
-  categoryText: {
+  categoryPillText: {
     fontSize: typography.sm,
     fontWeight: typography.medium,
-    color: colors.darkGray,
-    marginLeft: spacing.xs,
   },
-  categoryTextActive: {
+  categoryPillTextActive: {
     color: colors.white,
+    fontWeight: typography.semibold,
   },
-  listContent: {
-    padding: spacing.lg,
+  gridToggle: {
+    width: 36,
+    height: 36,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.lg,
   },
-  columnWrapper: {
+  // Product Grid
+  productList: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 100,
+  },
+  productRow: {
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  productCard: {
+    width: CARD_WIDTH,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+    ...shadows.card,
+  },
+  productImageContainer: {
+    width: '100%',
+    height: 140,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  productImage: {
+    width: '100%',
+    height: '100%',
+  },
+  newBadge: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    backgroundColor: colors.accentSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+    zIndex: 10,
+  },
+  newBadgeText: {
+    fontSize: 10,
+    fontWeight: typography.bold,
+    color: colors.primary,
+    letterSpacing: 0.5,
+  },
+  soldOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soldText: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.white,
+    letterSpacing: 2,
+  },
+  productInfo: {
+    padding: spacing.md,
+  },
+  productTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    color: colors.black,
+    marginBottom: 2,
+  },
+  productDescription: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    marginBottom: spacing.xs,
+  },
+  productPrice: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    color: colors.black,
+  },
+  // List View Styles
+  productCardList: {
+    width: '100%',
+    flexDirection: 'row',
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    backgroundColor: colors.white,
+    marginBottom: spacing.md,
+    ...shadows.card,
+  },
+  productImageContainerList: {
+    width: 120,
+    height: 120,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  productImageList: {
+    width: '100%',
+    height: '100%',
+  },
+  productInfoList: {
+    flex: 1,
+    padding: spacing.md,
     justifyContent: 'space-between',
   },
+  productDescriptionList: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    marginBottom: spacing.sm,
+    lineHeight: 18,
+  },
+  productBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  conditionBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.full,
+  },
+  conditionText: {
+    fontSize: typography.xs,
+    fontWeight: typography.semibold,
+    textTransform: 'capitalize',
+  },
+  // Empty State
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -328,24 +572,42 @@ const styles = StyleSheet.create({
     fontSize: typography.sm,
     color: colors.gray,
     marginTop: spacing.xs,
+    textAlign: 'center',
   },
+  // Request Access Banner
   requestAccessBanner: {
     marginHorizontal: spacing.lg,
-    marginVertical: spacing.md,
-    borderRadius: 12,
+    marginBottom: spacing.md,
+    borderRadius: borderRadius.lg,
     overflow: 'hidden',
   },
   bannerGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
   bannerText: {
     flex: 1,
-    fontSize: typography.base,
+    fontSize: typography.sm,
     fontWeight: typography.semibold,
     color: colors.white,
+  },
+  // Floating Add Button
+  floatingAddButton: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    borderRadius: 28,
+    overflow: 'hidden',
+    ...shadows.lg,
+  },
+  floatingAddGradient: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

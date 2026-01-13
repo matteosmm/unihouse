@@ -19,12 +19,12 @@ import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
-type UniversityFilter = 'CBU' | 'Northrise' | 'Ndola';
+type UniversityFilter = 'CBU' | 'Northrise' | 'CBU-SOM';
 
 const UNIVERSITY_NAMES: Record<UniversityFilter, string> = {
   CBU: 'Copperbelt University',
   Northrise: 'Northrise University',
-  Ndola: 'Ndola Campus',
+  'CBU-SOM': 'CBU School of Medicine',
 };
 
 export const ListingsScreen = ({ navigation, route }: any) => {
@@ -132,7 +132,7 @@ export const ListingsScreen = ({ navigation, route }: any) => {
               <Ionicons name="school" size={16} color={!activeUniversity ? colors.white : theme.text} />
               <Text style={[styles.universityPillText, { color: !activeUniversity ? colors.white : theme.text }]}>All</Text>
             </TouchableOpacity>
-            {(['CBU', 'Northrise', 'Ndola'] as UniversityFilter[]).map((uni) => (
+            {(['CBU', 'Northrise', 'CBU-SOM'] as UniversityFilter[]).map((uni) => (
               <TouchableOpacity
                 key={`uni-${uni}`}
                 style={[
@@ -216,7 +216,7 @@ export const ListingsScreen = ({ navigation, route }: any) => {
                 <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
                 <View style={styles.pillRow}>
                   {renderPillButton('Any', !activeUniversity, () => setActiveUniversity(null), 'campus-any')}
-                  {(['CBU', 'Northrise', 'Ndola'] as UniversityFilter[]).map((uni) =>
+                  {(['CBU', 'Northrise', 'CBU-SOM'] as UniversityFilter[]).map((uni) =>
                     renderPillButton(uni, activeUniversity === uni, () => setActiveUniversity(uni), `campus-${uni}`)
                   )}
                 </View>

@@ -16,7 +16,6 @@ import {
   TouchableOpacity,
   Vibration,
   AppState,
-  AppStateStatus,
   Animated,
   Easing,
 } from 'react-native';
@@ -125,7 +124,7 @@ export const VideoCallScreen = ({ route, navigation }: VideoCallScreenProps) => 
     return () => subscription.remove();
   }, [callState]);
 
-  const handleAppStateChange = useCallback((nextAppState: AppStateStatus) => {
+  const handleAppStateChange = useCallback((nextAppState: 'active' | 'background' | 'inactive' | 'unknown' | 'extension') => {
     if (nextAppState === 'background' && callStateRef.current === 'connected') {
       console.log('[CALL] App went to background, call continues');
     }

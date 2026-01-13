@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
-  StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 import { colors, typography, spacing } from '../../theme';
 
@@ -34,6 +35,7 @@ interface AgentVerificationRequest {
 
 export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
   const { user: currentUser } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [requests, setRequests] = useState<AgentVerificationRequest[]>([]);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [loading, setLoading] = useState(true);
@@ -158,20 +160,20 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
         : colors.warning;
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: theme.card }]}>
         <View style={styles.cardHeader}>
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{item.users?.full_name || 'Unknown Agent'}</Text>
-            <Text style={styles.userEmail}>{item.users?.email}</Text>
+            <Text style={[styles.userName, { color: theme.text }]}>{item.users?.full_name || 'Unknown Agent'}</Text>
+            <Text style={[styles.userEmail, { color: theme.textSecondary }]}>{item.users?.email}</Text>
             <View style={styles.metaRow}>
               <View style={styles.metaItem}>
-                <Ionicons name="school" size={14} color={colors.gray} />
-                <Text style={styles.metaText}>{item.users?.university}</Text>
+                <Ionicons name="school" size={14} color={theme.textSecondary} />
+                <Text style={[styles.metaText, { color: theme.textSecondary }]}>{item.users?.university}</Text>
               </View>
               {item.users?.phone && (
                 <View style={styles.metaItem}>
-                  <Ionicons name="call" size={14} color={colors.gray} />
-                  <Text style={styles.metaText}>{item.users.phone}</Text>
+                  <Ionicons name="call" size={14} color={theme.textSecondary} />
+                  <Text style={[styles.metaText, { color: theme.textSecondary }]}>{item.users.phone}</Text>
                 </View>
               )}
             </View>
@@ -182,20 +184,20 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Student Number</Text>
-          <Text style={styles.detailValue}>{item.student_number}</Text>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Student Number</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>{item.student_number}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Portal Password</Text>
-          <Text style={styles.detailValue}>{item.portal_password}</Text>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Portal Password</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>{item.portal_password}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Mobile Line</Text>
-          <Text style={styles.detailValue}>{item.mobile_line}</Text>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Mobile Line</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>{item.mobile_line}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Requested</Text>
-          <Text style={styles.detailValue}>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Requested</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>
             {new Date(item.created_at).toLocaleDateString()} at{' '}
             {new Date(item.created_at).toLocaleTimeString()}
           </Text>
@@ -224,44 +226,44 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Agent Verifications</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Agent Verifications</Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={styles.filterContainer}>
+      <View style={[styles.filterContainer, { backgroundColor: theme.card }]}>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'all' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'all' && styles.filterButtonActive]}
           onPress={() => setFilter('all')}
         >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>All</Text>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'all' && styles.filterTextActive]}>All</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'pending' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'pending' && styles.filterButtonActive]}
           onPress={() => setFilter('pending')}
         >
-          <Text style={[styles.filterText, filter === 'pending' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'pending' && styles.filterTextActive]}>
             Pending
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'approved' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'approved' && styles.filterButtonActive]}
           onPress={() => setFilter('approved')}
         >
-          <Text style={[styles.filterText, filter === 'approved' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'approved' && styles.filterTextActive]}>
             Approved
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterButton, filter === 'rejected' && styles.filterButtonActive]}
+          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.inputBackground : colors.backgroundGray }, filter === 'rejected' && styles.filterButtonActive]}
           onPress={() => setFilter('rejected')}
         >
-          <Text style={[styles.filterText, filter === 'rejected' && styles.filterTextActive]}>
+          <Text style={[styles.filterText, { color: theme.textSecondary }, filter === 'rejected' && styles.filterTextActive]}>
             Rejected
           </Text>
         </TouchableOpacity>
@@ -278,8 +280,8 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           !loading ? (
             <View style={styles.emptyState}>
-              <Ionicons name="shield-checkmark" size={64} color={colors.lightGray} />
-              <Text style={styles.emptyText}>No agent verification requests</Text>
+              <Ionicons name="shield-checkmark" size={64} color={theme.textTertiary} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No agent verification requests</Text>
             </View>
           ) : null
         }

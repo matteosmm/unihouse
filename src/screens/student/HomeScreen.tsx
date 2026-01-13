@@ -383,8 +383,8 @@ export const HomeScreen = ({ navigation }: any) => {
                         <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0} Baths</Text>
                       </View>
                       <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="expand-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.size || 'N/A'} Sqft</Text>
+                        <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
+                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1} Rooms</Text>
                       </View>
                     </View>
                   </View>

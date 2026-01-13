@@ -16,6 +16,7 @@ import { Picker } from '@react-native-picker/picker';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { supabase } from '../../config/supabase';
+import { useTheme } from '../../context/ThemeContext';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
@@ -27,6 +28,7 @@ interface ListingImageItem {
 
 export const EditListingScreen = ({ navigation, route }: any) => {
   const { listingId } = route.params;
+  const { theme, isDarkMode } = useTheme();
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -36,7 +38,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [location, setLocation] = useState('');
-  const [type, setType] = useState<'apartment' | 'room' | 'house'>('apartment');
+  const [type, setType] = useState<'apartment' | 'room' | 'house' | 'bed_space' | 'squatting_space'>('apartment');
   const [bedrooms, setBedrooms] = useState('1');
   const [bathrooms, setBathrooms] = useState('1');
   const [totalRooms, setTotalRooms] = useState('1');
@@ -174,21 +176,21 @@ export const EditListingScreen = ({ navigation, route }: any) => {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading listing...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading listing...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Edit Listing</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Edit Listing</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -196,7 +198,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
         <Input label="Title *" value={title} onChangeText={setTitle} />
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Description *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Description *</Text>
           <Input
             placeholder="Describe the property..."
             value={description}
@@ -228,8 +230,8 @@ export const EditListingScreen = ({ navigation, route }: any) => {
         </View>
 
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>Property Type</Text>
-          <View style={styles.pickerWrapper}>
+          <Text style={[styles.label, { color: theme.text }]}>Property Type</Text>
+          <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
             <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker}>
               <Picker.Item label="Apartment" value="apartment" />
               <Picker.Item label="Room" value="room" />

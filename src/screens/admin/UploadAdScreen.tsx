@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadAdvertisementMedia } from '../../services/imageUploadService';
 import { Input } from '../../components/Input';
@@ -23,6 +24,7 @@ import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
 export const UploadAdScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -154,7 +156,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -167,9 +169,9 @@ export const UploadAdScreen = ({ navigation }: any) => {
       </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.infoCard}>
+        <View style={[styles.infoCard, { backgroundColor: theme.card }]}>
           <Ionicons name="information-circle" size={24} color={colors.primary} />
-          <Text style={styles.infoText}>
+          <Text style={[styles.infoText, { color: theme.text }]}>
             Upload an advertisement to the home screen. Ads remain active for 30 days and
             are visible immediately.
           </Text>
@@ -183,7 +185,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Description</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Description</Text>
           <Input
             placeholder="Describe the promotion or advert details..."
             value={description}
@@ -199,11 +201,10 @@ export const UploadAdScreen = ({ navigation }: any) => {
           placeholder="https://..."
           value={linkUrl}
           onChangeText={setLinkUrl}
-          autoCapitalize="none"
         />
 
         <View style={styles.mediaSection}>
-          <Text style={styles.label}>Advertisement Media (Image or Video) *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Advertisement Media (Image or Video) *</Text>
 
           {mediaUri ? (
             <View style={styles.mediaPreview}>

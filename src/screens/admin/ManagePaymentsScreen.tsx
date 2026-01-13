@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { verifyPaymentScreenshot } from '../../services/paymentScreenshotService';
 import { fetchAllAgentPayments } from '../../services/agentBillingService';
@@ -97,6 +98,7 @@ type AdminPaymentItem = {
 
 export const ManagePaymentsScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [payments, setPayments] = useState<AdminPaymentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -422,11 +424,11 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   };
 
   const renderPaymentCard = (payment: AdminPaymentItem) => (
-    <View key={payment.id} style={styles.card}>
+    <View key={payment.id} style={[styles.card, { backgroundColor: theme.card }]}>
       <View style={styles.cardHeader}>
         <View style={styles.userInfo}>
-          <Text style={styles.userName}>{payment.users.full_name}</Text>
-          <Text style={styles.userEmail}>{payment.users.email}</Text>
+          <Text style={[styles.userName, { color: theme.text }]}>{payment.users.full_name}</Text>
+          <Text style={[styles.userEmail, { color: theme.textSecondary }]}>{payment.users.email}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: getStatusColor(payment.status) }]}>
           <Text style={styles.statusText}>{payment.status}</Text>
@@ -435,26 +437,26 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
 
       <View style={styles.cardContent}>
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Amount:</Text>
-          <Text style={styles.detailValue}>K{payment.amount.toFixed(2)}</Text>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Amount:</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>K{payment.amount.toFixed(2)}</Text>
         </View>
 
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Type:</Text>
-          <Text style={styles.detailValue}>{payment.typeLabel}</Text>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Type:</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>{payment.typeLabel}</Text>
         </View>
 
         {!!payment.phone && (
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Phone:</Text>
-            <Text style={styles.detailValue}>{payment.phone}</Text>
+            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Phone:</Text>
+            <Text style={[styles.detailValue, { color: theme.text }]}>{payment.phone}</Text>
           </View>
         )}
 
         {payment.source === 'record' && payment.raw?.bookings && (
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Booking:</Text>
-            <Text style={styles.detailValue} numberOfLines={1}>
+            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Booking:</Text>
+            <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>
               {payment.raw.bookings.listings.title}
             </Text>
           </View>
@@ -462,16 +464,16 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
 
         {payment.source === 'record' && payment.raw?.advertising_applications && (
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Ad Duration:</Text>
-            <Text style={styles.detailValue}>
+            <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Ad Duration:</Text>
+            <Text style={[styles.detailValue, { color: theme.text }]}>
               {payment.raw.advertising_applications.duration_weeks} week(s)
             </Text>
           </View>
         )}
 
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Date:</Text>
-          <Text style={styles.detailValue}>
+          <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Date:</Text>
+          <Text style={[styles.detailValue, { color: theme.text }]}>
             {new Date(payment.created_at).toLocaleDateString()}
           </Text>
         </View>
@@ -519,7 +521,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -557,8 +559,8 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
       >
         {payments.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="card-outline" size={64} color={colors.lightGray} />
-            <Text style={styles.emptyText}>No {filterStatus} payments</Text>
+            <Ionicons name="card-outline" size={64} color={theme.textTertiary} />
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No {filterStatus} payments</Text>
           </View>
         ) : (
           payments.map(renderPaymentCard)
@@ -568,9 +570,9 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
       {/* Rejection Modal */}
       <Modal visible={showModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Reject Payment</Text>
-            <Text style={styles.modalSubtitle}>
+          <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Reject Payment</Text>
+            <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
               Please provide a reason for rejecting this payment
             </Text>
 

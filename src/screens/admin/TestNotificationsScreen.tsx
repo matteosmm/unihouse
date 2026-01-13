@@ -14,13 +14,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 import { sendPushNotification } from '../../services/pushNotificationService';
 import { colors, spacing, typography, gradients } from '../../theme';
 
 export const TestNotificationsScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const [loading, setLoading] = useState<string | null>(null);
 
   const testNotifications = [
@@ -160,7 +162,7 @@ export const TestNotificationsScreen = () => {
   const renderNotificationButton = (notification: typeof testNotifications[0]) => (
     <TouchableOpacity
       key={notification.type}
-      style={styles.notificationCard}
+      style={[styles.notificationCard, { backgroundColor: theme.card }]}
       onPress={() => sendTestNotification(notification)}
       disabled={loading === notification.type}
     >
@@ -168,11 +170,11 @@ export const TestNotificationsScreen = () => {
         <Ionicons name={notification.icon as any} size={24} color={colors.white} />
       </View>
       <View style={styles.cardContent}>
-        <Text style={styles.notificationTitle}>{notification.title}</Text>
-        <Text style={styles.notificationMessage} numberOfLines={2}>
+        <Text style={[styles.notificationTitle, { color: theme.text }]}>{notification.title}</Text>
+        <Text style={[styles.notificationMessage, { color: theme.textSecondary }]} numberOfLines={2}>
           {notification.message}
         </Text>
-        <Text style={styles.notificationType}>Type: {notification.type}</Text>
+        <Text style={[styles.notificationType, { color: theme.textTertiary }]}>Type: {notification.type}</Text>
       </View>
       {loading === notification.type && (
         <View style={styles.loadingIndicator}>
@@ -183,7 +185,7 @@ export const TestNotificationsScreen = () => {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -201,9 +203,9 @@ export const TestNotificationsScreen = () => {
       </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.instructions}>
+        <View style={[styles.instructions, { backgroundColor: theme.card }]}>
           <Ionicons name="information-circle" size={24} color={colors.primary} />
-          <Text style={styles.instructionsText}>
+          <Text style={[styles.instructionsText, { color: theme.text }]}>
             Tap any notification type below to send a test notification to yourself.
             Make sure push notifications are enabled and you're logged in.
           </Text>
@@ -211,7 +213,7 @@ export const TestNotificationsScreen = () => {
 
         {/* Quick Test Buttons */}
         <View style={styles.quickTestSection}>
-          <Text style={styles.sectionTitle}>Quick Tests</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick Tests</Text>
           
           <TouchableOpacity
             style={[styles.quickTestButton, { backgroundColor: colors.success }]}
