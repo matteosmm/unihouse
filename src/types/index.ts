@@ -5,7 +5,7 @@ export interface User {
   email: string;
   role: UserRole;
   full_name: string;
-  university: 'CBU' | 'Northrise';
+  university: string;
   phone?: string;
   avatar_url?: string;
   can_upload_marketplace: boolean;
@@ -140,7 +140,7 @@ export interface Listing {
   available_rooms: number;
   owner_id: string;
   created_at: string;
-  university_proximity: 'CBU' | 'Northrise' | 'Ndola' | 'Both';
+  university_proximity: string;
 }
 
 export interface MarketplaceItem {

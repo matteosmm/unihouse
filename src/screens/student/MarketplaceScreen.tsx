@@ -19,6 +19,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
+import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
@@ -65,14 +66,19 @@ export const MarketplaceScreen = ({ navigation }: any) => {
         .select('*')
         .eq('sold', false)
         .eq('pending_approval', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100); // Limit results to prevent abuse
 
-      if (filter) {
+      // Validate category filter against allowed values
+      const validCategories = ['electronics', 'books', 'furniture', 'clothing', 'headphones', 'other'];
+      if (filter && validCategories.includes(filter)) {
         query = query.eq('category', filter);
       }
 
-      if (searchQuery.trim()) {
-        query = query.ilike('title', `%${searchQuery.trim()}%`);
+      // Sanitize search query to prevent injection
+      const sanitizedSearch = sanitizeSearchTerm(searchQuery);
+      if (sanitizedSearch) {
+        query = query.ilike('title', `%${sanitizedSearch}%`);
       }
 
       const { data, error } = await query;
