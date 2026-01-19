@@ -20,6 +20,14 @@ import { Picker } from '@react-native-picker/picker';
 import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing } from '../../theme';
 import { UserRole } from '../../types';
+import {
+  sanitizeEmail,
+  sanitizeFullName,
+  isValidEmail,
+  isValidFullName,
+  validatePassword,
+  checkRateLimit,
+} from '../../utils/security';
 
 export const RegisterScreen = ({ navigation }: any) => {
   const [fullName, setFullName] = useState('');
@@ -55,8 +63,34 @@ export const RegisterScreen = ({ navigation }: any) => {
   }, []);
 
   const handleRegister = async () => {
+    // Rate limiting - prevent registration abuse
+    const rateLimit = checkRateLimit('register_attempt', 3, 300000); // 3 attempts per 5 minutes
+    if (!rateLimit.allowed) {
+      Alert.alert(
+        'Too Many Attempts',
+        `Please wait ${Math.ceil(rateLimit.resetIn / 60000)} minutes before trying again.`
+      );
+      return;
+    }
+
     if (!fullName || !email || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    // Sanitize inputs
+    const sanitizedEmail = sanitizeEmail(email);
+    const sanitizedFullName = sanitizeFullName(fullName);
+
+    // Validate email
+    if (!isValidEmail(sanitizedEmail)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    // Validate full name
+    if (!isValidFullName(sanitizedFullName)) {
+      Alert.alert('Error', 'Please enter a valid name (2-100 characters, letters only)');
       return;
     }
 
@@ -70,8 +104,10 @@ export const RegisterScreen = ({ navigation }: any) => {
       return;
     }
 
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+    // Enhanced password validation
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.isValid) {
+      Alert.alert('Weak Password', passwordValidation.errors.join('\n'));
       return;
     }
 
@@ -88,8 +124,8 @@ export const RegisterScreen = ({ navigation }: any) => {
             text: 'Continue',
             onPress: () => {
               navigation.navigate('AgentVerification', {
-                fullName,
-                email,
+                fullName: sanitizedFullName,
+                email: sanitizedEmail,
                 password,
                 university,
               });
@@ -105,11 +141,11 @@ export const RegisterScreen = ({ navigation }: any) => {
     try {
       const role: UserRole = 'student';
 
-      await signUp(email, password, fullName, university, role, null, null);
+      await signUp(sanitizedEmail, password, sanitizedFullName, university, role, null, null);
 
       Alert.alert(
         '📧 Check Your Email!',
-        `We've sent a confirmation email to:\n\n${email}\n\nPlease check your Gmail inbox and click the confirmation link to activate your account.\n\nAfter confirming, you can sign in!`,
+        `We've sent a confirmation email to:\n\n${sanitizedEmail}\n\nPlease check your Gmail inbox and click the confirmation link to activate your account.\n\nAfter confirming, you can sign in!`,
         [
           {
             text: 'OK, Got It!',

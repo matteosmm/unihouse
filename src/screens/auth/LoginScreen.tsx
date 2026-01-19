@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing } from '../../theme';
+import { sanitizeEmail, isValidEmail, checkRateLimit } from '../../utils/security';
 
 export const LoginScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
@@ -62,16 +63,40 @@ export const LoginScreen = ({ navigation }: any) => {
   };
 
   const handleLogin = async () => {
+    // Rate limiting - prevent brute force attacks
+    const rateLimit = checkRateLimit('login_attempt', 5, 60000); // 5 attempts per minute
+    if (!rateLimit.allowed) {
+      Alert.alert(
+        'Too Many Attempts',
+        `Please wait ${Math.ceil(rateLimit.resetIn / 1000)} seconds before trying again.`
+      );
+      return;
+    }
+
     if (!email || !password) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
 
+    // Sanitize and validate email
+    const sanitizedEmail = sanitizeEmail(email);
+    if (!isValidEmail(sanitizedEmail)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    // Password length check (basic DoS prevention)
+    if (password.length > 128) {
+      Alert.alert('Error', 'Password is too long');
+      return;
+    }
+
     setLoading(true);
     try {
-      await signIn(email, password, rememberMe);
+      await signIn(sanitizedEmail, password, rememberMe);
     } catch (error: any) {
-      Alert.alert('Login Failed', error.message || 'Invalid credentials');
+      // Generic error message to prevent user enumeration
+      Alert.alert('Login Failed', 'Invalid email or password');
     } finally {
       setLoading(false);
     }

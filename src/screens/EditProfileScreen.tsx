@@ -19,6 +19,7 @@ import { Input } from '../components/Input';
 import { Button } from '../components/Button';
 import { uploadImage } from '../services/imageUploadService';
 import { colors, typography, spacing, gradients } from '../theme';
+import { sanitizeFullName, sanitizePhone, isValidFullName, isValidPhone } from '../utils/security';
 
 const UNIVERSITY_OPTIONS: Array<'CBU' | 'Northrise'> = ['CBU', 'Northrise'];
 
@@ -61,8 +62,25 @@ export const EditProfileScreen = ({ navigation }: any) => {
   };
 
   const handleSave = async () => {
-    if (!fullName.trim()) {
-      Alert.alert('Validation', 'Please enter your full name.');
+    // Sanitize inputs
+    const sanitizedFullName = sanitizeFullName(fullName);
+    const sanitizedPhone = sanitizePhone(phone);
+
+    // Validate full name
+    if (!sanitizedFullName || !isValidFullName(sanitizedFullName)) {
+      Alert.alert('Validation', 'Please enter a valid full name (2-100 characters).');
+      return;
+    }
+
+    // Validate phone if provided
+    if (sanitizedPhone && !isValidPhone(sanitizedPhone)) {
+      Alert.alert('Validation', 'Please enter a valid phone number.');
+      return;
+    }
+
+    // Validate university
+    if (!UNIVERSITY_OPTIONS.includes(university)) {
+      Alert.alert('Validation', 'Please select a valid university.');
       return;
     }
 
@@ -76,8 +94,8 @@ export const EditProfileScreen = ({ navigation }: any) => {
       }
 
       await updateProfile({
-        full_name: fullName.trim(),
-        phone: phone.trim() || null,
+        full_name: sanitizedFullName,
+        phone: sanitizedPhone || null,
         university,
         avatar_url: uploadedAvatarUrl,
       });

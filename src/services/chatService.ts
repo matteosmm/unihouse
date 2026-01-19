@@ -1,6 +1,7 @@
 import { supabase } from '../config/supabase';
 import { Chat, ChatMessage } from '../types';
 import { sendPushNotification } from './pushNotificationService';
+import { sanitizeMessage, sanitizeId, sanitizeUrl, escapeHtml } from '../utils/security';
 
 /**
  * Chat Service - Handle all chat-related operations
@@ -157,6 +158,7 @@ export const getChatById = async (chatId: string): Promise<Chat | null> => {
 
 /**
  * Send a message in a chat
+ * Includes input sanitization to prevent XSS and injection attacks
  */
 export const sendMessage = async (
   chatId: string,
@@ -165,13 +167,35 @@ export const sendMessage = async (
   imageUrl?: string
 ): Promise<ChatMessage | null> => {
   try {
+    // Validate and sanitize inputs
+    const sanitizedChatId = sanitizeId(chatId);
+    const sanitizedSenderId = sanitizeId(senderId);
+    const sanitizedMessage = sanitizeMessage(message);
+    const sanitizedImageUrl = imageUrl ? sanitizeUrl(imageUrl) : undefined;
+
+    if (!sanitizedChatId || !sanitizedSenderId) {
+      console.error('Invalid chat or sender ID');
+      return null;
+    }
+
+    if (!sanitizedMessage || sanitizedMessage.trim().length === 0) {
+      console.error('Message is empty or invalid');
+      return null;
+    }
+
+    // Limit message length to prevent abuse
+    if (sanitizedMessage.length > 10000) {
+      console.error('Message too long');
+      return null;
+    }
+
     const { data, error } = await supabase
       .from('chat_messages')
       .insert({
-        chat_id: chatId,
-        sender_id: senderId,
-        message,
-        image_url: imageUrl,
+        chat_id: sanitizedChatId,
+        sender_id: sanitizedSenderId,
+        message: sanitizedMessage,
+        image_url: sanitizedImageUrl || null,
       })
       .select()
       .single();

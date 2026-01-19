@@ -21,6 +21,12 @@ import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import {
+  sanitizeTitle,
+  sanitizeDescription,
+  sanitizePrice,
+  checkRateLimit,
+} from '../../utils/security';
 
 export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -81,6 +87,16 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   };
 
   const handleSubmit = async () => {
+    // Rate limiting - prevent spam uploads
+    const rateLimit = checkRateLimit('marketplace_upload', 5, 3600000); // 5 uploads per hour
+    if (!rateLimit.allowed) {
+      Alert.alert(
+        'Upload Limit Reached',
+        'You have reached the upload limit. Please try again later.'
+      );
+      return;
+    }
+
     // Check if agent can upload (only applies to agents, students are not affected)
     if (user?.role === 'agent' && !canUpload) {
       if (trialStatus.trialEnded) {
@@ -107,13 +123,49 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
       return;
     }
 
-    if (!title || !description || !price) {
-      Alert.alert('Error', 'Please fill in all required fields');
+    // Sanitize inputs
+    const sanitizedTitle = sanitizeTitle(title);
+    const sanitizedDescription = sanitizeDescription(description);
+    const sanitizedPrice = sanitizePrice(price);
+
+    // Validate sanitized inputs
+    if (!sanitizedTitle || sanitizedTitle.length < 3) {
+      Alert.alert('Error', 'Please enter a valid title (at least 3 characters)');
+      return;
+    }
+
+    if (!sanitizedDescription || sanitizedDescription.length < 10) {
+      Alert.alert('Error', 'Please enter a valid description (at least 10 characters)');
+      return;
+    }
+
+    if (sanitizedPrice === null || sanitizedPrice <= 0) {
+      Alert.alert('Error', 'Please enter a valid price');
+      return;
+    }
+
+    // Validate category
+    const validCategories = ['electronics', 'books', 'furniture', 'clothing', 'other'];
+    if (!validCategories.includes(category)) {
+      Alert.alert('Error', 'Please select a valid category');
+      return;
+    }
+
+    // Validate condition
+    const validConditions = ['new', 'like-new', 'good', 'fair'];
+    if (!validConditions.includes(condition)) {
+      Alert.alert('Error', 'Please select a valid condition');
       return;
     }
 
     if (images.length === 0) {
       Alert.alert('Error', 'Please add at least one photo of your item');
+      return;
+    }
+
+    // Limit number of images
+    if (images.length > 10) {
+      Alert.alert('Error', 'Maximum 10 images allowed');
       return;
     }
 
@@ -151,12 +203,17 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         throw new Error('Failed to upload images. Please try again.');
       }
 
+      // Use sanitized values
+      const sanitizedTitle = sanitizeTitle(title);
+      const sanitizedDescription = sanitizeDescription(description);
+      const sanitizedPrice = sanitizePrice(price);
+
       const { error } = await supabase
         .from('marketplace_items')
         .insert({
-          title,
-          description,
-          price: parseFloat(price),
+          title: sanitizedTitle,
+          description: sanitizedDescription,
+          price: sanitizedPrice,
           category,
           condition,
           images: uploadedImageUrls,
@@ -212,13 +269,18 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
 
       console.log('Images uploaded successfully:', uploadedImageUrls);
 
+      // Use sanitized values
+      const sanitizedTitle = sanitizeTitle(title);
+      const sanitizedDescription = sanitizeDescription(description);
+      const sanitizedPrice = sanitizePrice(price);
+
       // Create marketplace item with uploaded image URLs
       const { data: newItem, error } = await supabase
         .from('marketplace_items')
         .insert({
-          title,
-          description,
-          price: parseFloat(price),
+          title: sanitizedTitle,
+          description: sanitizedDescription,
+          price: sanitizedPrice,
           category,
           condition,
           images: uploadedImageUrls, // Use the uploaded URLs instead of local URIs
