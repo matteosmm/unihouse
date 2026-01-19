@@ -5,19 +5,24 @@
 -- to protect against SQL injection, unauthorized access, and data breaches.
 -- 
 -- IMPORTANT: Apply these policies to your Supabase database
+-- NOTE: This is updated to match your actual database schema
 -- =============================================================================
 
--- Enable Row Level Security on all tables
-ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE listings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE marketplace_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chats ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE admin_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE seller_ratings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE advertisements ENABLE ROW LEVEL SECURITY;
+-- Enable Row Level Security on all tables (safe to run even if already enabled)
+ALTER TABLE IF EXISTS users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS listings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS marketplace_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS chats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS admin_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS seller_ratings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS advertisements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS home_ads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS payment_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS payment_screenshots ENABLE ROW LEVEL SECURITY;
 
 -- =============================================================================
 -- USERS TABLE POLICIES
@@ -57,7 +62,7 @@ CREATE POLICY "Admins can delete users" ON users
     );
 
 -- =============================================================================
--- LISTINGS TABLE POLICIES
+-- LISTINGS TABLE POLICIES (uses owner_id, not agent_id)
 -- =============================================================================
 
 -- Anyone can view available listings
@@ -66,7 +71,7 @@ CREATE POLICY "Anyone can view listings" ON listings
     FOR SELECT
     USING (
         available = true OR 
-        agent_id = auth.uid() OR
+        owner_id = auth.uid() OR
         EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
     );
 
@@ -80,7 +85,7 @@ CREATE POLICY "Agents can create listings" ON listings
             WHERE id = auth.uid() 
             AND (role = 'agent' OR role = 'admin')
         ) AND
-        agent_id = auth.uid()
+        owner_id = auth.uid()
     );
 
 -- Agents can only update their own listings
@@ -88,11 +93,20 @@ DROP POLICY IF EXISTS "Agents can update own listings" ON listings;
 CREATE POLICY "Agents can update own listings" ON listings
     FOR UPDATE
     USING (
-        agent_id = auth.uid() OR
+        owner_id = auth.uid() OR
         EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
     )
     WITH CHECK (
-        agent_id = auth.uid() OR
+        owner_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Agents can delete their own listings
+DROP POLICY IF EXISTS "Agents can delete own listings" ON listings;
+CREATE POLICY "Agents can delete own listings" ON listings
+    FOR DELETE
+    USING (
+        owner_id = auth.uid() OR
         EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
     );
 
@@ -195,7 +209,7 @@ CREATE POLICY "Users can mark messages as read" ON chat_messages
     );
 
 -- =============================================================================
--- BOOKINGS TABLE POLICIES
+-- BOOKINGS TABLE POLICIES (uses owner_id from listings)
 -- =============================================================================
 
 -- Users can view their own bookings, agents can view bookings for their listings
@@ -207,7 +221,7 @@ CREATE POLICY "Users can view relevant bookings" ON bookings
         EXISTS (
             SELECT 1 FROM listings 
             WHERE listings.id = bookings.listing_id 
-            AND listings.agent_id = auth.uid()
+            AND listings.owner_id = auth.uid()
         ) OR
         EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
     );
@@ -217,6 +231,20 @@ DROP POLICY IF EXISTS "Students can create bookings" ON bookings;
 CREATE POLICY "Students can create bookings" ON bookings
     FOR INSERT
     WITH CHECK (student_id = auth.uid());
+
+-- Students and listing owners can update bookings
+DROP POLICY IF EXISTS "Users can update bookings" ON bookings;
+CREATE POLICY "Users can update bookings" ON bookings
+    FOR UPDATE
+    USING (
+        student_id = auth.uid() OR
+        EXISTS (
+            SELECT 1 FROM listings 
+            WHERE listings.id = bookings.listing_id 
+            AND listings.owner_id = auth.uid()
+        ) OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
 
 -- =============================================================================
 -- NOTIFICATIONS TABLE POLICIES
@@ -262,6 +290,175 @@ CREATE POLICY "Buyers can create ratings" ON seller_ratings
     );
 
 -- =============================================================================
+-- HOME_ADS TABLE POLICIES
+-- =============================================================================
+
+-- Anyone can view active home ads
+DROP POLICY IF EXISTS "Anyone can view active home ads" ON home_ads;
+CREATE POLICY "Anyone can view active home ads" ON home_ads
+    FOR SELECT
+    USING (
+        status = 'approved' OR 
+        user_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can create home ads
+DROP POLICY IF EXISTS "Users can create home ads" ON home_ads;
+CREATE POLICY "Users can create home ads" ON home_ads
+    FOR INSERT
+    WITH CHECK (user_id = auth.uid());
+
+-- Users can update their own home ads, admins can update any
+DROP POLICY IF EXISTS "Users can update own home ads" ON home_ads;
+CREATE POLICY "Users can update own home ads" ON home_ads
+    FOR UPDATE
+    USING (
+        user_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can delete their own home ads
+DROP POLICY IF EXISTS "Users can delete own home ads" ON home_ads;
+CREATE POLICY "Users can delete own home ads" ON home_ads
+    FOR DELETE
+    USING (
+        user_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- =============================================================================
+-- FAVORITES TABLE POLICIES
+-- =============================================================================
+
+-- Users can view their own favorites
+DROP POLICY IF EXISTS "Users can view own favorites" ON favorites;
+CREATE POLICY "Users can view own favorites" ON favorites
+    FOR SELECT
+    USING (user_id = auth.uid());
+
+-- Users can add favorites
+DROP POLICY IF EXISTS "Users can add favorites" ON favorites;
+CREATE POLICY "Users can add favorites" ON favorites
+    FOR INSERT
+    WITH CHECK (user_id = auth.uid());
+
+-- Users can remove their own favorites
+DROP POLICY IF EXISTS "Users can remove own favorites" ON favorites;
+CREATE POLICY "Users can remove own favorites" ON favorites
+    FOR DELETE
+    USING (user_id = auth.uid());
+
+-- =============================================================================
+-- PAYMENT_RECORDS TABLE POLICIES
+-- =============================================================================
+
+-- Users can view their own payment records, admins can view all
+DROP POLICY IF EXISTS "Users can view own payment records" ON payment_records;
+CREATE POLICY "Users can view own payment records" ON payment_records
+    FOR SELECT
+    USING (
+        user_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can create payment records
+DROP POLICY IF EXISTS "Users can create payment records" ON payment_records;
+CREATE POLICY "Users can create payment records" ON payment_records
+    FOR INSERT
+    WITH CHECK (user_id = auth.uid());
+
+-- Only admins can update payment records (for approval/rejection)
+DROP POLICY IF EXISTS "Admins can update payment records" ON payment_records;
+CREATE POLICY "Admins can update payment records" ON payment_records
+    FOR UPDATE
+    USING (
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- =============================================================================
+-- PAYMENT_SCREENSHOTS TABLE POLICIES
+-- =============================================================================
+
+-- Users can view their own screenshots, admins can view all
+DROP POLICY IF EXISTS "Users can view own screenshots" ON payment_screenshots;
+CREATE POLICY "Users can view own screenshots" ON payment_screenshots
+    FOR SELECT
+    USING (
+        user_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can create screenshots
+DROP POLICY IF EXISTS "Users can create screenshots" ON payment_screenshots;
+CREATE POLICY "Users can create screenshots" ON payment_screenshots
+    FOR INSERT
+    WITH CHECK (user_id = auth.uid());
+
+-- Only admins can update screenshots (for verification)
+DROP POLICY IF EXISTS "Admins can update screenshots" ON payment_screenshots;
+CREATE POLICY "Admins can update screenshots" ON payment_screenshots
+    FOR UPDATE
+    USING (
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- =============================================================================
+-- ADMIN_MESSAGES TABLE POLICIES  
+-- =============================================================================
+
+-- Users can view messages they sent or received
+DROP POLICY IF EXISTS "Users can view own admin messages" ON admin_messages;
+CREATE POLICY "Users can view own admin messages" ON admin_messages
+    FOR SELECT
+    USING (
+        sender_id = auth.uid() OR 
+        receiver_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can send admin messages
+DROP POLICY IF EXISTS "Users can send admin messages" ON admin_messages;
+CREATE POLICY "Users can send admin messages" ON admin_messages
+    FOR INSERT
+    WITH CHECK (sender_id = auth.uid());
+
+-- Users can update messages they received (mark as read)
+DROP POLICY IF EXISTS "Users can update received admin messages" ON admin_messages;
+CREATE POLICY "Users can update received admin messages" ON admin_messages
+    FOR UPDATE
+    USING (receiver_id = auth.uid());
+
+-- =============================================================================
+-- ADVERTISEMENTS TABLE POLICIES
+-- =============================================================================
+
+-- Anyone can view active advertisements
+DROP POLICY IF EXISTS "Anyone can view active advertisements" ON advertisements;
+CREATE POLICY "Anyone can view active advertisements" ON advertisements
+    FOR SELECT
+    USING (
+        is_active = true OR 
+        student_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- Users can create advertisements
+DROP POLICY IF EXISTS "Users can create advertisements" ON advertisements;
+CREATE POLICY "Users can create advertisements" ON advertisements
+    FOR INSERT
+    WITH CHECK (student_id = auth.uid());
+
+-- Users can update their own advertisements
+DROP POLICY IF EXISTS "Users can update own advertisements" ON advertisements;
+CREATE POLICY "Users can update own advertisements" ON advertisements
+    FOR UPDATE
+    USING (
+        student_id = auth.uid() OR
+        EXISTS (SELECT 1 FROM users WHERE id = auth.uid() AND role = 'admin')
+    );
+
+-- =============================================================================
 -- SECURE FUNCTIONS
 -- =============================================================================
 
@@ -301,6 +498,7 @@ END;
 $$;
 
 -- Function to get unread notification count (rate limited)
+DROP FUNCTION IF EXISTS get_unread_notification_count(UUID);
 CREATE OR REPLACE FUNCTION get_unread_notification_count(p_user_id UUID)
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -480,12 +678,12 @@ $$;
 -- GRANT NECESSARY PERMISSIONS
 -- =============================================================================
 
--- Grant execute permissions on security functions
-GRANT EXECUTE ON FUNCTION create_notification TO authenticated;
-GRANT EXECUTE ON FUNCTION get_unread_notification_count TO authenticated;
-GRANT EXECUTE ON FUNCTION check_rate_limit TO authenticated;
-GRANT EXECUTE ON FUNCTION is_valid_email TO authenticated;
-GRANT EXECUTE ON FUNCTION sanitize_text TO authenticated;
+-- Grant execute permissions on security functions (with full signatures)
+GRANT EXECUTE ON FUNCTION create_notification(UUID, TEXT, TEXT, TEXT, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION get_unread_notification_count(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION check_rate_limit(UUID, TEXT, INTEGER, INTEGER) TO authenticated;
+GRANT EXECUTE ON FUNCTION is_valid_email(TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION sanitize_text(TEXT) TO authenticated;
 
 -- Revoke direct table access where RLS should be enforced
 -- (Supabase handles this automatically with anon/authenticated roles)

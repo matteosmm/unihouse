@@ -19,13 +19,32 @@ import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
-type UniversityFilter = 'CBU' | 'Northrise' | 'CBU-SOM';
+type UniversityFilter = string;
 
-const UNIVERSITY_NAMES: Record<UniversityFilter, string> = {
-  CBU: 'Copperbelt University',
-  Northrise: 'Northrise University',
-  'CBU-SOM': 'CBU School of Medicine',
-};
+const UNIVERSITY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'CBU', label: 'CBU' },
+  { value: 'CBU-SOM', label: 'CBU Med' },
+  { value: 'Northrise', label: 'Northrise' },
+  { value: 'Mukuba', label: 'Mukuba' },
+  { value: 'UNZA', label: 'UNZA' },
+  { value: 'ZAOU', label: 'ZAOU' },
+  { value: 'Cavendish', label: 'Cavendish' },
+  { value: 'UNILUS', label: 'UNILUS' },
+  { value: 'LAMU', label: 'LAMU' },
+  { value: 'ZCAS', label: 'ZCAS' },
+  { value: 'Chalimbana', label: 'Chalimbana' },
+  { value: 'LMMU', label: 'LMMU' },
+  { value: 'DMI', label: 'DMI' },
+  { value: 'Texila', label: 'Texila' },
+  { value: 'Mulungushi', label: 'Mulungushi' },
+  { value: 'VFUT', label: 'VFUT' },
+  { value: 'KNU', label: 'KNU' },
+  { value: 'Mansa', label: 'Mansa' },
+  { value: 'ZCU', label: 'ZCU' },
+  { value: 'ICU', label: 'ICU' },
+  { value: 'ZESCO', label: 'ZESCO' },
+  { value: 'Other', label: 'Other' },
+];
 
 export const ListingsScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -132,19 +151,19 @@ export const ListingsScreen = ({ navigation, route }: any) => {
               <Ionicons name="school" size={16} color={!activeUniversity ? colors.white : theme.text} />
               <Text style={[styles.universityPillText, { color: !activeUniversity ? colors.white : theme.text }]}>All</Text>
             </TouchableOpacity>
-            {(['CBU', 'Northrise', 'CBU-SOM'] as UniversityFilter[]).map((uni) => (
+            {UNIVERSITY_OPTIONS.map((uni) => (
               <TouchableOpacity
-                key={`uni-${uni}`}
+                key={`uni-${uni.value}`}
                 style={[
                   styles.universityPill,
-                  activeUniversity === uni && styles.universityPillActive,
-                  { backgroundColor: activeUniversity === uni ? colors.primary : isDarkMode ? theme.card : colors.white },
+                  activeUniversity === uni.value && styles.universityPillActive,
+                  { backgroundColor: activeUniversity === uni.value ? colors.primary : isDarkMode ? theme.card : colors.white },
                 ]}
-                onPress={() => setActiveUniversity(uni)}
+                onPress={() => setActiveUniversity(uni.value)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="location" size={16} color={activeUniversity === uni ? colors.white : theme.text} />
-                <Text style={[styles.universityPillText, { color: activeUniversity === uni ? colors.white : theme.text }]}>{uni}</Text>
+                <Ionicons name="location" size={16} color={activeUniversity === uni.value ? colors.white : theme.text} />
+                <Text style={[styles.universityPillText, { color: activeUniversity === uni.value ? colors.white : theme.text }]}>{uni.label}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -214,12 +233,14 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
               <View style={styles.filterSection}>
                 <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
-                <View style={styles.pillRow}>
-                  {renderPillButton('Any', !activeUniversity, () => setActiveUniversity(null), 'campus-any')}
-                  {(['CBU', 'Northrise', 'CBU-SOM'] as UniversityFilter[]).map((uni) =>
-                    renderPillButton(uni, activeUniversity === uni, () => setActiveUniversity(uni), `campus-${uni}`)
-                  )}
-                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={styles.pillRow}>
+                    {renderPillButton('Any', !activeUniversity, () => setActiveUniversity(null), 'campus-any')}
+                    {UNIVERSITY_OPTIONS.map((uni) =>
+                      renderPillButton(uni.label, activeUniversity === uni.value, () => setActiveUniversity(uni.value), `campus-${uni.value}`)
+                    )}
+                  </View>
+                </ScrollView>
               </View>
             </ScrollView>
 

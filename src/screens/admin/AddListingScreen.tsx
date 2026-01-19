@@ -22,6 +22,35 @@ import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 
+// Helper function to get full university name from code
+const getUniversityLabel = (code: string): string => {
+  const universities: Record<string, string> = {
+    'CBU': 'Copperbelt University (CBU)',
+    'CBU-SOM': 'CBU School of Medicine',
+    'Northrise': 'Northrise University',
+    'Mukuba': 'Mukuba University',
+    'UNZA': 'University of Zambia (UNZA)',
+    'ZAOU': 'Zambian Open University',
+    'Cavendish': 'Cavendish University Zambia',
+    'UNILUS': 'University of Lusaka',
+    'LAMU': 'Lusaka Apex Medical University',
+    'ZCAS': 'ZCAS University',
+    'Chalimbana': 'Chalimbana University',
+    'LMMU': 'Levy Mwanawasa Medical University',
+    'DMI': 'DMI - St. Eugene University',
+    'Texila': 'Texila American University',
+    'Mulungushi': 'Mulungushi University',
+    'VFUT': 'Victoria Falls University of Technology',
+    'KNU': 'Kwame Nkrumah University',
+    'Mansa': 'Mansa University',
+    'ZCU': 'Zambia Catholic University',
+    'ICU': 'Information & Communications University',
+    'ZESCO': 'ZESCO Training Centre',
+    'Both': 'All Campuses',
+  };
+  return universities[code] || code;
+};
+
 export const AddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
@@ -35,7 +64,10 @@ export const AddListingScreen = ({ navigation }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'CBU-SOM' | 'Both'>('Both');
+  // Agents can only list for their registered university, admins can choose any
+  const isAdmin = user?.role === 'admin';
+  const agentUniversity = user?.university || 'CBU';
+  const [university, setUniversity] = useState<string>(isAdmin ? 'Both' : agentUniversity);
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
@@ -236,18 +268,54 @@ export const AddListingScreen = ({ navigation }: any) => {
 
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>University Proximity</Text>
-          <View style={styles.pickerWrapper}>
-            <Picker
-              selectedValue={university}
-              onValueChange={(value: any) => setUniversity(value)}
-              style={styles.picker}
-            >
-              <Picker.Item label="All Campuses" value="Both" />
-              <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
-              <Picker.Item label="Northrise University" value="Northrise" />
-              <Picker.Item label="CBU School of Medicine" value="CBU-SOM" />
-            </Picker>
-          </View>
+          {isAdmin ? (
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={university}
+                onValueChange={(value: any) => setUniversity(value)}
+                style={styles.picker}
+              >
+                <Picker.Item label="All Campuses" value="Both" />
+                {/* Copperbelt Province */}
+                <Picker.Item label="Copperbelt University (CBU)" value="CBU" />
+                <Picker.Item label="CBU School of Medicine" value="CBU-SOM" />
+                <Picker.Item label="Northrise University" value="Northrise" />
+                <Picker.Item label="Mukuba University" value="Mukuba" />
+                {/* Lusaka Province */}
+                <Picker.Item label="University of Zambia (UNZA)" value="UNZA" />
+                <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" />
+                <Picker.Item label="Cavendish University" value="Cavendish" />
+                <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" />
+                <Picker.Item label="Lusaka Apex Medical University" value="LAMU" />
+                <Picker.Item label="ZCAS University" value="ZCAS" />
+                <Picker.Item label="Chalimbana University" value="Chalimbana" />
+                <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" />
+                <Picker.Item label="DMI - St. Eugene University" value="DMI" />
+                <Picker.Item label="Texila American University" value="Texila" />
+                {/* Southern Province */}
+                <Picker.Item label="Mulungushi University" value="Mulungushi" />
+                <Picker.Item label="Victoria Falls University of Technology" value="VFUT" />
+                {/* Eastern Province */}
+                <Picker.Item label="Kwame Nkrumah University" value="KNU" />
+                {/* Other */}
+                <Picker.Item label="Mansa University" value="Mansa" />
+                <Picker.Item label="Zambia Catholic University" value="ZCU" />
+                <Picker.Item label="ICU" value="ICU" />
+              </Picker>
+            </View>
+          ) : (
+            <View style={[styles.pickerWrapper, styles.disabledPicker]}>
+              <View style={styles.lockedUniversity}>
+                <Ionicons name="lock-closed" size={16} color={colors.gray} style={{ marginRight: 8 }} />
+                <Text style={styles.lockedUniversityText}>
+                  {getUniversityLabel(agentUniversity)}
+                </Text>
+              </View>
+              <Text style={styles.lockedHint}>
+                Agents can only list properties near their registered university
+              </Text>
+            </View>
+          )}
         </View>
 
         <Input
@@ -360,6 +428,26 @@ const styles = StyleSheet.create({
     borderColor: colors.borderGray,
     borderRadius: 8,
     backgroundColor: colors.white,
+  },
+  disabledPicker: {
+    backgroundColor: colors.backgroundGray,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  lockedUniversity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  lockedUniversityText: {
+    fontSize: typography.base,
+    color: colors.black,
+    fontWeight: typography.semibold,
+  },
+  lockedHint: {
+    fontSize: typography.xs,
+    color: colors.gray,
+    marginTop: spacing.xs,
+    fontStyle: 'italic',
   },
   picker: {
     height: 50,

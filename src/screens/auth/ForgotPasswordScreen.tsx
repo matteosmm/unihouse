@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,21 +8,41 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  ImageBackground,
+  TextInput,
+  Animated,
+  Easing,
+  Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
-import { Input } from '../../components/Input';
-import { Button } from '../../components/Button';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { colors, spacing, typography } from '../../theme';
+import { sanitizeEmail, isValidEmail } from '../../utils/security';
 
 export const ForgotPasswordScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
-  const accentColor = '#FACA15';
+
+  // Animation refs
+  const slideAnim = useRef(new Animated.Value(50)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic),
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   const handleReset = async () => {
     if (!email.trim()) {
@@ -30,9 +50,16 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
       return;
     }
 
+    // Sanitize and validate email
+    const sanitizedEmail = sanitizeEmail(email);
+    if (!isValidEmail(sanitizedEmail)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(sanitizedEmail, {
         redirectTo: undefined,
       });
 
@@ -54,126 +81,265 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <StatusBar style="light" />
-      <ImageBackground
-        source={require('../../../assets/intro-background.jpg')}
-        style={styles.background}
-        resizeMode="cover"
+    <SafeAreaView style={styles.container}>
+      <StatusBar style="dark" />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <LinearGradient colors={["rgba(6, 15, 26, 0.45)", "rgba(6, 15, 26, 0.9)"]} style={styles.overlay}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.header}>
-              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-                <Ionicons name="arrow-back" size={22} color={colors.white} />
-              </TouchableOpacity>
-              <Text style={styles.headerTitle}>Forgot Password</Text>
-              <Text style={styles.headerSubtitle}>
-                Enter the email you used to sign up and we'll send reset instructions.
-              </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View
+            style={[
+              styles.content,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
+          >
+            {/* Logo/Brand */}
+            <View style={styles.brandContainer}>
+              <Image
+                source={require('../../../assets/icon.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
+              <Text style={styles.brandText}>UniHouse</Text>
             </View>
 
-            <BlurView intensity={110} tint="dark" style={styles.glassCard}>
-              <Input
-                placeholder="name@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                icon="mail-outline"
-                variant="frosted"
-              />
-
-              <Button
-                title="Send Reset Link"
-                onPress={handleReset}
-                loading={loading}
-                gradientColors={['#A855F7', '#7C3AED']}
-                style={styles.primaryButton}
-              />
-
-              <TouchableOpacity style={styles.backToLogin} onPress={() => navigation.goBack()}>
-                <Ionicons name="log-in-outline" size={18} color={accentColor} />
-                <Text style={styles.backToLoginText}>Back to Sign In</Text>
+            {/* Card */}
+            <View style={styles.card}>
+              {/* Back Button */}
+              <TouchableOpacity 
+                style={styles.backButton} 
+                onPress={() => navigation.goBack()}
+              >
+                <Ionicons name="arrow-back" size={20} color={colors.darkGray} />
               </TouchableOpacity>
-            </BlurView>
-          </ScrollView>
-        </LinearGradient>
-      </ImageBackground>
-    </KeyboardAvoidingView>
+
+              <Text style={styles.title}>Forgot Password?</Text>
+              <Text style={styles.subtitle}>
+                Enter the email you used to sign up and we'll send you reset instructions.
+              </Text>
+
+              {/* Email Input */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <View style={styles.inputContainer}>
+                  <Ionicons name="mail-outline" size={20} color={colors.gray} style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="example@gmail.com"
+                    placeholderTextColor={colors.gray}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                  />
+                </View>
+              </View>
+
+              {/* Reset Button */}
+              <TouchableOpacity
+                style={[styles.resetButton, loading && styles.resetButtonDisabled]}
+                onPress={handleReset}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.resetButtonText}>
+                  {loading ? 'Sending...' : 'Send Reset Link'}
+                </Text>
+              </TouchableOpacity>
+
+              {/* Divider */}
+              <View style={styles.dividerContainer}>
+                <View style={styles.divider} />
+                <Text style={styles.dividerText}>Or</Text>
+                <View style={styles.divider} />
+              </View>
+
+              {/* Back to Login */}
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="log-in-outline" size={20} color={colors.primary} />
+                <Text style={styles.secondaryButtonText}>Back to Sign In</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Register Link */}
+            <View style={styles.registerContainer}>
+              <Text style={styles.registerText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+                <Text style={styles.registerLink}>Sign up</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.backgroundGray,
+    backgroundColor: '#F5F7FA',
   },
-  background: {
+  keyboardView: {
     flex: 1,
   },
-  overlay: {
-    flex: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing['3xl'],
-  },
-  content: {
+  scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    gap: spacing['2xl'],
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing['2xl'],
   },
-  header: {
-    gap: spacing.sm,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    alignItems: 'center',
+  content: {
+    flex: 1,
     justifyContent: 'center',
-    marginBottom: spacing.sm,
   },
-  headerTitle: {
-    fontSize: typography['3xl'],
-    fontWeight: typography.bold,
-    color: colors.white,
-  },
-  headerSubtitle: {
-    fontSize: typography.sm,
-    color: 'rgba(255,255,255,0.8)',
-    lineHeight: 20,
-  },
-  glassCard: {
-    padding: spacing.lg,
-    borderRadius: 36,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    shadowColor: '#120028',
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
-    overflow: 'hidden',
-    gap: spacing.lg,
-  },
-  primaryButton: {
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  backToLogin: {
+  brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    marginBottom: spacing['2xl'],
+    gap: spacing.sm,
   },
-  backToLoginText: {
-    color: '#FACA15',
+  logo: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+  },
+  brandText: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: colors.primary,
+    letterSpacing: 0.5,
+  },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 24,
+    padding: spacing.xl,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F5F7FA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  title: {
+    fontSize: typography.xl,
+    fontWeight: '700',
+    color: colors.black,
+    marginBottom: spacing.xs,
+  },
+  subtitle: {
     fontSize: typography.sm,
-    fontWeight: typography.semibold,
+    color: colors.darkGray,
+    lineHeight: 20,
+    marginBottom: spacing.xl,
+  },
+  inputGroup: {
+    marginBottom: spacing.lg,
+  },
+  inputLabel: {
+    fontSize: typography.sm,
+    fontWeight: '500',
+    color: colors.darkGray,
+    marginBottom: spacing.xs,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F7FA',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.lightGray,
+    paddingHorizontal: spacing.md,
+  },
+  inputIcon: {
+    marginRight: spacing.sm,
+  },
+  input: {
+    flex: 1,
+    height: 50,
+    fontSize: typography.base,
+    color: colors.black,
+  },
+  resetButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 28,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  resetButtonDisabled: {
+    opacity: 0.7,
+  },
+  resetButtonText: {
+    fontSize: typography.base,
+    fontWeight: '600',
+    color: colors.white,
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.lightGray,
+  },
+  dividerText: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    paddingHorizontal: spacing.md,
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F5F7FA',
+    borderRadius: 28,
+    paddingVertical: 14,
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.lightGray,
+  },
+  secondaryButtonText: {
+    fontSize: typography.base,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  registerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: spacing.xl,
+  },
+  registerText: {
+    fontSize: typography.sm,
+    color: colors.darkGray,
+  },
+  registerLink: {
+    fontSize: typography.sm,
+    color: colors.primary,
+    fontWeight: '600',
   },
 });

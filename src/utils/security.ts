@@ -232,16 +232,20 @@ export const validatePassword = (password: string | null | undefined): {
 };
 
 /**
- * Validates a phone number (basic validation)
+ * Validates a Zambian phone number
+ * Valid formats: +260XXXXXXXXX, 260XXXXXXXXX, 0XXXXXXXXX (9 digits after prefix)
+ * Must start with 09 or 07 (MTN, Airtel, Zamtel)
  */
 export const isValidPhone = (phone: string | null | undefined): boolean => {
   if (phone == null) return false;
   const cleaned = String(phone).replace(/[\s\-\(\)\.]/g, '');
-  return /^\+?[0-9]{7,15}$/.test(cleaned);
+  // Zambian phone: +260 or 260 or 0, followed by 7 or 9, then 8 more digits
+  const zambianPhoneRegex = /^(\+?260|0)[79][0-9]{8}$/;
+  return zambianPhoneRegex.test(cleaned);
 };
 
 /**
- * Sanitizes a phone number
+ * Sanitizes a phone number (removes invalid characters)
  */
 export const sanitizePhone = (phone: string | null | undefined): string => {
   if (phone == null) return '';
@@ -249,6 +253,23 @@ export const sanitizePhone = (phone: string | null | undefined): string => {
     .replace(/[^0-9+\-\(\)\s\.]/g, '')
     .trim()
     .slice(0, 20);
+};
+
+/**
+ * Formats a phone number to standard Zambian format (+260XXXXXXXXX)
+ */
+export const formatZambianPhone = (phone: string | null | undefined): string => {
+  if (phone == null) return '';
+  const cleaned = String(phone).replace(/[\s\-\(\)\.]/g, '');
+  
+  if (cleaned.startsWith('+260')) {
+    return cleaned;
+  } else if (cleaned.startsWith('260')) {
+    return '+' + cleaned;
+  } else if (cleaned.startsWith('0')) {
+    return '+260' + cleaned.slice(1);
+  }
+  return cleaned;
 };
 
 /**
@@ -620,6 +641,7 @@ export default {
   validatePassword,
   isValidPhone,
   sanitizePhone,
+  formatZambianPhone,
   isValidFullName,
   sanitizeFullName,
   

@@ -25,7 +25,7 @@ interface AuthContextType {
     email: string,
     password: string,
     fullName: string,
-    university: 'CBU' | 'Northrise',
+    university: string,
     role: UserRole,
     avatarUrl?: string | null,
     agentVerification?: {
@@ -38,7 +38,7 @@ interface AuthContextType {
   updateProfile: (updates: {
     full_name?: string;
     phone?: string | null;
-    university?: 'CBU' | 'Northrise';
+    university?: string;
     avatar_url?: string | null;
   }) => Promise<void>;
   refreshUserProfile: () => Promise<void>;
@@ -319,7 +319,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     email: string,
     password: string,
     fullName: string,
-    university: 'CBU' | 'Northrise',
+    university: string,
     role: UserRole,
     avatarUrl?: string | null,
     agentVerification?: {

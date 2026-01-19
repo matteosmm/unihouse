@@ -36,7 +36,7 @@ export const RegisterScreen = ({ navigation }: any) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [university, setUniversity] = useState<'CBU' | 'Northrise'>('CBU');
+  const [university, setUniversity] = useState<string>('CBU');
   const [accountType, setAccountType] = useState<UserRole>('student');
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -263,12 +263,31 @@ export const RegisterScreen = ({ navigation }: any) => {
                   <Ionicons name="school-outline" size={18} color={colors.darkGray} style={styles.pickerIcon} />
                   <Picker
                     selectedValue={university}
-                    onValueChange={(value) => setUniversity(value as 'CBU' | 'Northrise')}
+                    onValueChange={(value) => setUniversity(value as string)}
                     style={styles.picker}
                   >
                     <Picker.Item label="Copperbelt University (CBU)" value="CBU" color={colors.black} />
                     <Picker.Item label="CBU School of Medicine" value="CBU-SOM" color={colors.black} />
                     <Picker.Item label="Northrise University" value="Northrise" color={colors.black} />
+                    <Picker.Item label="Mukuba University" value="Mukuba" color={colors.black} />
+                    <Picker.Item label="University of Zambia (UNZA)" value="UNZA" color={colors.black} />
+                    <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" color={colors.black} />
+                    <Picker.Item label="Cavendish University Zambia" value="Cavendish" color={colors.black} />
+                    <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" color={colors.black} />
+                    <Picker.Item label="Lusaka Apex Medical University" value="LAMU" color={colors.black} />
+                    <Picker.Item label="ZCAS University" value="ZCAS" color={colors.black} />
+                    <Picker.Item label="Chalimbana University" value="Chalimbana" color={colors.black} />
+                    <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" color={colors.black} />
+                    <Picker.Item label="DMI - St. Eugene University" value="DMI" color={colors.black} />
+                    <Picker.Item label="Texila American University" value="Texila" color={colors.black} />
+                    <Picker.Item label="Mulungushi University" value="Mulungushi" color={colors.black} />
+                    <Picker.Item label="Victoria Falls University of Technology" value="VFUT" color={colors.black} />
+                    <Picker.Item label="Kwame Nkrumah University" value="KNU" color={colors.black} />
+                    <Picker.Item label="Mansa University" value="Mansa" color={colors.black} />
+                    <Picker.Item label="Zambia Catholic University" value="ZCU" color={colors.black} />
+                    <Picker.Item label="Information & Communications University" value="ICU" color={colors.black} />
+                    <Picker.Item label="ZESCO Training Centre" value="ZESCO" color={colors.black} />
+                    <Picker.Item label="Other University" value="Other" color={colors.black} />
                   </Picker>
                 </View>
               </View>

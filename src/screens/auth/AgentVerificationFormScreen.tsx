@@ -19,38 +19,14 @@ import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing } from '../../theme';
+import { isValidPhone, formatZambianPhone } from '../../utils/security';
 
 interface AgentVerificationParams {
   fullName: string;
   email: string;
   password: string;
-  university: 'CBU' | 'Northrise';
+  university: string;
 }
-
-// Validate Zambian phone number format
-// Valid formats: +260XXXXXXXXX, 260XXXXXXXXX, 0XXXXXXXXX (9 digits after prefix)
-const validateZambianPhone = (phone: string): boolean => {
-  // Remove spaces and dashes
-  const cleaned = phone.replace(/[\s-]/g, '');
-  
-  // Match +260 followed by 9 digits, or 260 followed by 9 digits, or 0 followed by 9 digits
-  const zambianPhoneRegex = /^(\+?260|0)[79][0-9]{8}$/;
-  return zambianPhoneRegex.test(cleaned);
-};
-
-// Format phone number to standard Zambian format (+260XXXXXXXXX)
-const formatZambianPhone = (phone: string): string => {
-  const cleaned = phone.replace(/[\s-]/g, '');
-  
-  if (cleaned.startsWith('+260')) {
-    return cleaned;
-  } else if (cleaned.startsWith('260')) {
-    return '+' + cleaned;
-  } else if (cleaned.startsWith('0')) {
-    return '+260' + cleaned.slice(1);
-  }
-  return cleaned;
-};
 
 export const AgentVerificationFormScreen = ({ navigation }: any) => {
   const route = useRoute();
@@ -76,7 +52,7 @@ export const AgentVerificationFormScreen = ({ navigation }: any) => {
     }
 
     // Validate Zambian phone number format
-    if (!validateZambianPhone(mobileLine)) {
+    if (!isValidPhone(mobileLine)) {
       Alert.alert(
         'Invalid Phone Number',
         'Please enter a valid Zambian phone number.\n\nValid formats:\n• +260971234567\n• 0971234567\n\nMust start with 09 or 07 (MTN, Airtel, Zamtel)'

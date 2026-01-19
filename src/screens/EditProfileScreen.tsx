@@ -19,9 +19,13 @@ import { Input } from '../components/Input';
 import { Button } from '../components/Button';
 import { uploadImage } from '../services/imageUploadService';
 import { colors, typography, spacing, gradients } from '../theme';
-import { sanitizeFullName, sanitizePhone, isValidFullName, isValidPhone } from '../utils/security';
+import { sanitizeFullName, sanitizePhone, isValidFullName, isValidPhone, formatZambianPhone } from '../utils/security';
 
-const UNIVERSITY_OPTIONS: Array<'CBU' | 'Northrise'> = ['CBU', 'Northrise'];
+const UNIVERSITY_OPTIONS: string[] = [
+  'CBU', 'CBU-SOM', 'Northrise', 'Mukuba',
+  'UNZA', 'ZAOU', 'Cavendish', 'UNILUS', 'LAMU', 'ZCAS', 'Chalimbana', 'LMMU', 'DMI', 'Texila',
+  'Mulungushi', 'VFUT', 'KNU', 'Mansa', 'ZCU', 'ICU', 'ZESCO', 'Other'
+];
 
 export const EditProfileScreen = ({ navigation }: any) => {
   const { user, updateProfile, refreshUserProfile } = useAuth();
@@ -29,7 +33,7 @@ export const EditProfileScreen = ({ navigation }: any) => {
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise'>('CBU');
+  const [university, setUniversity] = useState<string>('CBU');
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,14 +76,17 @@ export const EditProfileScreen = ({ navigation }: any) => {
       return;
     }
 
-    // Validate phone if provided
+    // Validate phone if provided (Zambian format)
     if (sanitizedPhone && !isValidPhone(sanitizedPhone)) {
-      Alert.alert('Validation', 'Please enter a valid phone number.');
+      Alert.alert(
+        'Invalid Phone Number',
+        'Please enter a valid Zambian phone number.\n\nValid formats:\n• +260971234567\n• 0971234567\n\nMust start with 09 or 07 (MTN, Airtel, Zamtel)'
+      );
       return;
     }
 
     // Validate university
-    if (!UNIVERSITY_OPTIONS.includes(university)) {
+    if (!university || !UNIVERSITY_OPTIONS.includes(university)) {
       Alert.alert('Validation', 'Please select a valid university.');
       return;
     }
@@ -174,27 +181,29 @@ export const EditProfileScreen = ({ navigation }: any) => {
 
           <View style={styles.universitySection}>
             <Text style={[styles.universityLabel, { color: theme.text }]}>University</Text>
-            <View style={styles.universityOptions}>
-              {UNIVERSITY_OPTIONS.map((option) => (
-                <TouchableOpacity
-                  key={option}
-                  style={[
-                    styles.universityPill,
-                    option === university && { backgroundColor: colors.primary },
-                  ]}
-                  onPress={() => setUniversity(option)}
-                >
-                  <Text
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.universityScroll}>
+              <View style={styles.universityOptions}>
+                {UNIVERSITY_OPTIONS.map((option) => (
+                  <TouchableOpacity
+                    key={option}
                     style={[
-                      styles.universityText,
-                      { color: option === university ? colors.white : theme.textSecondary },
+                      styles.universityPill,
+                      option === university && { backgroundColor: colors.primary },
                     ]}
+                    onPress={() => setUniversity(option)}
                   >
-                    {option}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        styles.universityText,
+                        { color: option === university ? colors.white : theme.textSecondary },
+                      ]}
+                    >
+                      {option}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
           </View>
         </View>
 
@@ -297,13 +306,18 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
     marginBottom: spacing.sm,
   },
+  universityScroll: {
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
   universityOptions: {
     flexDirection: 'row',
     gap: spacing.sm,
+    paddingRight: spacing.lg,
   },
   universityPill: {
-    flex: 1,
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1,
