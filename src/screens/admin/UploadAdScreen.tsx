@@ -12,17 +12,25 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Video } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadAdvertisementMedia } from '../../services/imageUploadService';
-import { uploadAdvertisementVideo, validateVideoDuration } from '../../services/videoUploadService';
+import { uploadAdvertisementVideo } from '../../services/videoUploadService';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+
+// Lazy load Video component to avoid crashes
+let Video: any = null;
+try {
+  const ExpoAV = require('expo-av');
+  Video = ExpoAV.Video;
+} catch (error) {
+  console.warn('expo-av Video component not available:', error);
+}
 
 export const UploadAdScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -252,7 +260,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
 
           {mediaUri ? (
             <View style={styles.mediaPreview}>
-              {mediaType === 'video' ? (
+              {mediaType === 'video' && Video ? (
                 <View style={styles.videoContainer}>
                   <Video
                     source={{ uri: mediaUri }}
@@ -267,6 +275,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
                       {Math.floor(videoDuration / 60)}:{(videoDuration % 60).toFixed(0).padStart(2, '0')}
                     </Text>
                   </View>
+                </View>
+              ) : mediaType === 'video' && !Video ? (
+                <View style={[styles.previewImage, { backgroundColor: colors.darkGray, justifyContent: 'center', alignItems: 'center' }]}>
+                  <Ionicons name="videocam" size={64} color={colors.white} />
+                  <Text style={{ color: colors.white, marginTop: spacing.sm }}>Video Selected</Text>
                 </View>
               ) : (
                 <Image source={{ uri: mediaUri }} style={styles.previewImage} />
