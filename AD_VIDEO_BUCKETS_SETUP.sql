@@ -9,23 +9,23 @@
 DO $$
 DECLARE
   bucket_num INTEGER;
-  bucket_name TEXT;
+  v_bucket_name TEXT;
 BEGIN
   FOR bucket_num IN 1..100 LOOP
-    bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
+    v_bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
     
     -- Create bucket if it doesn't exist
     INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
     VALUES (
-      bucket_name,
-      bucket_name,
+      v_bucket_name,
+      v_bucket_name,
       true,
       524288000, -- 500MB limit per file
       ARRAY['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska', 'video/webm']
     )
     ON CONFLICT (id) DO NOTHING;
     
-    RAISE NOTICE 'Created bucket: %', bucket_name;
+    RAISE NOTICE 'Created bucket: %', v_bucket_name;
   END LOOP;
 END $$;
 
@@ -46,13 +46,13 @@ CREATE TABLE IF NOT EXISTS ad_video_bucket_usage (
 DO $$
 DECLARE
   bucket_num INTEGER;
-  bucket_name TEXT;
+  v_bucket_name TEXT;
 BEGIN
   FOR bucket_num IN 1..100 LOOP
-    bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
+    v_bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
     
     INSERT INTO ad_video_bucket_usage (bucket_name)
-    VALUES (bucket_name)
+    VALUES (v_bucket_name)
     ON CONFLICT (bucket_name) DO NOTHING;
   END LOOP;
 END $$;
@@ -194,40 +194,40 @@ USING (
 DO $$
 DECLARE
   bucket_num INTEGER;
-  bucket_name TEXT;
+  v_bucket_name TEXT;
   policy_name TEXT;
 BEGIN
   FOR bucket_num IN 1..100 LOOP
-    bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
+    v_bucket_name := 'ad-videos-' || LPAD(bucket_num::TEXT, 3, '0');
     
     -- Allow authenticated users to upload
-    policy_name := bucket_name || '_upload';
+    policy_name := v_bucket_name || '_upload';
     EXECUTE format('
       DROP POLICY IF EXISTS %I ON storage.objects;
       CREATE POLICY %I ON storage.objects
       FOR INSERT TO authenticated
       WITH CHECK (bucket_id = %L);
-    ', policy_name, policy_name, bucket_name);
+    ', policy_name, policy_name, v_bucket_name);
     
     -- Allow public read access
-    policy_name := bucket_name || '_read';
+    policy_name := v_bucket_name || '_read';
     EXECUTE format('
       DROP POLICY IF EXISTS %I ON storage.objects;
       CREATE POLICY %I ON storage.objects
       FOR SELECT TO public
       USING (bucket_id = %L);
-    ', policy_name, policy_name, bucket_name);
+    ', policy_name, policy_name, v_bucket_name);
     
     -- Allow users to delete their own files
-    policy_name := bucket_name || '_delete';
+    policy_name := v_bucket_name || '_delete';
     EXECUTE format('
       DROP POLICY IF EXISTS %I ON storage.objects;
       CREATE POLICY %I ON storage.objects
       FOR DELETE TO authenticated
       USING (bucket_id = %L AND auth.uid()::text = (storage.foldername(name))[1]);
-    ', policy_name, policy_name, bucket_name);
+    ', policy_name, policy_name, v_bucket_name);
     
-    RAISE NOTICE 'Created policies for bucket: %', bucket_name;
+    RAISE NOTICE 'Created policies for bucket: %', v_bucket_name;
   END LOOP;
 END $$;
 
