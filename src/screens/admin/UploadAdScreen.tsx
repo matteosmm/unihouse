@@ -17,10 +17,20 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadAdvertisementMedia } from '../../services/imageUploadService';
+import { uploadAdvertisementVideo } from '../../services/videoUploadService';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+
+// Lazy load Video component to avoid crashes
+let Video: any = null;
+try {
+  const ExpoAV = require('expo-av');
+  Video = ExpoAV.Video;
+} catch (error) {
+  console.warn('expo-av Video component not available:', error);
+}
 
 export const UploadAdScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -29,6 +39,8 @@ export const UploadAdScreen = ({ navigation }: any) => {
   const [description, setDescription] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [mediaUri, setMediaUri] = useState<string | null>(null);
+  const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  const [videoDuration, setVideoDuration] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -39,22 +51,53 @@ export const UploadAdScreen = ({ navigation }: any) => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.All,
-        allowsEditing: false, // Disable editing to prevent memory issues
-        quality: 0.7, // Lower quality to reduce file size
-        videoMaxDuration: 30, // Limit video to 30 seconds
+        allowsEditing: false,
+        quality: 0.7,
+        videoMaxDuration: 420, // 7 minutes max
       });
 
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
         
-        // Check file size (limit to 20MB for better performance)
-        if (asset.fileSize && asset.fileSize > 20 * 1024 * 1024) {
-          Alert.alert(
-            'File Too Large',
-            'Please select a file smaller than 20MB. For videos, try recording a shorter clip or use a compression app.',
-            [{ text: 'OK' }]
-          );
-          return;
+        // Determine media type
+        const isVideo = asset.type === 'video' || asset.uri.includes('.mp4') || asset.uri.includes('.mov');
+        
+        if (isVideo) {
+          // Check video duration (max 7 minutes = 420 seconds)
+          const duration = asset.duration || 0;
+          if (duration > 420) {
+            Alert.alert(
+              'Video Too Long',
+              'Please select a video that is 7 minutes or shorter.',
+              [{ text: 'OK' }]
+            );
+            return;
+          }
+          
+          // Check file size (max 500MB for videos)
+          if (asset.fileSize && asset.fileSize > 500 * 1024 * 1024) {
+            Alert.alert(
+              'File Too Large',
+              'Video file must be smaller than 500MB. Please select a shorter video or compress it.',
+              [{ text: 'OK' }]
+            );
+            return;
+          }
+          
+          setMediaType('video');
+          setVideoDuration(duration / 1000); // Convert to seconds
+        } else {
+          // Check image file size (max 20MB)
+          if (asset.fileSize && asset.fileSize > 20 * 1024 * 1024) {
+            Alert.alert(
+              'File Too Large',
+              'Image file must be smaller than 20MB.',
+              [{ text: 'OK' }]
+            );
+            return;
+          }
+          
+          setMediaType('image');
         }
         
         setMediaUri(asset.uri);
@@ -111,8 +154,17 @@ export const UploadAdScreen = ({ navigation }: any) => {
     setUploading(true);
 
     try {
-      // Upload with error handling
-      const uploadedUrl = await uploadAdvertisementMedia(mediaUri, user.id);
+      let uploadedUrl: string;
+      
+      // Upload based on media type
+      if (mediaType === 'video') {
+        // Upload video to one of 100 buckets
+        const videoResult = await uploadAdvertisementVideo(mediaUri, user.id, videoDuration);
+        uploadedUrl = videoResult.publicUrl;
+      } else {
+        // Upload image to advertisements bucket
+        uploadedUrl = await uploadAdvertisementMedia(mediaUri, user.id);
+      }
       
       if (!uploadedUrl) {
         throw new Error('Upload failed - no URL returned');
@@ -126,7 +178,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
         title: title.trim(),
         description: description.trim() || null,
         media_url: uploadedUrl,
-        media_type: 'image',
+        media_type: mediaType,
         link_url: linkUrl.trim() || null,
         status: 'approved',
         payment_status: 'verified',
@@ -208,7 +260,23 @@ export const UploadAdScreen = ({ navigation }: any) => {
 
           {mediaUri ? (
             <View style={styles.mediaPreview}>
-              {mediaUri.includes('.mp4') || mediaUri.includes('.mov') ? (
+              {mediaType === 'video' && Video ? (
+                <View style={styles.videoContainer}>
+                  <Video
+                    source={{ uri: mediaUri }}
+                    style={styles.previewImage}
+                    useNativeControls
+                    resizeMode="contain"
+                    isLooping
+                  />
+                  <View style={styles.videoDurationBadge}>
+                    <Ionicons name="videocam" size={16} color={colors.white} />
+                    <Text style={styles.videoDurationText}>
+                      {Math.floor(videoDuration / 60)}:{(videoDuration % 60).toFixed(0).padStart(2, '0')}
+                    </Text>
+                  </View>
+                </View>
+              ) : mediaType === 'video' && !Video ? (
                 <View style={[styles.previewImage, { backgroundColor: colors.darkGray, justifyContent: 'center', alignItems: 'center' }]}>
                   <Ionicons name="videocam" size={64} color={colors.white} />
                   <Text style={{ color: colors.white, marginTop: spacing.sm }}>Video Selected</Text>
@@ -218,7 +286,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
               )}
               <TouchableOpacity
                 style={styles.removeButton}
-                onPress={() => setMediaUri(null)}
+                onPress={() => {
+                  setMediaUri(null);
+                  setMediaType('image');
+                  setVideoDuration(0);
+                }}
               >
                 <Ionicons name="close-circle" size={28} color={colors.error} />
               </TouchableOpacity>
@@ -227,7 +299,8 @@ export const UploadAdScreen = ({ navigation }: any) => {
             <TouchableOpacity style={styles.uploadButton} onPress={pickMedia}>
               <Ionicons name="cloud-upload" size={48} color={colors.primary} />
               <Text style={styles.uploadText}>Select Image or Video</Text>
-              <Text style={styles.uploadHint}>Images: PNG/JPG | Videos: MP4/MOV (Max 50MB)</Text>
+              <Text style={styles.uploadHint}>Images: PNG/JPG (Max 20MB)</Text>
+              <Text style={styles.uploadHint}>Videos: MP4/MOV (Max 7 minutes, 500MB)</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -361,5 +434,27 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginBottom: spacing['2xl'],
+  },
+  videoContainer: {
+    position: 'relative',
+    width: '100%',
+    height: 260,
+  },
+  videoDurationBadge: {
+    position: 'absolute',
+    bottom: spacing.sm,
+    left: spacing.sm,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    borderRadius: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  videoDurationText: {
+    color: colors.white,
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
   },
 });
