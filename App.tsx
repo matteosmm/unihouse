@@ -15,7 +15,6 @@ import { handleIncomingCallNotification } from './src/services/incomingCallServi
 import { navigationRef } from './src/navigation/navigationRef';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { InAppNotificationToast } from './src/components/InAppNotificationToast';
-import { UpdateBanner } from './src/components/UpdateBanner';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -193,8 +192,6 @@ const AppContent = () => {
         <NavigationContainer ref={navigationRef}>
           <StatusBar style={isDarkMode ? "light" : "dark"} />
           <RootNavigator />
-          {/* Update banner - checks for new versions */}
-          <UpdateBanner />
           {/* In-app notification toast */}
           <InAppNotificationToast
             notification={toastNotification}

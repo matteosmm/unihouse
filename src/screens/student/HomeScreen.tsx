@@ -15,7 +15,6 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
-import { UpdateBanner } from '../../components/UpdateBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
@@ -166,7 +165,6 @@ export const HomeScreen = ({ navigation }: any) => {
   return (
     <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <UpdateBanner />
       
       {/* Header Section */}
       <View style={[styles.headerContainer, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
