@@ -18,7 +18,7 @@
         {
           "android": {
             "compileSdkVersion": 35,
-            "targetSdkVersion": 34,
+            "targetSdkVersion": 35,
             "minSdkVersion": 24
           },
           "ios": {
@@ -53,11 +53,7 @@
         "RECEIVE_BOOT_COMPLETED",
         "WAKE_LOCK",
         "POST_NOTIFICATIONS"
-      ],
-      "notification": {
-        "icon": "./assets/notification-icon.png",
-        "color": "#42A5F5"
-      }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
