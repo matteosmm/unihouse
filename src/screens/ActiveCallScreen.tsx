@@ -53,6 +53,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     isVideoCall = false,
     isCaller = true,
     isAnswering = false,
+    callAlreadySetup = false, // True when redirected from ZegoCallScreen - call session already exists
   } = route.params || {};
 
   // Call state
@@ -206,8 +207,13 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
         await updateCallStatus('connected');
       } else if (isCaller) {
         // We're initiating the call
-        await createCallRecord();
-        await sendCallNotification();
+        // Skip if call was already set up (e.g., redirected from ZegoCallScreen)
+        if (!callAlreadySetup) {
+          await createCallRecord();
+          await sendCallNotification();
+        } else {
+          console.log('[CALL] Call already set up, skipping record creation and notification');
+        }
         setCallState('ringing');
         Vibration.vibrate([0, 500, 500], true);
 
@@ -268,6 +274,18 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     if (!callId) return;
     
     try {
+      // Check if call session already exists (may have been created by callService)
+      const { data: existing } = await supabase
+        .from('call_sessions')
+        .select('id')
+        .eq('id', callId)
+        .maybeSingle();
+      
+      if (existing) {
+        console.log('[CALL] Call session already exists, skipping creation');
+        return;
+      }
+      
       await supabase.from('call_sessions').insert({
         id: callId,
         caller_id: userId,

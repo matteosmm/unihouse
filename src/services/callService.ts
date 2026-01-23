@@ -229,26 +229,34 @@ export const logCallAttempt = async (
 
 /**
  * Send call notification to receiver
+ * IMPORTANT: Must include call_id, channel_id, and caller_id for the receiver to detect and answer the call
  */
 export const sendCallNotification = async (
   receiverId: string,
   callerName: string,
   callType: CallType,
+  callId: string,
+  callerId: string,
   chatId?: string
 ): Promise<boolean> => {
   try {
     const icon = callType === 'video' ? '📹' : '📞';
     const typeText = callType === 'video' ? 'Video' : 'Voice';
     
+    console.log('[CALL] Sending call notification:', { receiverId, callId, callerId, callType });
+    
     return await sendPushNotification(
       receiverId,
       `${icon} Incoming ${typeText} Call`,
-      `${callerName} is trying to call you`,
+      `${callerName} is calling you`,
       { 
-        type: 'call',
+        type: 'incoming_call',  // Changed from 'call' to 'incoming_call' for consistency
         call_type: callType,
+        call_id: callId,
+        channel_id: callId,
+        caller_id: callerId,
+        caller_name: callerName,
         chat_id: chatId || null,
-        caller_name: callerName
       }
     );
   } catch (error) {
@@ -331,19 +339,17 @@ export const handleChatCall = async (
 ): Promise<boolean> => {
   console.log('[CALL] handleChatCall called:', { chatId, callerId, receiverId, callType });
 
+  // Generate call ID first - needed for both database and notification
+  const callId = `call_${callerId}_${receiverId}_${Date.now()}`;
+
   // Log the call attempt (non-blocking)
   logCallAttempt(chatId, callerId, receiverId, callType).catch(() => {});
 
-  // Send notification to receiver (non-blocking)
-  sendCallNotification(receiverId, callerName, callType, chatId || undefined).catch(() => {});
-
   // If navigation is provided, use ZegoCloud for real audio/video
   if (navigation) {
-    const callId = `call_${callerId}_${receiverId}_${Date.now()}`;
-    
-    // Create call session in database for receiver to detect
+    // Create call session in database FIRST - so receiver can detect via realtime
     try {
-      await supabase.from('call_sessions').insert({
+      const { error } = await supabase.from('call_sessions').insert({
         id: callId,
         caller_id: callerId,
         caller_name: callerName,
@@ -355,9 +361,30 @@ export const handleChatCall = async (
         chat_id: chatId || null,
         started_at: new Date().toISOString(),
       });
+      
+      if (error) {
+        console.warn('[CALL] Failed to create call session:', error);
+        // Continue anyway - we'll still try push notification
+      } else {
+        console.log('[CALL] Call session created successfully:', callId);
+      }
     } catch (error) {
       console.warn('[CALL] Failed to create call session:', error);
     }
+    
+    // Send notification to receiver AFTER creating session - include all necessary data
+    sendCallNotification(
+      receiverId, 
+      callerName, 
+      callType, 
+      callId,
+      callerId,
+      chatId || undefined
+    ).then(sent => {
+      console.log('[CALL] Push notification sent:', sent);
+    }).catch(err => {
+      console.warn('[CALL] Push notification error:', err);
+    });
     
     // Navigate to ZegoCall screen for real audio/video
     navigation.navigate('ZegoCall', {

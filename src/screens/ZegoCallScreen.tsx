@@ -97,7 +97,11 @@ export const ZegoCallScreen = ({ route, navigation }: ZegoCallScreenProps) => {
     if (!zegoAvailable || !ZegoExpressEngine) {
       console.log('[ZEGO] SDK not available, redirecting to ActiveCallScreen');
       // Immediately redirect to ActiveCallScreen which has the call UI
-      navigation.replace('ActiveCall', route.params);
+      // Pass callAlreadySetup flag so ActiveCallScreen doesn't duplicate session/notification
+      navigation.replace('ActiveCall', { 
+        ...route.params,
+        callAlreadySetup: isCaller, // If caller, call session was already created in callService
+      });
       return;
     }
 
