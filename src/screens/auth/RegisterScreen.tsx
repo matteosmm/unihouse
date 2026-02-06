@@ -249,9 +249,10 @@ export const RegisterScreen = ({ navigation }: any) => {
                     selectedValue={accountType}
                     onValueChange={(value) => setAccountType(value as UserRole)}
                     style={styles.picker}
+                    mode="dropdown"
                   >
-                    <Picker.Item label="Student" value="student" color={colors.black} />
-                    <Picker.Item label="(Student) Agent" value="agent" color={colors.black} />
+                    <Picker.Item label="Student" value="student" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="(Student) Agent" value="agent" color={colors.primary} style={styles.pickerItem} />
                   </Picker>
                 </View>
               </View>
@@ -265,29 +266,30 @@ export const RegisterScreen = ({ navigation }: any) => {
                     selectedValue={university}
                     onValueChange={(value) => setUniversity(value as string)}
                     style={styles.picker}
+                    mode="dropdown"
                   >
-                    <Picker.Item label="Copperbelt University (CBU)" value="CBU" color={colors.black} />
-                    <Picker.Item label="CBU School of Medicine" value="CBU-SOM" color={colors.black} />
-                    <Picker.Item label="Northrise University" value="Northrise" color={colors.black} />
-                    <Picker.Item label="Mukuba University" value="Mukuba" color={colors.black} />
-                    <Picker.Item label="University of Zambia (UNZA)" value="UNZA" color={colors.black} />
-                    <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" color={colors.black} />
-                    <Picker.Item label="Cavendish University Zambia" value="Cavendish" color={colors.black} />
-                    <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" color={colors.black} />
-                    <Picker.Item label="Lusaka Apex Medical University" value="LAMU" color={colors.black} />
-                    <Picker.Item label="ZCAS University" value="ZCAS" color={colors.black} />
-                    <Picker.Item label="Chalimbana University" value="Chalimbana" color={colors.black} />
-                    <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" color={colors.black} />
-                    <Picker.Item label="DMI - St. Eugene University" value="DMI" color={colors.black} />
-                    <Picker.Item label="Texila American University" value="Texila" color={colors.black} />
-                    <Picker.Item label="Mulungushi University" value="Mulungushi" color={colors.black} />
-                    <Picker.Item label="Victoria Falls University of Technology" value="VFUT" color={colors.black} />
-                    <Picker.Item label="Kwame Nkrumah University" value="KNU" color={colors.black} />
-                    <Picker.Item label="Mansa University" value="Mansa" color={colors.black} />
-                    <Picker.Item label="Zambia Catholic University" value="ZCU" color={colors.black} />
-                    <Picker.Item label="Information & Communications University" value="ICU" color={colors.black} />
-                    <Picker.Item label="ZESCO Training Centre" value="ZESCO" color={colors.black} />
-                    <Picker.Item label="Other University" value="Other" color={colors.black} />
+                    <Picker.Item label="Copperbelt University (CBU)" value="CBU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="CBU School of Medicine" value="CBU-SOM" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Mukuba University" value="Mukuba" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="University of Zambia (UNZA)" value="UNZA" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Cavendish University Zambia" value="Cavendish" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Lusaka Apex Medical University" value="LAMU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="ZCAS University" value="ZCAS" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Chalimbana University" value="Chalimbana" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="DMI - St. Eugene University" value="DMI" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Texila American University" value="Texila" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Mulungushi University" value="Mulungushi" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Victoria Falls University of Technology" value="VFUT" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Kwame Nkrumah University" value="KNU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Mansa University" value="Mansa" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Zambia Catholic University" value="ZCU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Information & Communications University" value="ICU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="ZESCO Training Centre" value="ZESCO" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Other University" value="Other" color={colors.primary} style={styles.pickerItem} />
                   </Picker>
                 </View>
               </View>
@@ -535,7 +537,13 @@ const styles = StyleSheet.create({
   picker: {
     flex: 1,
     height: 50,
-    color: colors.black,
+    color: colors.primary,
+    backgroundColor: 'transparent',
+  },
+  pickerItem: {
+    backgroundColor: colors.white,
+    color: colors.primary,
+    fontSize: 16,
   },
   termsContainer: {
     flexDirection: 'row',

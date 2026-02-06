@@ -220,12 +220,12 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>Property Type</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker}>
-              <Picker.Item label="Apartment" value="apartment" />
-              <Picker.Item label="Room" value="room" />
-              <Picker.Item label="House" value="house" />
-              <Picker.Item label="Bed Space" value="bed_space" />
-              <Picker.Item label="Squatting Space" value="squatting_space" />
+            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker} mode="dropdown" dropdownIconColor={colors.primary}>
+              <Picker.Item label="Apartment" value="apartment" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Room" value="room" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="House" value="house" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Bed Space" value="bed_space" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Squatting Space" value="squatting_space" color={colors.primary} style={styles.pickerItem} />
             </Picker>
           </View>
         </View>
@@ -262,11 +262,11 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>University Proximity</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker}>
-              <Picker.Item label="All Campuses" value="Both" />
-              <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
-              <Picker.Item label="Northrise University" value="Northrise" />
-              <Picker.Item label="Ndola Campus" value="Ndola" />
+            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker} mode="dropdown" dropdownIconColor={colors.primary}>
+              <Picker.Item label="All Campuses" value="Both" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="CBU (Copperbelt University)" value="CBU" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Ndola Campus" value="Ndola" color={colors.primary} style={styles.pickerItem} />
             </Picker>
           </View>
         </View>
@@ -392,6 +392,12 @@ const styles = StyleSheet.create({
   },
   picker: {
     height: 50,
+    color: colors.primary,
+  },
+  pickerItem: {
+    backgroundColor: colors.white,
+    color: colors.primary,
+    fontSize: 16,
   },
   imagesSection: {
     marginBottom: spacing.lg,
