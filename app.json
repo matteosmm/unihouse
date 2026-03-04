@@ -18,7 +18,7 @@
         {
           "android": {
             "compileSdkVersion": 35,
-            "targetSdkVersion": 34,
+            "targetSdkVersion": 35,
             "minSdkVersion": 24
           },
           "ios": {
@@ -72,7 +72,7 @@
     },
     "owner": "tre3nt",
     "updates": {
-      "url": ""
+      "url": "https://u.expo.dev/b3f77cfd-2068-46fc-aecb-e022c068498d"
     }
   }
 }
