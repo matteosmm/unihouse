@@ -302,6 +302,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     if (error) throw error;
 
+    if (data.user) {
+      const { error: profileLookupError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profileLookupError) {
+        if ((profileLookupError as any).code === 'PGRST116') {
+          throw new Error('Your profile is still being set up. Please verify your email and try again in a moment.');
+        }
+
+        throw new Error('Unable to complete login right now. Please try again.');
+      }
+    }
+
     // Always store session for push notifications to work when app is closed
     // The rememberMe flag controls whether we auto-login on app restart
     if (data.session) {
