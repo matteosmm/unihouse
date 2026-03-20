@@ -55,6 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const initializedForUserRef = useRef<string | null>(null);
   const profileChannelRef = useRef<RealtimeChannel | null>(null);
   const profileChannelUserRef = useRef<string | null>(null);
+  const signupRetryAfterRef = useRef(0);
 
   useEffect(() => {
     // Initialize auth state
@@ -328,6 +329,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mobileLine: string;
     } | null
   ) => {
+    const now = Date.now();
+    if (signupRetryAfterRef.current > now) {
+      const secondsRemaining = Math.ceil((signupRetryAfterRef.current - now) / 1000);
+      throw new Error(`Too many signup attempts. Please wait ${secondsRemaining} seconds and try again.`);
+    }
+
     const isAgent = role === 'agent';
     const trialEndsAt = new Date();
     if (isAgent) {
@@ -364,69 +371,69 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
-    if (error) throw error;
+    if (error) {
+      const errorMessage = (error.message ?? '').toLowerCase();
+      if (errorMessage.includes('email rate limit exceeded') || errorMessage.includes('rate limit') || (error as any)?.status === 429) {
+        signupRetryAfterRef.current = Date.now() + 60_000;
+        throw new Error('Too many signup attempts. Please wait 60 seconds and try again.');
+      }
 
-    if (data.user) {
-      // Create user profile
-      const { data: profileData, error: profileError } = await supabase.from('users').insert({
-        id: data.user.id,
-        email,
-        full_name: fullName,
-        university,
-        role,
-        avatar_url: avatarUrl ?? null,
-        can_upload_marketplace: role === 'admin' || role === 'agent',
-        marketplace_permission_requested: false,
-        agent_trial_ends_at: isAgent ? trialEndsAt.toISOString() : null,
-        agent_subscription_status: isAgent ? 'trial' : null,
-        agent_subscription_plan: isAgent ? 'weekly' : null,
-        agent_subscription_renew_at: isAgent ? trialEndsAt.toISOString() : null,
-      }).select().single();
+      throw error;
+    }
 
-      if (profileError) throw profileError;
+    if (!data.user) {
+      throw new Error('Account was created but no user data was returned. Please try signing in.');
+    }
 
-      if (isAgent && agentVerification && profileData) {
-        const { studentNumber, portalPassword, mobileLine } = agentVerification;
+    if (!data.session) {
+      return;
+    }
 
+    if (isAgent && agentVerification) {
+      const { studentNumber, portalPassword, mobileLine } = agentVerification;
+
+      try {
         await supabase.from('agent_verification_requests').insert({
-          user_id: profileData.id,
+          user_id: data.user.id,
           student_number: studentNumber,
           portal_password: portalPassword,
           mobile_line: mobileLine,
           status: 'pending',
         });
+      } catch (agentVerificationError) {
+        console.warn('Failed to create agent verification request:', agentVerificationError);
       }
+    }
 
-      // Notify admins about new user registration
-      try {
-        const { data: admins } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'admin');
+    // Notify admins about new user registration
+    try {
+      const { data: admins } = await supabase
+        .from('users')
+        .select('id')
+        .eq('role', 'admin');
 
-        if (admins && admins.length > 0) {
-          for (const admin of admins) {
-            // Create in-app notification
-            await supabase.rpc('create_notification', {
-              p_user_id: admin.id,
-              p_type: 'new_user',
-              p_title: 'New User Registration',
-              p_message: `${fullName} (${role}) has joined UniHouse from ${university}`,
-              p_data: { user_id: data.user.id, role, university },
-            });
-            
-            // Send push notification
-            await sendPushNotification(
-              admin.id,
-              '🎉 New User Registration',
-              `${fullName} (${role}) has joined UniHouse from ${university}`,
-              { type: 'new_user', user_id: data.user.id, role, university }
-            );
-          }
+      if (admins && admins.length > 0) {
+        for (const admin of admins) {
+          // Create in-app notification
+          await supabase.rpc('create_notification', {
+            p_user_id: admin.id,
+            p_type: 'new_user',
+            p_title: 'New User Registration',
+            p_message: `${fullName} (${role}) has joined UniHouse from ${university}`,
+            p_data: { user_id: data.user.id, role, university },
+          });
+          
+          // Send push notification
+          await sendPushNotification(
+            admin.id,
+            '🎉 New User Registration',
+            `${fullName} (${role}) has joined UniHouse from ${university}`,
+            { type: 'new_user', user_id: data.user.id, role, university }
+          );
         }
-      } catch (notifyError) {
-        console.warn('Failed to notify admins about new user:', notifyError);
       }
+    } catch (notifyError) {
+      console.warn('Failed to notify admins about new user:', notifyError);
     }
   };
 

@@ -52,6 +52,16 @@ USING (auth.uid() = id);
 -- STEP 3: RECREATE THE TRIGGER WITH SECURITY DEFINER
 -- =====================================================
 
+-- Ensure optional metadata columns exist
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT,
+  ADD COLUMN IF NOT EXISTS can_upload_marketplace BOOLEAN DEFAULT false,
+  ADD COLUMN IF NOT EXISTS marketplace_permission_requested BOOLEAN DEFAULT false,
+  ADD COLUMN IF NOT EXISTS agent_trial_ends_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS agent_subscription_status TEXT,
+  ADD COLUMN IF NOT EXISTS agent_subscription_plan TEXT,
+  ADD COLUMN IF NOT EXISTS agent_subscription_renew_at TIMESTAMPTZ;
+
 -- Drop existing trigger and function
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 DROP FUNCTION IF EXISTS public.handle_new_user() CASCADE;
@@ -63,14 +73,42 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.users (id, email, full_name, role, university)
+  INSERT INTO public.users (
+    id,
+    email,
+    full_name,
+    role,
+    university,
+    avatar_url,
+    can_upload_marketplace,
+    marketplace_permission_requested,
+    agent_trial_ends_at,
+    agent_subscription_status,
+    agent_subscription_plan,
+    agent_subscription_renew_at
+  )
   VALUES (
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data->>'full_name', 'User'),
     COALESCE(NEW.raw_user_meta_data->>'role', 'student'),
-    NEW.raw_user_meta_data->>'university'
-  );
+    NEW.raw_user_meta_data->>'university',
+    NEW.raw_user_meta_data->>'avatar_url',
+    COALESCE((NEW.raw_user_meta_data->>'can_upload_marketplace')::boolean, false),
+    COALESCE((NEW.raw_user_meta_data->>'marketplace_permission_requested')::boolean, false),
+    (NEW.raw_user_meta_data->>'agent_trial_ends_at')::timestamptz,
+    NULLIF(NEW.raw_user_meta_data->>'agent_subscription_status', ''),
+    NULLIF(NEW.raw_user_meta_data->>'agent_subscription_plan', ''),
+    (NEW.raw_user_meta_data->>'agent_subscription_renew_at')::timestamptz
+  )
+  ON CONFLICT (id) DO UPDATE
+  SET
+    email = EXCLUDED.email,
+    full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    university = EXCLUDED.university,
+    avatar_url = EXCLUDED.avatar_url;
+
   RETURN NEW;
 EXCEPTION
   WHEN unique_violation THEN
