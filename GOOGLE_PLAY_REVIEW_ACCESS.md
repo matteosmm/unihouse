@@ -44,6 +44,8 @@ Password: GoogleReviewAgent2026!
 - View listing analytics
 - Manage inquiries from students
 
+⚠️ **Critical for Google review**: This account must remain **approved** in `agent_verification_requests` and must have active feature access (billing/subscription state) at review time. If this account is pending/rejected/restricted, reviewers may mark landlord features as missing.
+
 ---
 
 ## Step-by-Step Testing Instructions
@@ -102,6 +104,33 @@ Password: GoogleReviewAgent2026!
 2. **No Phone Verification**: Login works with email/password only
 3. **No Location Restrictions**: App works from any location
 4. **Test Data**: Some test property listings are pre-loaded for review purposes
+5. **Role-Gated Features**: Agent/landlord features are only visible on approved agent accounts
+
+---
+
+## Play Console Submission Notes (Misleading Claims Prevention)
+
+When filling Play Console **App content → App access**, include both accounts and explicitly note:
+
+- Student account tests student flows
+- Agent account tests landlord/agent flows
+- Agent account is pre-approved and ready for feature testing
+
+Before every submission, verify:
+
+- Agent verification status = `approved`
+- At least one agent listing exists
+- At least one agent billing/payment proof record exists
+- Agent dashboard loads bookings/earnings data
+
+### Copy this into Play Console App Access notes
+
+Reviewer can test both user roles:
+
+1. Student account for student-facing features (listings, chats, marketplace, bookings).
+2. Agent account for landlord/agent features (listing management, dashboard, billing, payment proofs).
+
+Important: Agent features are role-gated and only available on approved agent accounts. The provided agent test account is pre-approved and ready for review.
 
 ---
 
