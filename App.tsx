@@ -16,6 +16,7 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { InAppNotificationToast } from './src/components/InAppNotificationToast';
 import { UpdateBanner } from './src/components/UpdateBanner';
+import { initializeGoogleMobileAds } from './src/services/admobService';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -110,6 +111,14 @@ const AppContent = () => {
         }
       }
     }
+  }, []);
+
+  useEffect(() => {
+    const bootstrapAds = async () => {
+      await initializeGoogleMobileAds();
+    };
+
+    bootstrapAds();
   }, []);
 
   useEffect(() => {

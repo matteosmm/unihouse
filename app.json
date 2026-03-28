@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -26,8 +25,28 @@
           }
         }
       ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "delayAppMeasurementInit": true,
+          "optimizeInitialization": true,
+          "optimizeAdLoading": true,
+          "userTrackingUsageDescription": "This identifier will be used to deliver relevant ads to you."
+        }
+      ],
       "expo-splash-screen",
-      "@react-native-community/datetimepicker"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#42A5F5"
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": true,
@@ -44,7 +63,6 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#42A5F5"
       },
-      "edgeToEdgeEnabled": true,
       "package": "com.unihome.unihouse",
       "googleServicesFile": "./google-services.json",
       "permissions": [
@@ -52,12 +70,10 @@
         "VIBRATE",
         "RECEIVE_BOOT_COMPLETED",
         "WAKE_LOCK",
-        "POST_NOTIFICATIONS"
-      ],
-      "notification": {
-        "icon": "./assets/notification-icon.png",
-        "color": "#42A5F5"
-      }
+        "POST_NOTIFICATIONS",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"

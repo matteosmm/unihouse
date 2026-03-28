@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
+import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
@@ -459,6 +460,10 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
+        <View style={styles.adBannerSection}>
+          <AdBanner />
+        </View>
+
         <View style={styles.section}>
           <TouchableOpacity style={[styles.advertiseCta, { backgroundColor: colors.primaryMuted }, shadows.sm]} onPress={() => navigation.navigate('ApplyAdvertising')} activeOpacity={0.9}>
             <View style={[styles.advertiseIcon, { backgroundColor: colors.white }]}>
@@ -612,6 +617,10 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   contentContainer: { paddingTop: spacing.lg, paddingBottom: 100 },
   section: { marginBottom: spacing.xl },
+  adBannerSection: {
+    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+  },
   sectionHeader: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
