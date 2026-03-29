@@ -222,7 +222,7 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
             return (
               <View style={styles.listingItem}>
-                <ListingCard listing={item.item} onPress={() => openListingDetail(item.item)} />
+                <ListingCard listing={item.item} immersive onPress={() => openListingDetail(item.item)} />
               </View>
             );
           }}

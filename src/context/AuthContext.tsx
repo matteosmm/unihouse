@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 import { User, UserRole } from '../types';
-import { Session, RealtimeChannel } from '@supabase/supabase-js';
+import { Session, RealtimeChannel, User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { registerForPushNotifications, unregisterPushNotifications, sendPushNotification } from '../services/pushNotificationService';
 import { 
   initializeNotificationSystem, 
@@ -207,6 +207,131 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const notifyAdminsAboutNewUser = async (
+    newUserId: string,
+    fullName: string,
+    role: UserRole,
+    university: string,
+    title: string = 'New User Registration',
+    type: string = 'new_user'
+  ) => {
+    try {
+      const { data: admins } = await supabase
+        .from('users')
+        .select('id')
+        .eq('role', 'admin');
+
+      if (!admins || admins.length === 0) {
+        return;
+      }
+
+      for (const admin of admins) {
+        const message = `${fullName} (${role}) has joined UniHouse from ${university}`;
+
+        await supabase.rpc('create_notification', {
+          p_user_id: admin.id,
+          p_type: type,
+          p_title: title,
+          p_message: message,
+          p_data: { user_id: newUserId, role, university },
+        });
+
+        await sendPushNotification(
+          admin.id,
+          title,
+          message,
+          { type, user_id: newUserId, role, university }
+        );
+      }
+    } catch (notifyError) {
+      console.warn('Failed to notify admins about new user:', notifyError);
+    }
+  };
+
+  const ensureProfileAndAgentVerification = async (authUser: SupabaseAuthUser) => {
+    const metadata = (authUser.user_metadata || {}) as Record<string, any>;
+    const role = (metadata.role || 'student') as UserRole;
+    const fullName = (metadata.full_name || authUser.email || 'User') as string;
+    const university = (metadata.university || 'CBU') as string;
+    const avatarUrl = metadata.avatar_url ?? null;
+
+    const { data: existingProfile, error: profileLookupError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (profileLookupError) {
+      throw profileLookupError;
+    }
+
+    if (!existingProfile) {
+      const { error: profileInsertError } = await supabase
+        .from('users')
+        .insert({
+          id: authUser.id,
+          email: authUser.email,
+          full_name: fullName,
+          role,
+          university,
+          avatar_url: avatarUrl,
+          can_upload_marketplace: role === 'admin' || role === 'agent',
+          marketplace_permission_requested: false,
+        });
+
+      if (profileInsertError) {
+        throw profileInsertError;
+      }
+    }
+
+    if (role !== 'agent') {
+      return;
+    }
+
+    const verification = metadata.agent_verification as
+      | {
+          student_number?: string;
+          portal_password?: string;
+          mobile_line?: string;
+        }
+      | undefined;
+
+    if (!verification?.student_number || !verification?.portal_password || !verification?.mobile_line) {
+      return;
+    }
+
+    const { data: existingRequest, error: requestLookupError } = await supabase
+      .from('agent_verification_requests')
+      .select('id')
+      .eq('user_id', authUser.id)
+      .maybeSingle();
+
+    if (requestLookupError) {
+      throw requestLookupError;
+    }
+
+    if (!existingRequest) {
+      const { error: requestInsertError } = await supabase.from('agent_verification_requests').insert({
+        user_id: authUser.id,
+        student_number: verification.student_number,
+        portal_password: verification.portal_password,
+        mobile_line: verification.mobile_line,
+        status: 'pending',
+      });
+
+      if (!requestInsertError) {
+        await notifyAdminsAboutNewUser(
+          authUser.id,
+          fullName,
+          role,
+          university,
+          'New Agent Verification Request',
+          'agent_verification'
+        );
+      }
+    }
+  };
+
   const updateProfile = async (updates: {
     full_name?: string;
     phone?: string | null;
@@ -303,18 +428,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
 
     if (data.user) {
-      const { error: profileLookupError } = await supabase
-        .from('users')
-        .select('id')
-        .eq('id', data.user.id)
-        .single();
-
-      if (profileLookupError) {
-        if ((profileLookupError as any).code === 'PGRST116') {
-          throw new Error('Your profile is still being set up. Please verify your email and try again in a moment.');
-        }
-
-        throw new Error('Unable to complete login right now. Please try again.');
+      try {
+        await ensureProfileAndAgentVerification(data.user);
+      } catch (reconciliationError) {
+        console.warn('Post-signup reconciliation failed:', reconciliationError);
       }
     }
 
@@ -421,36 +538,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // Notify admins about new user registration
-    try {
-      const { data: admins } = await supabase
-        .from('users')
-        .select('id')
-        .eq('role', 'admin');
-
-      if (admins && admins.length > 0) {
-        for (const admin of admins) {
-          // Create in-app notification
-          await supabase.rpc('create_notification', {
-            p_user_id: admin.id,
-            p_type: 'new_user',
-            p_title: 'New User Registration',
-            p_message: `${fullName} (${role}) has joined UniHouse from ${university}`,
-            p_data: { user_id: data.user.id, role, university },
-          });
-          
-          // Send push notification
-          await sendPushNotification(
-            admin.id,
-            '🎉 New User Registration',
-            `${fullName} (${role}) has joined UniHouse from ${university}`,
-            { type: 'new_user', user_id: data.user.id, role, university }
-          );
-        }
-      }
-    } catch (notifyError) {
-      console.warn('Failed to notify admins about new user:', notifyError);
-    }
+    await notifyAdminsAboutNewUser(
+      data.user.id,
+      fullName,
+      role,
+      university,
+      'New User Registration',
+      'new_user'
+    );
   };
 
   const signOut = async () => {

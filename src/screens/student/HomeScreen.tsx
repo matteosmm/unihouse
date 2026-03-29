@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   RefreshControl,
   Image,
   Linking,
@@ -64,6 +65,7 @@ export const HomeScreen = ({ navigation }: any) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [hoveredListingId, setHoveredListingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchListings();
@@ -182,6 +184,152 @@ export const HomeScreen = ({ navigation }: any) => {
     { id: 'apartment', name: 'Apartment', icon: 'building' },
     { id: 'room', name: 'Room', icon: 'bed' },
   ];
+
+  const renderHomeListingCard = (
+    item: Listing,
+    badgeIcon: 'star' | 'flame',
+    badgeText: string
+  ) => {
+    const isHovered = hoveredListingId === item.id;
+
+    return (
+      <Pressable
+        key={`${badgeText.toLowerCase()}-${item.id}`}
+        style={[
+          styles.listingCardHorizontal,
+          { backgroundColor: isDarkMode ? theme.card : colors.white },
+          isHovered && styles.listingCardHover,
+        ]}
+        onPress={() => navigation.navigate('ListingDetail', { listing: item })}
+        onHoverIn={() => setHoveredListingId(item.id)}
+        onHoverOut={() => setHoveredListingId((current) => (current === item.id ? null : current))}
+        onPressIn={() => setHoveredListingId(item.id)}
+        onPressOut={() => setHoveredListingId((current) => (current === item.id ? null : current))}
+      >
+        <View style={styles.cardImageContainerHorizontal}>
+          <Image
+            source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
+            style={styles.cardImage}
+            resizeMode="cover"
+          />
+
+          <LinearGradient
+            colors={isHovered ? ['transparent', 'rgba(0,0,0,0.66)'] : ['transparent', 'rgba(0,0,0,0.1)']}
+            style={styles.cardImageGradient}
+          />
+
+          <View style={styles.typeBadgeNew}>
+            <View style={styles.typeBadgeDot} />
+            <Text style={styles.typeBadgeText}>Active</Text>
+          </View>
+
+          <View style={styles.cardActionsRail}>
+            <View style={styles.cardActionBubble}>
+              <Ionicons name="link-outline" size={16} color={colors.white} />
+            </View>
+            <View style={styles.cardActionBubble}>
+              <Ionicons name="heart-outline" size={16} color={colors.white} />
+            </View>
+          </View>
+
+          {isHovered && (
+            <View style={styles.hoverOverlayContent}>
+              <View style={styles.hoverTitleRow}>
+                <Text style={styles.hoverTitle} numberOfLines={1}>{item.title}</Text>
+                <Text style={styles.hoverPrice}>K{item.price?.toLocaleString() || '0'}</Text>
+              </View>
+
+              <Text style={styles.hoverLocation} numberOfLines={1}>{item.location}</Text>
+
+              <View style={styles.hoverFeaturesRow}>
+                <View style={styles.hoverFeatureItem}>
+                  <Ionicons name="bed-outline" size={14} color="rgba(255,255,255,0.9)" />
+                  <Text style={styles.hoverFeatureText}>{item.bedrooms || 0}</Text>
+                </View>
+                <View style={styles.hoverFeatureItem}>
+                  <Ionicons name="water-outline" size={14} color="rgba(255,255,255,0.9)" />
+                  <Text style={styles.hoverFeatureText}>{item.bathrooms || 0}</Text>
+                </View>
+                <View style={styles.hoverFeatureItem}>
+                  <Ionicons name="resize-outline" size={14} color="rgba(255,255,255,0.9)" />
+                  <Text style={styles.hoverFeatureText}>{item.total_rooms || 1}</Text>
+                </View>
+              </View>
+
+              <View style={styles.hoverMetricsRow}>
+                <View style={styles.hoverMetricCell}>
+                  <Text style={styles.hoverMetricLabel}>Token price</Text>
+                  <Text style={styles.hoverMetricValue}>K{item.price ? Math.max(50, Math.round(item.price * 0.12)) : 50}</Text>
+                </View>
+                <View style={styles.hoverMetricDivider} />
+                <View style={styles.hoverMetricCell}>
+                  <Text style={styles.hoverMetricLabel}>Projected IRR</Text>
+                  <Text style={styles.hoverMetricValue}>18.9%</Text>
+                </View>
+                <View style={styles.hoverMetricDivider} />
+                <View style={styles.hoverMetricCell}>
+                  <Text style={styles.hoverMetricLabel}>Projected APR</Text>
+                  <Text style={styles.hoverMetricValue}>15.2%</Text>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {!isHovered && (
+          <View style={styles.cardContentNew}>
+            <View style={styles.cardTitleRow}>
+              <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+                {item.title}
+              </Text>
+              <Text style={styles.cardPrice}>
+                K{item.price?.toLocaleString() || '0'}
+              </Text>
+            </View>
+
+            <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
+              {item.location}
+            </Text>
+
+            <View style={styles.featuresRow}>
+              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
+                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0}</Text>
+              </View>
+              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
+                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0}</Text>
+              </View>
+              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
+                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.metricStrip, { backgroundColor: isDarkMode ? theme.background : '#F7F8FB' }]}>
+              <View style={styles.metricStripCell}>
+                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Token price</Text>
+                <Text style={[styles.metricStripValue, { color: theme.text }]}>K{item.price ? Math.max(50, Math.round(item.price * 0.12)) : 50}</Text>
+              </View>
+              <View style={[styles.metricStripCell, styles.metricStripCellCenter]}>
+                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Projected IRR</Text>
+                <Text style={[styles.metricStripValue, { color: theme.text }]}>18.9%</Text>
+              </View>
+              <View style={styles.metricStripCell}>
+                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Projected APR</Text>
+                <Text style={[styles.metricStripValue, { color: theme.text }]}>15.2%</Text>
+              </View>
+            </View>
+
+            <View style={styles.cardBadgeBottom}>
+              <Ionicons name={badgeIcon} size={12} color="#FFB800" />
+              <Text style={styles.cardBadgeBottomText}>{badgeText}</Text>
+            </View>
+          </View>
+        )}
+      </Pressable>
+    );
+  };
 
   const [selectedCategory, setSelectedCategory] = useState('all');
 
@@ -313,22 +461,22 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        {/* Featured Listings Section */}
+        {/* Popular Listings Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Listings</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular Listings</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
               <Text style={styles.viewAll}>View All</Text>
             </TouchableOpacity>
           </View>
           
-          {listings.length === 0 && !loading ? (
+          {popularListings.length === 0 && !loading ? (
             <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
               <View style={styles.emptyIconContainer}>
-                <Ionicons name="home-outline" size={48} color={colors.primary} />
+                <Ionicons name="trending-up" size={48} color={colors.primary} />
               </View>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings available</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for more properties</Text>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No popular listings yet</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for trending properties</Text>
             </View>
           ) : loading ? (
             <ScrollView 
@@ -352,66 +500,51 @@ export const HomeScreen = ({ navigation }: any) => {
               showsHorizontalScrollIndicator={false} 
               contentContainerStyle={styles.listingsScrollContainer}
             >
-              {listings.map((item) => (
-                <TouchableOpacity 
-                  key={item.id} 
-                  style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
-                  onPress={() => navigation.navigate('ListingDetail', { listing: item })}
-                  activeOpacity={0.9}
-                >
-                  {/* Card Image */}
-                  <View style={styles.cardImageContainerHorizontal}>
-                    <Image
-                      source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
-                      style={styles.cardImage}
-                      resizeMode="cover"
-                    />
-                    {/* Type Badge */}
-                    <View style={styles.typeBadgeNew}>
-                      <View style={styles.typeBadgeDot} />
-                      <Text style={styles.typeBadgeText}>
-                        {item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ') : 'Property'}
-                      </Text>
-                    </View>
-                    {/* Rating Badge */}
-                    <View style={styles.ratingBadge}>
-                      <Ionicons name="star" size={12} color="#FFB800" />
-                      <Text style={styles.ratingText}>4.5</Text>
-                    </View>
-                  </View>
-                  
-                  {/* Card Content */}
+              {popularListings.map((item) => renderHomeListingCard(item, 'flame', 'Popular'))}
+            </ScrollView>
+          )}
+        </View>
+
+        {/* Featured Listings Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Listings</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
+              <Text style={styles.viewAll}>View All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {listings.length === 0 && !loading ? (
+            <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+              <View style={styles.emptyIconContainer}>
+                <Ionicons name="home-outline" size={48} color={colors.primary} />
+              </View>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings available</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for more properties</Text>
+            </View>
+          ) : loading ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {[1, 2, 3].map((i) => (
+                <View key={`featured-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
                   <View style={styles.cardContentNew}>
-                    <View style={styles.cardTitleRow}>
-                      <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.cardPrice}>
-                        K{item.price?.toLocaleString() || '0'}
-                      </Text>
-                    </View>
-                    <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {item.location}
-                    </Text>
-                    
-                    {/* Features Row */}
-                    <View style={styles.featuresRow}>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0} Beds</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0} Baths</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1} Rooms</Text>
-                      </View>
-                    </View>
+                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
                   </View>
-                </TouchableOpacity>
+                </View>
               ))}
+            </ScrollView>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {listings.map((item) => renderHomeListingCard(item, 'star', 'Featured'))}
             </ScrollView>
           )}
         </View>
@@ -433,104 +566,6 @@ export const HomeScreen = ({ navigation }: any) => {
               </LinearGradient>
             </TouchableOpacity>
           </View>
-        </View>
-
-        {/* Popular Listings Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular Listings</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
-              <Text style={styles.viewAll}>View All</Text>
-            </TouchableOpacity>
-          </View>
-
-          {popularListings.length === 0 && !loading ? (
-            <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-              <View style={styles.emptyIconContainer}>
-                <Ionicons name="trending-up" size={48} color={colors.primary} />
-              </View>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No popular listings yet</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for trending properties</Text>
-            </View>
-          ) : loading ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.listingsScrollContainer}
-            >
-              {[1, 2, 3].map((i) => (
-                <View key={`popular-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                  <View style={styles.cardContentNew}>
-                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.listingsScrollContainer}
-            >
-              {popularListings.map((item) => (
-                <TouchableOpacity
-                  key={`popular-${item.id}`}
-                  style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
-                  onPress={() => navigation.navigate('ListingDetail', { listing: item })}
-                  activeOpacity={0.9}
-                >
-                  <View style={styles.cardImageContainerHorizontal}>
-                    <Image
-                      source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
-                      style={styles.cardImage}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.typeBadgeNew}>
-                      <View style={styles.typeBadgeDot} />
-                      <Text style={styles.typeBadgeText}>
-                        {item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ') : 'Property'}
-                      </Text>
-                    </View>
-                    <View style={styles.ratingBadge}>
-                      <Ionicons name="flame" size={12} color="#FFB800" />
-                      <Text style={styles.ratingText}>Popular</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.cardContentNew}>
-                    <View style={styles.cardTitleRow}>
-                      <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.cardPrice}>
-                        K{item.price?.toLocaleString() || '0'}
-                      </Text>
-                    </View>
-                    <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {item.location}
-                    </Text>
-
-                    <View style={styles.featuresRow}>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0} Beds</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0} Baths</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1} Rooms</Text>
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          )}
         </View>
 
         {notices.length > 0 && (
@@ -773,7 +808,13 @@ const styles = StyleSheet.create({
     width: 320,
     borderRadius: borderRadius.xl,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.18)',
     ...shadows.md,
+  },
+  listingCardHover: {
+    borderColor: 'rgba(255,255,255,0.35)',
+    transform: [{ translateY: -2 }],
   },
   cardImageContainer: { 
     position: 'relative', 
@@ -782,6 +823,13 @@ const styles = StyleSheet.create({
   cardImageContainerHorizontal: {
     position: 'relative',
     height: 200,
+  },
+  cardImageGradient: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
   cardImage: { 
     width: '100%', 
@@ -798,6 +846,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     alignItems: 'center', 
     gap: 6 
+  },
+  cardActionsRail: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
+    gap: spacing.sm,
+  },
+  cardActionBubble: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   typeBadgeDot: { 
     width: 6, 
@@ -830,6 +894,114 @@ const styles = StyleSheet.create({
   cardContentNew: { 
     padding: spacing.md,
     paddingBottom: spacing.lg,
+  },
+  metricStrip: {
+    marginTop: spacing.md,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metricStripCell: {
+    flex: 1,
+    paddingHorizontal: spacing.xs,
+  },
+  metricStripCellCenter: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+  },
+  metricStripLabel: {
+    fontSize: typography.xs,
+    marginBottom: 2,
+  },
+  metricStripValue: {
+    fontSize: typography.sm,
+    fontWeight: typography.bold,
+  },
+  cardBadgeBottom: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardBadgeBottomText: {
+    fontSize: typography.xs,
+    fontWeight: typography.semibold,
+    color: '#B45309',
+  },
+  hoverOverlayContent: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.md,
+  },
+  hoverTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  hoverTitle: {
+    flex: 1,
+    color: colors.white,
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+  },
+  hoverPrice: {
+    color: colors.white,
+    fontSize: typography['2xl'],
+    fontWeight: typography.bold,
+  },
+  hoverLocation: {
+    marginTop: spacing.xs,
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: typography.base,
+  },
+  hoverFeaturesRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  hoverFeatureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  hoverFeatureText: {
+    color: colors.white,
+    fontSize: typography.base,
+    fontWeight: typography.medium,
+  },
+  hoverMetricsRow: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  hoverMetricCell: {
+    flex: 1,
+    paddingHorizontal: spacing.xs,
+  },
+  hoverMetricDivider: {
+    width: 1,
+    backgroundColor: 'rgba(255,255,255,0.4)',
+  },
+  hoverMetricLabel: {
+    color: 'rgba(255,255,255,0.86)',
+    fontSize: typography.xs,
+    marginBottom: 2,
+  },
+  hoverMetricValue: {
+    color: colors.white,
+    fontSize: typography.base,
+    fontWeight: typography.bold,
   },
   cardTitleRow: { 
     flexDirection: 'row', 
