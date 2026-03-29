@@ -14,12 +14,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ListingCard } from '../../components/Card';
+import { AdBanner } from '../../components/AdBanner';
+import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { useTheme } from '../../context/ThemeContext';
+import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
+import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { Listing } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 type UniversityFilter = string;
+type ListingFeedItem = { type: 'listing'; item: Listing } | { type: 'native'; id: string };
 
 const UNIVERSITY_OPTIONS: { value: string; label: string }[] = [
   { value: 'CBU', label: 'CBU' },
@@ -42,6 +47,7 @@ const UNIVERSITY_OPTIONS: { value: string; label: string }[] = [
   { value: 'Mansa', label: 'Mansa' },
   { value: 'ZCU', label: 'ZCU' },
   { value: 'ICU', label: 'ICU' },
+  { value: 'ZUT', label: 'ZUT' },
   { value: 'ZESCO', label: 'ZESCO' },
   { value: 'Other', label: 'Other' },
 ];
@@ -106,6 +112,32 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
   const bedroomOptions = ['Any', '1', '2', '3', '4+'];
   const bathroomOptions = ['Any', '1', '2', '3', '4+'];
+
+  const listingFeed = useMemo<ListingFeedItem[]>(() => {
+    const feed: ListingFeedItem[] = [];
+    const nativeRules = SCREEN_AD_RULES.listings.native;
+    let nativeInserted = 0;
+
+    filteredListings.forEach((listing, index) => {
+      feed.push({ type: 'listing', item: listing });
+
+      if (
+        nativeRules.enabled &&
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        feed.push({ type: 'native', id: `listings-native-${index}` });
+      }
+    });
+
+    return feed;
+  }, [filteredListings]);
+
+  const openListingDetail = async (listing: Listing) => {
+    await maybeShowInterstitialAtTransition('listings');
+    navigation.navigate('ListingDetail', { listing });
+  };
 
   const renderPillButton = (label: string, isActive: boolean, onPress: () => void, key?: string) => (
     <TouchableOpacity
@@ -178,13 +210,23 @@ export const ListingsScreen = ({ navigation, route }: any) => {
         </View>
       ) : (
         <FlatList
-          data={filteredListings}
-          renderItem={({ item }) => (
-            <View style={styles.listingItem}>
-              <ListingCard listing={item} onPress={() => navigation.navigate('ListingDetail', { listing: item })} />
-            </View>
-          )}
-          keyExtractor={(item) => item.id}
+          data={listingFeed}
+          renderItem={({ item }) => {
+            if (item.type === 'native') {
+              return (
+                <View style={styles.nativeAdItem}>
+                  <NativeFeedAd showLabel={false} />
+                </View>
+              );
+            }
+
+            return (
+              <View style={styles.listingItem}>
+                <ListingCard listing={item.item} onPress={() => openListingDetail(item.item)} />
+              </View>
+            );
+          }}
+          keyExtractor={(item) => (item.type === 'native' ? item.id : item.item.id)}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
@@ -200,7 +242,12 @@ export const ListingsScreen = ({ navigation, route }: any) => {
               <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>Try adjusting your filters</Text>
             </View>
           }
-          ListFooterComponent={<View style={styles.bottomSpacer} />}
+          ListFooterComponent={
+            <View style={styles.listFooter}>
+              <AdBanner showLabel={false} />
+              <View style={styles.bottomSpacer} />
+            </View>
+          }
         />
       )}
 
@@ -278,11 +325,13 @@ const styles = StyleSheet.create({
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
   listContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   listingItem: { marginBottom: spacing.md },
+  nativeAdItem: { marginBottom: spacing.md },
   resultsHeader: { marginBottom: spacing.md },
   resultsCount: { fontSize: typography.base, fontWeight: typography.semibold },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing['3xl'] },
   emptyTitle: { fontSize: typography.xl, fontWeight: typography.bold, marginTop: spacing.md },
   emptySubtitle: { fontSize: typography.base, marginTop: spacing.xs },
+  listFooter: { paddingTop: spacing.md },
   bottomSpacer: { height: 100 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: borderRadius['2xl'], borderTopRightRadius: borderRadius['2xl'], maxHeight: '80%' },

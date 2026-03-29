@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
@@ -192,23 +193,28 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
       </LinearGradient>
 
       {isRestricted ? (
-        <View style={styles.restrictedContainer}>
-          <View style={styles.restrictedIconWrapper}>
-            <Ionicons name="alert" size={28} color={colors.warning} />
+        <View style={styles.restrictedWrapper}>
+          <View style={styles.restrictedContainer}>
+            <View style={styles.restrictedIconWrapper}>
+              <Ionicons name="alert" size={28} color={colors.warning} />
+            </View>
+            <Text style={styles.restrictedTitle}>Subscription Required</Text>
+            <Text style={styles.restrictedMessage}>
+              Your agent subscription is {subscriptionStatus.replace('_', ' ')}. Settle billing to
+              unlock listing tools and keep properties visible.
+            </Text>
+            <TouchableOpacity
+              style={styles.billingButton}
+              onPress={() => navigation.navigate('AgentBilling')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.billingButtonText}>Go to Billing</Text>
+              <Ionicons name="arrow-forward" size={18} color={colors.white} />
+            </TouchableOpacity>
           </View>
-          <Text style={styles.restrictedTitle}>Subscription Required</Text>
-          <Text style={styles.restrictedMessage}>
-            Your agent subscription is {subscriptionStatus.replace('_', ' ')}. Settle billing to
-            unlock listing tools and keep properties visible.
-          </Text>
-          <TouchableOpacity
-            style={styles.billingButton}
-            onPress={() => navigation.navigate('AgentBilling')}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.billingButtonText}>Go to Billing</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.white} />
-          </TouchableOpacity>
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
         </View>
       ) : loading && !refreshing ? (
         <View style={styles.loadingContainer}>
@@ -226,6 +232,11 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
               <Ionicons name="home-outline" size={64} color={colors.lightGray} />
               <Text style={styles.emptyText}>No listings yet</Text>
               <Text style={styles.emptySubtext}>Create your first listing to get started.</Text>
+            </View>
+          }
+          ListFooterComponent={
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
             </View>
           }
         />
@@ -298,10 +309,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  restrictedWrapper: {
+    flex: 1,
+  },
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing['2xl'],
     gap: spacing.lg,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
   },
   card: {
     flexDirection: 'row',

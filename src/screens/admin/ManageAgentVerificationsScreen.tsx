@@ -28,7 +28,7 @@ interface AgentVerificationRequest {
   users?: {
     full_name: string;
     email: string;
-    university: 'CBU' | 'Northrise';
+    university: string;
     phone?: string | null;
   } | null;
 }

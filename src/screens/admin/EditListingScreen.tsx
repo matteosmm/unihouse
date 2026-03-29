@@ -44,7 +44,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'Both'>('Both');
+  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both'>('Both');
   const [images, setImages] = useState<ListingImageItem[]>([]);
   const [uploadingImages, setUploadingImages] = useState(false);
 
@@ -280,6 +280,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
               <Picker.Item label="All Campuses" value="Both" />
               <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
               <Picker.Item label="Northrise University" value="Northrise" />
+              <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" />
               <Picker.Item label="Ndola Campus" value="Ndola" />
             </Picker>
           </View>

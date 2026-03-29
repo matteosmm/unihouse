@@ -9,7 +9,6 @@ import { useAuth } from '../context/AuthContext';
 import { isListingFavorited, toggleFavorite } from '../services/favoritesService';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = width - spacing.xl * 2;
 
 interface ListingCardProps {
   listing: Listing;
@@ -222,7 +221,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
 
 const styles = StyleSheet.create({
   card: {
-    width: CARD_WIDTH,
+    width: '100%',
     backgroundColor: colors.white,
     borderRadius: borderRadius['2xl'],
     marginBottom: spacing.md,

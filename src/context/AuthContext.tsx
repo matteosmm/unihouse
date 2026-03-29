@@ -210,7 +210,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateProfile = async (updates: {
     full_name?: string;
     phone?: string | null;
-    university?: 'CBU' | 'Northrise';
+    university?: string;
     avatar_url?: string | null;
   }) => {
     if (!user) {

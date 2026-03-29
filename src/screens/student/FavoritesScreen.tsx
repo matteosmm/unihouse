@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { ListingCard } from '../../components/Card';
+import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getUserFavorites, removeFavorite, Favorite } from '../../services/favoritesService';
@@ -144,6 +145,11 @@ export const FavoritesScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             </View>
           }
+          ListFooterComponent={
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
+            </View>
+          }
         />
       )}
     </View>
@@ -176,6 +182,7 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
   listContent: { padding: spacing.lg, paddingBottom: 100 },
+  adBannerContainer: { marginTop: spacing.sm },
   cardContainer: { position: 'relative', marginBottom: spacing.md },
   removeButton: {
     position: 'absolute',

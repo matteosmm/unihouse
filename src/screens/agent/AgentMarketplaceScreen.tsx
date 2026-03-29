@@ -18,6 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MarketplaceItem } from '../../types';
+import { AdBanner } from '../../components/AdBanner';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
@@ -258,6 +259,11 @@ export const AgentMarketplaceScreen = () => {
             showsVerticalScrollIndicator={false}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={listEmptyComponent}
+            ListFooterComponent={
+              <View style={styles.adBannerContainer}>
+                <AdBanner showLabel={false} />
+              </View>
+            }
           />
         )}
       </View>
@@ -376,6 +382,9 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
+  },
+  adBannerContainer: {
+    marginBottom: spacing.lg,
   },
   card: {
     backgroundColor: colors.white,

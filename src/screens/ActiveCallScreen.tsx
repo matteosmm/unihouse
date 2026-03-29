@@ -259,8 +259,11 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
         Vibration.cancel();
         setTimeout(() => navigation.goBack(), 2000);
         break;
+      case 'missed':
+      case 'cancelled':
       case 'ended':
         setCallState('ended');
+        Vibration.cancel();
         setTimeout(() => navigation.goBack(), 1000);
         break;
       case 'muted':
@@ -331,6 +334,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
   const handleNoAnswer = async () => {
     setCallState('ended');
     Vibration.cancel();
+    await broadcastStatus('missed');
     await updateCallStatus('missed');
     setTimeout(() => navigation.goBack(), 2000);
   };
@@ -358,11 +362,10 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
   };
 
   const broadcastStatus = async (status: string) => {
-    if (!callId) return;
+    if (!callId || !subscriptionRef.current) return;
     
     try {
-      const channel = supabase.channel(`call:${callId}`);
-      await channel.send({
+      await subscriptionRef.current.send({
         type: 'broadcast',
         event: 'call_status',
         payload: { status, from: userId },

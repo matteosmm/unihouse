@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 
 interface BookingSummary {
   id: string;
@@ -559,6 +560,10 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
               ))
             )}
           </View>
+
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -629,6 +634,10 @@ const styles = StyleSheet.create({
   },
   premiumScrollContent: {
     paddingBottom: spacing['3xl'],
+  },
+  adBannerContainer: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
   },
   statsContainer: {
     flexDirection: 'row',

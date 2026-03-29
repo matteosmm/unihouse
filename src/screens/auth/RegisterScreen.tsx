@@ -288,6 +288,7 @@ export const RegisterScreen = ({ navigation }: any) => {
                     <Picker.Item label="Mansa University" value="Mansa" color={colors.primary} style={styles.pickerItem} />
                     <Picker.Item label="Zambia Catholic University" value="ZCU" color={colors.primary} style={styles.pickerItem} />
                     <Picker.Item label="Information & Communications University" value="ICU" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" color={colors.primary} style={styles.pickerItem} />
                     <Picker.Item label="ZESCO Training Centre" value="ZESCO" color={colors.primary} style={styles.pickerItem} />
                     <Picker.Item label="Other University" value="Other" color={colors.primary} style={styles.pickerItem} />
                   </Picker>

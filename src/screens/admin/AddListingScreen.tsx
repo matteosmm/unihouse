@@ -45,6 +45,7 @@ const getUniversityLabel = (code: string): string => {
     'Mansa': 'Mansa University',
     'ZCU': 'Zambia Catholic University',
     'ICU': 'Information & Communications University',
+    'ZUT': 'Zambia University College of Technology (ZUT)',
     'ZESCO': 'ZESCO Training Centre',
     'Both': 'All Campuses',
   };
@@ -301,6 +302,7 @@ export const AddListingScreen = ({ navigation }: any) => {
                 <Picker.Item label="Mansa University" value="Mansa" />
                 <Picker.Item label="Zambia Catholic University" value="ZCU" />
                 <Picker.Item label="ICU" value="ICU" />
+                <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" />
               </Picker>
             </View>
           ) : (

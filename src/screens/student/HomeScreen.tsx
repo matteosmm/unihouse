@@ -57,6 +57,7 @@ export const HomeScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [popularListings, setPopularListings] = useState<Listing[]>([]);
   const [notices, setNotices] = useState<AdminNotice[]>([]);
   const [homeAds, setHomeAds] = useState<HomeAd[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,7 @@ export const HomeScreen = ({ navigation }: any) => {
 
   useEffect(() => {
     fetchListings();
+    fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
     fetchUnreadCount();
@@ -88,6 +90,24 @@ export const HomeScreen = ({ navigation }: any) => {
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  };
+
+  const fetchPopularListings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('available', true)
+        .order('total_rooms', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+      setPopularListings(data || []);
+    } catch (error) {
+      console.error('Error fetching popular listings:', error);
+      setPopularListings([]);
     }
   };
 
@@ -150,6 +170,7 @@ export const HomeScreen = ({ navigation }: any) => {
     setRefreshing(true);
     setError(null);
     fetchListings();
+    fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
     fetchUnreadCount();
@@ -412,6 +433,104 @@ export const HomeScreen = ({ navigation }: any) => {
               </LinearGradient>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Popular Listings Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular Listings</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
+              <Text style={styles.viewAll}>View All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {popularListings.length === 0 && !loading ? (
+            <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+              <View style={styles.emptyIconContainer}>
+                <Ionicons name="trending-up" size={48} color={colors.primary} />
+              </View>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No popular listings yet</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for trending properties</Text>
+            </View>
+          ) : loading ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {[1, 2, 3].map((i) => (
+                <View key={`popular-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                  <View style={styles.cardContentNew}>
+                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {popularListings.map((item) => (
+                <TouchableOpacity
+                  key={`popular-${item.id}`}
+                  style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
+                  onPress={() => navigation.navigate('ListingDetail', { listing: item })}
+                  activeOpacity={0.9}
+                >
+                  <View style={styles.cardImageContainerHorizontal}>
+                    <Image
+                      source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
+                      style={styles.cardImage}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.typeBadgeNew}>
+                      <View style={styles.typeBadgeDot} />
+                      <Text style={styles.typeBadgeText}>
+                        {item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ') : 'Property'}
+                      </Text>
+                    </View>
+                    <View style={styles.ratingBadge}>
+                      <Ionicons name="flame" size={12} color="#FFB800" />
+                      <Text style={styles.ratingText}>Popular</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.cardContentNew}>
+                    <View style={styles.cardTitleRow}>
+                      <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      <Text style={styles.cardPrice}>
+                        K{item.price?.toLocaleString() || '0'}
+                      </Text>
+                    </View>
+                    <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {item.location}
+                    </Text>
+
+                    <View style={styles.featuresRow}>
+                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                        <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
+                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0} Beds</Text>
+                      </View>
+                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                        <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
+                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0} Baths</Text>
+                      </View>
+                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+                        <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
+                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1} Rooms</Text>
+                      </View>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
         </View>
 
         {notices.length > 0 && (

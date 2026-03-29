@@ -17,6 +17,7 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { InAppNotificationToast } from './src/components/InAppNotificationToast';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { initializeGoogleMobileAds } from './src/services/admobService';
+import { prepareInterstitialAds } from './src/services/interstitialAdService';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -115,7 +116,10 @@ const AppContent = () => {
 
   useEffect(() => {
     const bootstrapAds = async () => {
-      await initializeGoogleMobileAds();
+      const initialized = await initializeGoogleMobileAds();
+      if (initialized) {
+        prepareInterstitialAds();
+      }
     };
 
     bootstrapAds();

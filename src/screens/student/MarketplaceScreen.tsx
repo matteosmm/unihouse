@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -16,13 +16,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
+import { AdBanner } from '../../components/AdBanner';
+import { NativeFeedAd } from '../../components/NativeFeedAd';
+import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
 import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
+type MarketplaceFeedItem = MarketplaceItem | { __nativeAdId: string };
 
 export const MarketplaceScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -38,6 +43,36 @@ export const MarketplaceScreen = ({ navigation }: any) => {
 
   // Single card background color
   const cardBackground = colors.primaryMuted;
+
+  const openMarketplaceDetail = async (itemId: string) => {
+    await maybeShowInterstitialAtTransition('marketplace');
+    navigation.navigate('MarketplaceDetail', { itemId });
+  };
+
+  const feedItems = useMemo<MarketplaceFeedItem[]>(() => {
+    const nativeRules = SCREEN_AD_RULES.marketplace.native;
+
+    if (viewMode === 'grid' || !nativeRules.enabled) {
+      return items;
+    }
+
+    const feed: MarketplaceFeedItem[] = [];
+    let nativeInserted = 0;
+
+    items.forEach((item, index) => {
+      feed.push(item);
+
+      if (
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        feed.push({ __nativeAdId: `marketplace-native-${index}` });
+      }
+    });
+
+    return feed;
+  }, [items, viewMode]);
 
   useEffect(() => {
     fetchItems();
@@ -125,7 +160,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
     return (
       <TouchableOpacity
         style={[styles.productCard, { backgroundColor: theme.card }]}
-        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        onPress={() => openMarketplaceDetail(item.id)}
         activeOpacity={0.9}
       >
         {/* Image Container with colored background */}
@@ -169,7 +204,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
     return (
       <TouchableOpacity
         style={[styles.productCardList, { backgroundColor: theme.card }]}
-        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        onPress={() => openMarketplaceDetail(item.id)}
         activeOpacity={0.9}
       >
         {/* Image Container with colored background */}
@@ -308,9 +343,21 @@ export const MarketplaceScreen = ({ navigation }: any) => {
 
       {/* Product Grid/List */}
       <FlatList
-        data={items}
-        renderItem={viewMode === 'grid' ? renderProductCard : renderProductListCard}
-        keyExtractor={(item) => item.id}
+        data={feedItems}
+        renderItem={({ item, index }) => {
+          if ('__nativeAdId' in item) {
+            return (
+              <View style={styles.nativeAdContainer}>
+                <NativeFeedAd showLabel={false} />
+              </View>
+            );
+          }
+
+          return viewMode === 'grid'
+            ? renderProductCard({ item, index })
+            : renderProductListCard({ item, index });
+        }}
+        keyExtractor={(item) => ('__nativeAdId' in item ? item.__nativeAdId : item.id)}
         key={viewMode} // Force re-render when view mode changes
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? styles.productRow : undefined}
@@ -329,6 +376,11 @@ export const MarketplaceScreen = ({ navigation }: any) => {
               </Text>
             </View>
           ) : null
+        }
+        ListFooterComponent={
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
         }
       />
 
@@ -355,6 +407,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing['3xl'],
+  },
+  nativeAdContainer: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
   },
   // Search Section
   searchSection: {

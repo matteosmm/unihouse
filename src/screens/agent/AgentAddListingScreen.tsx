@@ -36,7 +36,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'Both'>('Both');
+  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both'>('Both');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
@@ -266,6 +266,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
               <Picker.Item label="All Campuses" value="Both" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="CBU (Copperbelt University)" value="CBU" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="Ndola Campus" value="Ndola" color={colors.primary} style={styles.pickerItem} />
             </Picker>
           </View>

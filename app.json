@@ -16,8 +16,8 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 35,
-            "targetSdkVersion": 35,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
             "minSdkVersion": 24
           },
           "ios": {
@@ -40,8 +40,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification-icon.png",
-          "color": "#42A5F5"
+          "icon": "./assets/notification-icon.png"
         }
       ],
       "@react-native-community/datetimepicker",
