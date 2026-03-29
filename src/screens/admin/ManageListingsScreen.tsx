@@ -15,6 +15,7 @@ import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const ManageListingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -114,7 +115,7 @@ export const ManageListingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -146,7 +147,7 @@ export const ManageListingsScreen = ({ navigation }: any) => {
           ) : null
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -249,3 +250,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

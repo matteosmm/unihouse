@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -79,7 +80,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -181,7 +182,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -276,3 +277,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
 });
+
+
+

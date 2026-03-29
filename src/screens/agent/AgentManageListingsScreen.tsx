@@ -10,7 +10,6 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 
 export const AgentManageListingsScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -169,7 +169,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="dark" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerTopRow}>
@@ -241,7 +241,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
           }
         />
       )}
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -482,3 +482,5 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
   },
 });
+
+

@@ -18,6 +18,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { HomeAd } from '../../types';
 import { colors, spacing, typography, gradients } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { approveHomeAd, rejectHomeAd } from '../../services/homeAdService';
 
 interface HomeAdWithUser extends Omit<HomeAd, 'user'> {
@@ -289,7 +290,7 @@ export const ManageHomeAdsScreen = ({ navigation }: any) => {
   ) : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>
@@ -343,7 +344,7 @@ export const ManageHomeAdsScreen = ({ navigation }: any) => {
           />
         )}
       </View>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -516,3 +517,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
 });
+
+
+

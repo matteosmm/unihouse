@@ -21,6 +21,7 @@ import { fetchAllAgentPayments } from '../../services/agentBillingService';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { colors, typography, spacing, gradients } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface PaymentRecord {
   id: string;
@@ -521,7 +522,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -629,7 +630,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
           <Text style={styles.imageModalHint}>Pinch to zoom • Tap X to close</Text>
         </View>
       </Modal>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -878,3 +879,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
 });
+
+
+

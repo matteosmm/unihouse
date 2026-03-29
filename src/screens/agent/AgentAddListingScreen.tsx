@@ -9,7 +9,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
@@ -165,7 +166,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="dark" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -330,7 +331,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -475,3 +476,5 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 });
+
+

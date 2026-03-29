@@ -18,6 +18,7 @@ import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Listing, User } from '../../types';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface RouteParams {
   listingId: string;
@@ -132,7 +133,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={[styles.header, { paddingTop: insets.top + spacing.lg }]}> 
         <View style={styles.headerBar}>
@@ -258,7 +259,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -493,3 +494,6 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
 });
+
+
+

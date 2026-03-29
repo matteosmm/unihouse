@@ -9,12 +9,12 @@ import {
   Alert,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { Input } from '../../components/Input';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -206,25 +206,25 @@ export const AgentPaywallSettingsScreen = () => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom']}>
+      <AgentScreenLayout backgroundColor={theme.background}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading your paywall settings...</Text>
-      </SafeAreaView>
+      </AgentScreenLayout>
     );
   }
 
   if (error) {
     return (
-      <SafeAreaView style={styles.loadingContainer} edges={['top', 'bottom']}>
+      <AgentScreenLayout backgroundColor={theme.background}>
         <Text style={styles.errorTitle}>Unable to load settings</Text>
         <Text style={styles.errorDescription}>{error}</Text>
         <Button title="Try Again" onPress={loadSettings} />
-      </SafeAreaView>
+      </AgentScreenLayout>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -315,7 +315,7 @@ export const AgentPaywallSettingsScreen = () => {
           disabled={saving || !hasChanges}
         />
       </View>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -542,3 +542,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
 });
+
+

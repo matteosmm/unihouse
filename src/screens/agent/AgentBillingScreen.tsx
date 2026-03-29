@@ -11,12 +11,12 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -383,7 +383,7 @@ export const AgentBillingScreen = () => {
   ]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerTopRow}>
@@ -934,7 +934,7 @@ export const AgentBillingScreen = () => {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -1708,3 +1708,5 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
   },
 });
+
+

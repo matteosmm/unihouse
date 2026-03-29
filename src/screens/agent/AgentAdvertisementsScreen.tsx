@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { getUserHomeAds, getApprovedHomeAds } from '../../services/homeAdService';
 import { HomeAd } from '../../types';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
@@ -222,7 +222,7 @@ export const AgentAdvertisementsScreen = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -297,7 +297,7 @@ export const AgentAdvertisementsScreen = () => {
       >
         <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -499,3 +499,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderGray,
   },
 });
+
+

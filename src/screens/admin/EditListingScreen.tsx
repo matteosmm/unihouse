@@ -20,6 +20,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface ListingImageItem {
   uri: string;
@@ -184,7 +185,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -340,7 +341,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -469,3 +470,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing['3xl'],
   },
 });
+
+
+

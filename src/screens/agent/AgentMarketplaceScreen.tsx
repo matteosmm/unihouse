@@ -10,7 +10,6 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
 const FALLBACK_IMAGE = 'https://via.placeholder.com/400x300.png?text=Marketplace+Item';
@@ -182,7 +182,7 @@ export const AgentMarketplaceScreen = () => {
   ) : null;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>
@@ -275,7 +275,7 @@ export const AgentMarketplaceScreen = () => {
       >
         <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -499,3 +499,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderGray,
   },
 });
+
+

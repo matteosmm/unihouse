@@ -14,6 +14,7 @@ import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Booking } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const ManageBookingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -196,7 +197,7 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -226,7 +227,7 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
           ) : null
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -362,3 +363,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

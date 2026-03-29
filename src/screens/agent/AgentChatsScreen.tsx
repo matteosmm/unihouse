@@ -8,7 +8,6 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -17,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
 import { colors, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { supabase } from '../../config/supabase';
 
 interface AgentChatsScreenProps {
@@ -252,7 +252,7 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
   const showEmpty = !loading && chats.length === 0;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
       <View style={[styles.header, { backgroundColor: theme.background }]}>
@@ -270,7 +270,7 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         }
         ListEmptyComponent={showEmpty ? renderEmptyState : null}
       />
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -395,3 +395,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
+
+

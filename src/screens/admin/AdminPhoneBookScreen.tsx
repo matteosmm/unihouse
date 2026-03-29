@@ -12,7 +12,6 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +27,7 @@ import {
   searchLandlordContacts,
 } from '../../services/landlordContactsService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminPhoneBookScreen = () => {
   const navigation = useNavigation();
@@ -422,7 +422,7 @@ export const AdminPhoneBookScreen = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>
@@ -488,7 +488,7 @@ export const AdminPhoneBookScreen = () => {
           />
         )}
       </View>
-    </SafeAreaView>
+    </AdminScreenLayout>
   );
 };
 

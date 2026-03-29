@@ -7,7 +7,6 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 import { sendPushNotification } from '../../services/pushNotificationService';
 import { colors, spacing, typography, gradients } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const TestNotificationsScreen = () => {
   const navigation = useNavigation();
@@ -185,7 +185,7 @@ export const TestNotificationsScreen = () => {
   );
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -300,7 +300,7 @@ export const TestNotificationsScreen = () => {
           </Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </AdminScreenLayout>
   );
 };
 

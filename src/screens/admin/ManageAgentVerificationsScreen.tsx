@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface AgentVerificationRequest {
   id: string;
@@ -226,7 +227,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -286,7 +287,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
           ) : null
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -445,3 +446,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

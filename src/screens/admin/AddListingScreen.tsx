@@ -20,6 +20,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 
 // Helper function to get full university name from code
@@ -171,7 +172,7 @@ export const AddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -373,7 +374,7 @@ export const AddListingScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -511,3 +512,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing['2xl'],
   },
 });
+
+
+
