@@ -12,6 +12,20 @@ import { Platform } from 'react-native';
 import { supabase } from '../config/supabase';
 import { handleIncomingCallNotification } from './incomingCallService';
 
+const resolveExpoProjectId = () => {
+  return (
+    Constants.expoConfig?.extra?.eas?.projectId ||
+    Constants.expoConfig?.extra?.expoProjectId ||
+    Constants.expoConfig?.extra?.projectId ||
+    Constants.easConfig?.projectId ||
+    Constants.expoConfig?.extra?.EXPO_PROJECT_ID ||
+    (typeof process !== 'undefined'
+      ? process?.env?.EXPO_PROJECT_ID ?? process?.env?.EAS_PROJECT_ID
+      : null) ||
+    null
+  );
+};
+
 // Configure notification handler for foreground notifications
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -137,14 +151,18 @@ export const getFCMToken = async (): Promise<string | null> => {
       return fcmToken;
     } else {
       // Fallback to Expo push token - get project ID dynamically
-      const projectId = 
-        Constants.expoConfig?.extra?.eas?.projectId ||
-        Constants.easConfig?.projectId ||
-        '97c89677-ba13-4fba-a1af-f305d5b72032';
-      
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId,
-      });
+      const projectId = resolveExpoProjectId();
+      if (!projectId) {
+        console.warn('[FCM] Expo project ID not found; token registration may fail.');
+      }
+
+      const tokenData = await Notifications.getExpoPushTokenAsync(
+        projectId
+          ? {
+              projectId,
+            }
+          : undefined
+      );
       console.log('[FCM] Expo token obtained:', tokenData.data?.substring(0, 30) + '...');
       return tokenData.data;
     }

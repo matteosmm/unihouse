@@ -1,9 +1,18 @@
 // Supabase Edge Function for sending push notifications
 // Supports both Firebase Cloud Messaging (FCM v1 API) and Expo Push
 
+declare const Deno: {
+  env: {
+    get: (key: string) => string | undefined
+  }
+}
+
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { create, getNumericDate } from 'https://deno.land/x/djwt@v2.8/mod.ts'
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
+import { create } from 'https://deno.land/x/djwt@v2.8/mod.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,8 +20,8 @@ const corsHeaders = {
 }
 
 // Firebase Service Account credentials (set these as Supabase secrets)
-const FIREBASE_PROJECT_ID = 'unihouse-b981f'
-const FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@unihouse-b981f.iam.gserviceaccount.com'
+const FIREBASE_PROJECT_ID = Deno.env.get('FIREBASE_PROJECT_ID')
+const FIREBASE_CLIENT_EMAIL = Deno.env.get('FIREBASE_CLIENT_EMAIL')
 
 interface NotificationPayload {
   record?: {
@@ -200,6 +209,13 @@ async function sendFCMNotification(
   try {
     // Get Firebase private key from environment
     const privateKey = Deno.env.get('FIREBASE_PRIVATE_KEY')
+    const projectId = FIREBASE_PROJECT_ID
+    const clientEmail = FIREBASE_CLIENT_EMAIL
+
+    if (!projectId || !clientEmail) {
+      console.error('FIREBASE_PROJECT_ID or FIREBASE_CLIENT_EMAIL not configured, falling back to Expo')
+      return await sendExpoNotification(token, title, body, data)
+    }
     
     if (!privateKey) {
       console.error('FIREBASE_PRIVATE_KEY not configured, falling back to Expo')
@@ -207,7 +223,7 @@ async function sendFCMNotification(
     }
 
     // Get OAuth2 access token using service account
-    const accessToken = await getFirebaseAccessToken(privateKey)
+    const accessToken = await getFirebaseAccessToken(privateKey, clientEmail)
     
     if (!accessToken) {
       console.error('Failed to get Firebase access token, falling back to Expo')
@@ -246,7 +262,7 @@ async function sendFCMNotification(
     }
 
     const response = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`,
+      `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
         method: 'POST',
         headers: {
@@ -277,14 +293,14 @@ async function sendFCMNotification(
 /**
  * Get Firebase OAuth2 access token using service account JWT
  */
-async function getFirebaseAccessToken(privateKeyPem: string): Promise<string | null> {
+async function getFirebaseAccessToken(privateKeyPem: string, clientEmail: string): Promise<string | null> {
   try {
     const now = Math.floor(Date.now() / 1000)
     
     // Create JWT claims
     const claims = {
-      iss: FIREBASE_CLIENT_EMAIL,
-      sub: FIREBASE_CLIENT_EMAIL,
+      iss: clientEmail,
+      sub: clientEmail,
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600, // 1 hour
