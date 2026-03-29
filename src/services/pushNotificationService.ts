@@ -873,8 +873,20 @@ export const updateBadgeCount = async (userId: string): Promise<void> => {
       user_uuid: userId,
     });
 
-    if (!error && data !== null) {
+    if (!error && typeof data === 'number') {
       await Notifications.setBadgeCountAsync(data);
+      return;
+    }
+
+    // Fallback when RPC is missing or returns invalid data.
+    const { count, error: countError } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('read', false);
+
+    if (!countError) {
+      await Notifications.setBadgeCountAsync(count || 0);
     }
   } catch (error) {
     console.error('Error updating badge count:', error);

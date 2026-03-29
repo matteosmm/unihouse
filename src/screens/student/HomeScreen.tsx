@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Pressable,
   RefreshControl,
   Image,
   Linking,
@@ -19,6 +18,7 @@ import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
@@ -55,6 +55,7 @@ interface HomeAd {
 
 export const HomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
   const [listings, setListings] = useState<Listing[]>([]);
@@ -64,15 +65,12 @@ export const HomeScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [hoveredListingId, setHoveredListingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchListings();
     fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
-    fetchUnreadCount();
   }, []);
 
   const fetchListings = async () => {
@@ -123,21 +121,6 @@ export const HomeScreen = ({ navigation }: any) => {
     }
   };
 
-  const fetchUnreadCount = async () => {
-    if (!user?.id) return;
-    try {
-      const { count, error } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('read', false);
-      if (error) throw error;
-      setUnreadCount(count || 0);
-    } catch (error) {
-      console.error('Error fetching unread count:', error);
-    }
-  };
-
   const fetchHomeAds = async () => {
     try {
       const { data, error } = await supabase
@@ -175,7 +158,6 @@ export const HomeScreen = ({ navigation }: any) => {
     fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
-    fetchUnreadCount();
   };
 
   const categories = [
@@ -190,21 +172,20 @@ export const HomeScreen = ({ navigation }: any) => {
     badgeIcon: 'star' | 'flame',
     badgeText: string
   ) => {
-    const isHovered = hoveredListingId === item.id;
+    const availableRooms = Math.max(0, item.available_rooms ?? 0);
+    const totalRooms = Math.max(1, item.total_rooms ?? 1);
+    const propertyType = item.type ? item.type.replace(/_/g, ' ') : 'property';
+    const proximity = item.university_proximity || 'Campus area';
 
     return (
-      <Pressable
+      <TouchableOpacity
         key={`${badgeText.toLowerCase()}-${item.id}`}
         style={[
           styles.listingCardHorizontal,
           { backgroundColor: isDarkMode ? theme.card : colors.white },
-          isHovered && styles.listingCardHover,
         ]}
         onPress={() => navigation.navigate('ListingDetail', { listing: item })}
-        onHoverIn={() => setHoveredListingId(item.id)}
-        onHoverOut={() => setHoveredListingId((current) => (current === item.id ? null : current))}
-        onPressIn={() => setHoveredListingId(item.id)}
-        onPressOut={() => setHoveredListingId((current) => (current === item.id ? null : current))}
+        activeOpacity={0.9}
       >
         <View style={styles.cardImageContainerHorizontal}>
           <Image
@@ -214,7 +195,7 @@ export const HomeScreen = ({ navigation }: any) => {
           />
 
           <LinearGradient
-            colors={isHovered ? ['transparent', 'rgba(0,0,0,0.66)'] : ['transparent', 'rgba(0,0,0,0.1)']}
+            colors={['transparent', 'rgba(0,0,0,0.1)']}
             style={styles.cardImageGradient}
           />
 
@@ -232,102 +213,58 @@ export const HomeScreen = ({ navigation }: any) => {
             </View>
           </View>
 
-          {isHovered && (
-            <View style={styles.hoverOverlayContent}>
-              <View style={styles.hoverTitleRow}>
-                <Text style={styles.hoverTitle} numberOfLines={1}>{item.title}</Text>
-                <Text style={styles.hoverPrice}>K{item.price?.toLocaleString() || '0'}</Text>
-              </View>
-
-              <Text style={styles.hoverLocation} numberOfLines={1}>{item.location}</Text>
-
-              <View style={styles.hoverFeaturesRow}>
-                <View style={styles.hoverFeatureItem}>
-                  <Ionicons name="bed-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.hoverFeatureText}>{item.bedrooms || 0}</Text>
-                </View>
-                <View style={styles.hoverFeatureItem}>
-                  <Ionicons name="water-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.hoverFeatureText}>{item.bathrooms || 0}</Text>
-                </View>
-                <View style={styles.hoverFeatureItem}>
-                  <Ionicons name="resize-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.hoverFeatureText}>{item.total_rooms || 1}</Text>
-                </View>
-              </View>
-
-              <View style={styles.hoverMetricsRow}>
-                <View style={styles.hoverMetricCell}>
-                  <Text style={styles.hoverMetricLabel}>Token price</Text>
-                  <Text style={styles.hoverMetricValue}>K{item.price ? Math.max(50, Math.round(item.price * 0.12)) : 50}</Text>
-                </View>
-                <View style={styles.hoverMetricDivider} />
-                <View style={styles.hoverMetricCell}>
-                  <Text style={styles.hoverMetricLabel}>Projected IRR</Text>
-                  <Text style={styles.hoverMetricValue}>18.9%</Text>
-                </View>
-                <View style={styles.hoverMetricDivider} />
-                <View style={styles.hoverMetricCell}>
-                  <Text style={styles.hoverMetricLabel}>Projected APR</Text>
-                  <Text style={styles.hoverMetricValue}>15.2%</Text>
-                </View>
-              </View>
-            </View>
-          )}
         </View>
 
-        {!isHovered && (
-          <View style={styles.cardContentNew}>
-            <View style={styles.cardTitleRow}>
-              <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <Text style={styles.cardPrice}>
-                K{item.price?.toLocaleString() || '0'}
-              </Text>
-            </View>
-
-            <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-              {item.location}
+        <View style={styles.cardContentNew}>
+          <View style={styles.cardTitleRow}>
+            <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+              {item.title}
             </Text>
+            <Text style={styles.cardPrice}>
+              K{item.price?.toLocaleString() || '0'}
+            </Text>
+          </View>
 
-            <View style={styles.featuresRow}>
-              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
-                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0}</Text>
-              </View>
-              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
-                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0}</Text>
-              </View>
-              <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
-                <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1}</Text>
-              </View>
+          <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
+            {item.location}
+          </Text>
+
+          <View style={styles.featuresRow}>
+            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+              <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
+              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0}</Text>
             </View>
-
-            <View style={[styles.metricStrip, { backgroundColor: isDarkMode ? theme.background : '#F7F8FB' }]}>
-              <View style={styles.metricStripCell}>
-                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Token price</Text>
-                <Text style={[styles.metricStripValue, { color: theme.text }]}>K{item.price ? Math.max(50, Math.round(item.price * 0.12)) : 50}</Text>
-              </View>
-              <View style={[styles.metricStripCell, styles.metricStripCellCenter]}>
-                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Projected IRR</Text>
-                <Text style={[styles.metricStripValue, { color: theme.text }]}>18.9%</Text>
-              </View>
-              <View style={styles.metricStripCell}>
-                <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Projected APR</Text>
-                <Text style={[styles.metricStripValue, { color: theme.text }]}>15.2%</Text>
-              </View>
+            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+              <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
+              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0}</Text>
             </View>
-
-            <View style={styles.cardBadgeBottom}>
-              <Ionicons name={badgeIcon} size={12} color="#FFB800" />
-              <Text style={styles.cardBadgeBottomText}>{badgeText}</Text>
+            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+              <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
+              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1}</Text>
             </View>
           </View>
-        )}
-      </Pressable>
+
+          <View style={[styles.metricStrip, { backgroundColor: isDarkMode ? theme.background : '#F7F8FB' }]}>
+            <View style={styles.metricStripCell}>
+              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Availability</Text>
+              <Text style={[styles.metricStripValue, { color: theme.text }]}>{availableRooms}/{totalRooms} rooms</Text>
+            </View>
+            <View style={[styles.metricStripCell, styles.metricStripCellCenter]}>
+              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Property type</Text>
+              <Text style={[styles.metricStripValue, { color: theme.text }]}>{propertyType}</Text>
+            </View>
+            <View style={styles.metricStripCell}>
+              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Near</Text>
+              <Text style={[styles.metricStripValue, { color: theme.text }]} numberOfLines={1}>{proximity}</Text>
+            </View>
+          </View>
+
+          <View style={styles.cardBadgeBottom}>
+            <Ionicons name={badgeIcon} size={12} color="#FFB800" />
+            <Text style={styles.cardBadgeBottomText}>{badgeText}</Text>
+          </View>
+        </View>
+      </TouchableOpacity>
     );
   };
 
@@ -812,10 +749,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(148, 163, 184, 0.18)',
     ...shadows.md,
   },
-  listingCardHover: {
-    borderColor: 'rgba(255,255,255,0.35)',
-    transform: [{ translateY: -2 }],
-  },
   cardImageContainer: { 
     position: 'relative', 
     height: 180 
@@ -930,78 +863,6 @@ const styles = StyleSheet.create({
     fontSize: typography.xs,
     fontWeight: typography.semibold,
     color: '#B45309',
-  },
-  hoverOverlayContent: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    bottom: spacing.md,
-  },
-  hoverTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  hoverTitle: {
-    flex: 1,
-    color: colors.white,
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
-  },
-  hoverPrice: {
-    color: colors.white,
-    fontSize: typography['2xl'],
-    fontWeight: typography.bold,
-  },
-  hoverLocation: {
-    marginTop: spacing.xs,
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: typography.base,
-  },
-  hoverFeaturesRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  hoverFeatureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  hoverFeatureText: {
-    color: colors.white,
-    fontSize: typography.base,
-    fontWeight: typography.medium,
-  },
-  hoverMetricsRow: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  hoverMetricCell: {
-    flex: 1,
-    paddingHorizontal: spacing.xs,
-  },
-  hoverMetricDivider: {
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.4)',
-  },
-  hoverMetricLabel: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: typography.xs,
-    marginBottom: 2,
-  },
-  hoverMetricValue: {
-    color: colors.white,
-    fontSize: typography.base,
-    fontWeight: typography.bold,
   },
   cardTitleRow: { 
     flexDirection: 'row', 

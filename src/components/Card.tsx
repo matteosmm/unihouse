@@ -31,7 +31,6 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   const { user } = useAuth();
   const [isFavorited, setIsFavorited] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
 
   useEffect(() => {
     if (user?.id && showFavorite) {
@@ -59,7 +58,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   };
 
   if (immersive) {
-    const tokenPrice = listing.price ? Math.max(50, Math.round(listing.price * 0.12)) : 50;
+    const availableRooms = Math.max(0, listing.available_rooms ?? 0);
+    const totalRooms = Math.max(1, listing.total_rooms ?? 1);
+    const propertyType = listing.type.replace(/_/g, ' ');
+    const proximity = listing.university_proximity || 'Campus area';
 
     return (
       <Pressable
@@ -69,13 +71,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           { backgroundColor: theme.card },
           shadows.card,
           compact && styles.cardCompact,
-          isHovered && styles.immersiveCardHover,
         ]}
         onPress={onPress}
-        onHoverIn={() => setIsHovered(true)}
-        onHoverOut={() => setIsHovered(false)}
-        onPressIn={() => setIsHovered(true)}
-        onPressOut={() => setIsHovered(false)}
       >
         <View style={styles.imageContainer}>
           <Image
@@ -85,7 +82,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           />
 
           <LinearGradient
-            colors={isHovered ? ['transparent', 'rgba(0,0,0,0.68)'] : ['transparent', 'rgba(0,0,0,0.12)']}
+            colors={['transparent', 'rgba(0,0,0,0.12)']}
             style={styles.immersiveImageOverlay}
           />
 
@@ -119,92 +116,48 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             )}
           </View>
 
-          {isHovered && (
-            <View style={styles.immersiveOverlayContent}>
-              <View style={styles.immersiveTitleRow}>
-                <Text style={styles.immersiveTitle} numberOfLines={1}>{listing.title}</Text>
-                <Text style={styles.immersivePrice}>K{listing.price.toLocaleString()}</Text>
-              </View>
-
-              <Text style={styles.immersiveLocation} numberOfLines={1}>{listing.location}</Text>
-
-              <View style={styles.immersiveFeaturesRow}>
-                <View style={styles.immersiveFeatureItem}>
-                  <Ionicons name="bed-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.immersiveFeatureText}>{listing.bedrooms}</Text>
-                </View>
-                <View style={styles.immersiveFeatureItem}>
-                  <Ionicons name="water-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.immersiveFeatureText}>{listing.bathrooms}</Text>
-                </View>
-                <View style={styles.immersiveFeatureItem}>
-                  <Ionicons name="resize-outline" size={14} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.immersiveFeatureText}>{listing.total_rooms}</Text>
-                </View>
-              </View>
-
-              <View style={styles.immersiveMetricsRow}>
-                <View style={styles.immersiveMetricCell}>
-                  <Text style={styles.immersiveMetricLabel}>Token price</Text>
-                  <Text style={styles.immersiveMetricValue}>K{tokenPrice}</Text>
-                </View>
-                <View style={styles.immersiveMetricDivider} />
-                <View style={styles.immersiveMetricCell}>
-                  <Text style={styles.immersiveMetricLabel}>Projected IRR</Text>
-                  <Text style={styles.immersiveMetricValue}>18.9%</Text>
-                </View>
-                <View style={styles.immersiveMetricDivider} />
-                <View style={styles.immersiveMetricCell}>
-                  <Text style={styles.immersiveMetricLabel}>Projected APR</Text>
-                  <Text style={styles.immersiveMetricValue}>15.2%</Text>
-                </View>
-              </View>
-            </View>
-          )}
         </View>
 
-        {!isHovered && (
-          <View style={[styles.content, compact && styles.contentCompact]}>
-            <View style={styles.immersiveTitleRowBase}>
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{listing.title}</Text>
-              <Text style={styles.price}>K{listing.price.toLocaleString()}</Text>
+        <View style={[styles.content, compact && styles.contentCompact]}>
+          <View style={styles.immersiveTitleRowBase}>
+            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{listing.title}</Text>
+            <Text style={styles.price}>K{listing.price.toLocaleString()}</Text>
+          </View>
+
+          <Text style={[styles.location, { color: theme.textSecondary }]} numberOfLines={1}>{listing.location}</Text>
+
+          <View style={styles.detailsRow}>
+            <View style={styles.detailChip}>
+              <Ionicons name="bed-outline" size={14} color={colors.primary} />
+              <Text style={[styles.detailText, { color: theme.text }]}>{listing.bedrooms}</Text>
             </View>
-
-            <Text style={[styles.location, { color: theme.textSecondary }]} numberOfLines={1}>{listing.location}</Text>
-
-            <View style={styles.detailsRow}>
-              <View style={styles.detailChip}>
-                <Ionicons name="bed-outline" size={14} color={colors.primary} />
-                <Text style={[styles.detailText, { color: theme.text }]}>{listing.bedrooms}</Text>
-              </View>
-              <View style={styles.detailChip}>
-                <Ionicons name="water-outline" size={14} color={colors.primary} />
-                <Text style={[styles.detailText, { color: theme.text }]}>{listing.bathrooms}</Text>
-              </View>
-              <View style={styles.detailChip}>
-                <Ionicons name="resize-outline" size={14} color={colors.primary} />
-                <Text style={[styles.detailText, { color: theme.text }]}>{listing.total_rooms}</Text>
-              </View>
+            <View style={styles.detailChip}>
+              <Ionicons name="water-outline" size={14} color={colors.primary} />
+              <Text style={[styles.detailText, { color: theme.text }]}>{listing.bathrooms}</Text>
             </View>
-
-            <View style={[styles.immersiveMetricStrip, { backgroundColor: theme.inputBackground || colors.primarySoft }]}>
-              <View style={styles.immersiveMetricStripCell}>
-                <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Token price</Text>
-                <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>K{tokenPrice}</Text>
-              </View>
-              <View style={styles.immersiveMetricStripDivider} />
-              <View style={styles.immersiveMetricStripCell}>
-                <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Projected IRR</Text>
-                <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>18.9%</Text>
-              </View>
-              <View style={styles.immersiveMetricStripDivider} />
-              <View style={styles.immersiveMetricStripCell}>
-                <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Projected APR</Text>
-                <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>15.2%</Text>
-              </View>
+            <View style={styles.detailChip}>
+              <Ionicons name="resize-outline" size={14} color={colors.primary} />
+              <Text style={[styles.detailText, { color: theme.text }]}>{listing.total_rooms}</Text>
             </View>
           </View>
-        )}
+
+          <View style={[styles.immersiveMetricStrip, { backgroundColor: theme.inputBackground || colors.primarySoft }]}>
+            <View style={styles.immersiveMetricStripCell}>
+              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Availability</Text>
+              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>{availableRooms}/{totalRooms} rooms</Text>
+            </View>
+            <View style={styles.immersiveMetricStripDivider} />
+            <View style={styles.immersiveMetricStripCell}>
+              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Property type</Text>
+              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>{propertyType}</Text>
+            </View>
+            <View style={styles.immersiveMetricStripDivider} />
+            <View style={styles.immersiveMetricStripCell}>
+              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Near</Text>
+              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]} numberOfLines={1}>{proximity}</Text>
+            </View>
+          </View>
+        </View>
       </Pressable>
     );
   }
@@ -388,10 +341,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(148,163,184,0.2)',
   },
-  immersiveCardHover: {
-    transform: [{ translateY: -2 }],
-    borderColor: 'rgba(255,255,255,0.35)',
-  },
   imageContainer: {
     position: 'relative',
   },
@@ -546,78 +495,6 @@ const styles = StyleSheet.create({
   },
   immersiveMetricStripValue: {
     fontSize: typography.sm,
-    fontWeight: typography.bold,
-  },
-  immersiveOverlayContent: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    bottom: spacing.md,
-  },
-  immersiveTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-  },
-  immersiveTitle: {
-    flex: 1,
-    color: colors.white,
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
-  },
-  immersivePrice: {
-    color: colors.white,
-    fontSize: typography['2xl'],
-    fontWeight: typography.bold,
-  },
-  immersiveLocation: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: typography.base,
-    marginTop: spacing.xs,
-  },
-  immersiveFeaturesRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  immersiveFeatureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  immersiveFeatureText: {
-    color: colors.white,
-    fontSize: typography.base,
-    fontWeight: typography.medium,
-  },
-  immersiveMetricsRow: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  immersiveMetricCell: {
-    flex: 1,
-    paddingHorizontal: spacing.xs,
-  },
-  immersiveMetricDivider: {
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.4)',
-  },
-  immersiveMetricLabel: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: typography.xs,
-    marginBottom: 2,
-  },
-  immersiveMetricValue: {
-    color: colors.white,
-    fontSize: typography.base,
     fontWeight: typography.bold,
   },
   detailChip: {
