@@ -298,7 +298,7 @@ export const SplashScreen = ({ onFinish }: SplashScreenProps) => {
             <Text style={styles.fromText}>FROM</Text>
             <View style={styles.dividerLine} />
           </View>
-          <Text style={styles.companyText}>ZENEXA DIGITAL LABS</Text>
+          <Text style={styles.companyText}>QUANTUM DIGITAL LABS × ZENEXA DIGITAL LABS</Text>
         </Animated.View>
         </LinearGradient>
       </ImageBackground>
@@ -444,10 +444,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   companyText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.7)',
-    letterSpacing: 2.5,
+    letterSpacing: 1.4,
+    textAlign: 'center',
   },
 });
 
