@@ -5,34 +5,20 @@ import { AuthStack } from './AuthStack';
 import { StudentStack } from './StudentStack';
 import { AdminStack } from './AdminStack';
 import { AgentStack } from './AgentStack';
-import { WelcomeModal } from '../components/WelcomeModal';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
-import { supabase } from '../config/supabase';
 
 const Stack = createStackNavigator();
 
 type AgentVerificationStatus = 'pending' | 'approved' | 'rejected' | 'none';
 
 export const RootNavigator = () => {
-  const { user, loading, showWelcomeModal, setShowWelcomeModal } = useAuth();
+  const { user, loading } = useAuth();
   const { theme } = useTheme();
   const [agentVerificationStatus, setAgentVerificationStatus] = useState<AgentVerificationStatus | null>(null);
   const [checkingAgentVerification, setCheckingAgentVerification] = useState(false);
-
-  const handleWelcomeClose = async () => {
-    setShowWelcomeModal(false);
-    
-    // Mark user as having seen welcome modal
-    if (user?.id) {
-      await supabase
-        .from('users')
-        .update({ has_seen_welcome: true })
-        .eq('id', user.id);
-    }
-  };
 
   const refreshAgentVerification = async () => {
     if (!user || user.role !== 'agent') {
@@ -113,15 +99,6 @@ export const RootNavigator = () => {
           <Stack.Screen name="StudentMain" component={StudentStack} />
         )}
       </Stack.Navigator>
-
-      {/* Welcome Modal for first-time users */}
-      {user && showWelcomeModal && (
-        <WelcomeModal
-          visible={showWelcomeModal}
-          userName={user.full_name || 'Student'}
-          onClose={handleWelcomeClose}
-        />
-      )}
     </>
   );
 };

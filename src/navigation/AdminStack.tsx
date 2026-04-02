@@ -22,6 +22,7 @@ import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVeri
 import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
+import { PlayReviewsScreen } from '../screens/admin/PlayReviewsScreen';
 
 const Stack = createStackNavigator();
 
@@ -48,6 +49,7 @@ export const AdminStack = () => {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
       <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+      <Stack.Screen name="PlayReviews" component={PlayReviewsScreen} />
       <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </Stack.Navigator>

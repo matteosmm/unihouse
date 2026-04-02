@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { colors, typography, spacing, gradients } from '../../theme';
+import { maybePromptForBookingMilestone } from '../../services/inAppReviewService';
 
 interface Booking {
   id: string;
@@ -70,7 +71,22 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         .order('created_at', { ascending: false });
 
       if (bookingsError) throw bookingsError;
-      setBookings(bookingsData || []);
+      const nextBookings = bookingsData || [];
+      setBookings(nextBookings);
+
+      if (user?.id && user.role === 'student') {
+        const successfulBookings = nextBookings.filter(
+          (booking) =>
+            booking.payment_status === 'paid' ||
+            booking.status === 'confirmed' ||
+            booking.status === 'completed'
+        ).length;
+
+        void maybePromptForBookingMilestone({
+          userId: user.id,
+          successfulBookings,
+        });
+      }
 
       // Fetch payment records
       const { data: paymentsData, error: paymentsError } = await supabase

@@ -407,10 +407,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await processOfflineQueue();
         }
 
-        // Check if user has seen welcome modal
-        if (!mergedUser.has_seen_welcome) {
-          setShowWelcomeModal(true);
-        }
+        // Welcome modal intentionally disabled.
       }
     } catch (error) {
       console.error('Error fetching user profile:', error);
