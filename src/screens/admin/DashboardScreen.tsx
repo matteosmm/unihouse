@@ -308,6 +308,13 @@ export const DashboardScreen = ({ navigation }: any) => {
   const toolsActions = useMemo(
     () => [
       {
+        key: 'analytics',
+        title: 'Analytics',
+        icon: 'analytics' as const,
+        color: '#0EA5E9',
+        onPress: () => navigation.navigate('AdminAnalytics'),
+      },
+      {
         key: 'marketplace-add',
         title: 'Add Marketplace Item',
         icon: 'cart' as const,

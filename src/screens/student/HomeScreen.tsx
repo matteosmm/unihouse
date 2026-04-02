@@ -442,6 +442,25 @@ export const HomeScreen = ({ navigation }: any) => {
           )}
         </View>
 
+        <View style={styles.section}>
+          <View style={styles.quickActionsRow}>
+            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('Marketplace')} activeOpacity={0.9}>
+              <LinearGradient colors={gradients.primary} style={styles.quickActionGradient}>
+                <View style={styles.quickActionIcon}><Ionicons name="cart" size={28} color={colors.white} /></View>
+                <Text style={styles.quickActionTitle}>Marketplace</Text>
+                <Text style={styles.quickActionSubtitle}>Buy & Sell</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('MyBookings')} activeOpacity={0.9}>
+              <LinearGradient colors={gradients.dark} style={styles.quickActionGradient}>
+                <View style={styles.quickActionIcon}><Ionicons name="calendar" size={28} color={colors.white} /></View>
+                <Text style={styles.quickActionTitle}>My Bookings</Text>
+                <Text style={styles.quickActionSubtitle}>Payments</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Featured Listings Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -484,25 +503,6 @@ export const HomeScreen = ({ navigation }: any) => {
               {listings.map((item) => renderHomeListingCard(item, 'star', 'Featured'))}
             </ScrollView>
           )}
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.quickActionsRow}>
-            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('Marketplace')} activeOpacity={0.9}>
-              <LinearGradient colors={gradients.primary} style={styles.quickActionGradient}>
-                <View style={styles.quickActionIcon}><Ionicons name="cart" size={28} color={colors.white} /></View>
-                <Text style={styles.quickActionTitle}>Marketplace</Text>
-                <Text style={styles.quickActionSubtitle}>Buy & Sell</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('MyBookings')} activeOpacity={0.9}>
-              <LinearGradient colors={gradients.dark} style={styles.quickActionGradient}>
-                <View style={styles.quickActionIcon}><Ionicons name="calendar" size={28} color={colors.white} /></View>
-                <Text style={styles.quickActionTitle}>My Bookings</Text>
-                <Text style={styles.quickActionSubtitle}>Payments</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
         </View>
 
         {notices.length > 0 && (
