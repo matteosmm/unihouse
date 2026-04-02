@@ -29,6 +29,32 @@ import {
   checkRateLimit,
 } from '../../utils/security';
 
+const UNIVERSITY_OPTIONS = [
+  { label: 'Copperbelt University (CBU)', value: 'CBU' },
+  { label: 'CBU School of Medicine', value: 'CBU-SOM' },
+  { label: 'Northrise University', value: 'Northrise' },
+  { label: 'Mukuba University', value: 'Mukuba' },
+  { label: 'University of Zambia (UNZA)', value: 'UNZA' },
+  { label: 'Zambian Open University (ZAOU)', value: 'ZAOU' },
+  { label: 'Cavendish University Zambia', value: 'Cavendish' },
+  { label: 'University of Lusaka (UNILUS)', value: 'UNILUS' },
+  { label: 'Lusaka Apex Medical University', value: 'LAMU' },
+  { label: 'ZCAS University', value: 'ZCAS' },
+  { label: 'Chalimbana University', value: 'Chalimbana' },
+  { label: 'Levy Mwanawasa Medical University', value: 'LMMU' },
+  { label: 'DMI - St. Eugene University', value: 'DMI' },
+  { label: 'Texila American University', value: 'Texila' },
+  { label: 'Mulungushi University', value: 'Mulungushi' },
+  { label: 'Victoria Falls University of Technology', value: 'VFUT' },
+  { label: 'Kwame Nkrumah University', value: 'KNU' },
+  { label: 'Mansa University', value: 'Mansa' },
+  { label: 'Zambia Catholic University', value: 'ZCU' },
+  { label: 'Information & Communications University', value: 'ICU' },
+  { label: 'Zambia University College of Technology (ZUT)', value: 'ZUT' },
+  { label: 'ZESCO Training Centre', value: 'ZESCO' },
+  { label: 'Other University', value: 'Other' },
+].sort((a, b) => a.label.localeCompare(b.label));
+
 export const RegisterScreen = ({ navigation }: any) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -268,29 +294,15 @@ export const RegisterScreen = ({ navigation }: any) => {
                     style={styles.picker}
                     mode="dropdown"
                   >
-                    <Picker.Item label="Copperbelt University (CBU)" value="CBU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="CBU School of Medicine" value="CBU-SOM" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Mukuba University" value="Mukuba" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="University of Zambia (UNZA)" value="UNZA" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Cavendish University Zambia" value="Cavendish" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Lusaka Apex Medical University" value="LAMU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="ZCAS University" value="ZCAS" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Chalimbana University" value="Chalimbana" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="DMI - St. Eugene University" value="DMI" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Texila American University" value="Texila" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Mulungushi University" value="Mulungushi" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Victoria Falls University of Technology" value="VFUT" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Kwame Nkrumah University" value="KNU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Mansa University" value="Mansa" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Zambia Catholic University" value="ZCU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Information & Communications University" value="ICU" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="ZESCO Training Centre" value="ZESCO" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="Other University" value="Other" color={colors.primary} style={styles.pickerItem} />
+                    {UNIVERSITY_OPTIONS.map((option) => (
+                      <Picker.Item
+                        key={option.value}
+                        label={option.label}
+                        value={option.value}
+                        color={colors.primary}
+                        style={styles.pickerItem}
+                      />
+                    ))}
                   </Picker>
                 </View>
               </View>

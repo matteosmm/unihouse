@@ -309,10 +309,10 @@ export const HomeScreen = ({ navigation }: any) => {
 
             {/* Notification Bell */}
             <TouchableOpacity
-              style={[styles.notificationBtn, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
+              style={[styles.notificationBtn, { backgroundColor: colors.primary }]}
               onPress={() => navigation.navigate('Notifications')}
             >
-              <Ionicons name="notifications-outline" size={22} color={theme.text} />
+              <Ionicons name="notifications-outline" size={22} color={colors.white} />
               {unreadCount > 0 && (
                 <View style={styles.notificationBadge}>
                   <Text style={styles.notificationBadgeText}>
