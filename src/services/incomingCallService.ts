@@ -11,7 +11,7 @@
  * - Works when app is in foreground or background
  */
 
-import { AppState, AppStateStatus, Vibration, Platform } from 'react-native';
+import { AppState, Vibration, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Audio } from 'expo-av';
 import { supabase } from '../config/supabase';
@@ -115,7 +115,7 @@ export const initializeIncomingCallListener = async (userId: string) => {
 /**
  * Handle app state changes
  */
-const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+const handleAppStateChange = async (nextAppState: string) => {
   console.log('[INCOMING_CALL] App state changed to:', nextAppState);
   
   if (nextAppState === 'active' && currentUserId) {

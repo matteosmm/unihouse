@@ -315,13 +315,6 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('AdminAnalytics'),
       },
       {
-        key: 'play-reviews',
-        title: 'Play Reviews',
-        icon: 'star' as const,
-        color: '#16A34A',
-        onPress: () => navigation.navigate('PlayReviews'),
-      },
-      {
         key: 'marketplace-add',
         title: 'Add Marketplace Item',
         icon: 'cart' as const,

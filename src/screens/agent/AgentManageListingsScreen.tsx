@@ -169,7 +169,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="dark" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerTopRow}>

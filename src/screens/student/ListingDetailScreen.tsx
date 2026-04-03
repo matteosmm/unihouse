@@ -173,7 +173,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             {
               text: 'Pay Later',
               style: 'cancel',
-              onPress: () => navigation.navigate('Bookings'),
+              onPress: () => navigation.navigate('MyBookings'),
             },
             {
               text: 'Pay Now',
@@ -193,7 +193,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           'Booking Created! 🎉',
           `Please pay the reservation fee within 3 days to secure your booking. ${newAvailableRooms} room(s) remaining.`,
           [
-            { text: 'OK', onPress: () => navigation.navigate('Bookings') },
+            { text: 'OK', onPress: () => navigation.navigate('MyBookings') },
           ]
         );
       }

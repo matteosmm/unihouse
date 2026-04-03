@@ -41,7 +41,15 @@ interface NotificationPayload {
   tokenType?: 'fcm' | 'expo'
 }
 
-serve(async (req) => {
+const getTokenType = (token: string): 'fcm' | 'expo' =>
+  token.startsWith('ExponentPushToken') || token.startsWith('ExpoPushToken')
+    ? 'expo'
+    : 'fcm'
+
+const getErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+serve(async (req: Request) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -67,8 +75,7 @@ serve(async (req) => {
       title = payload.title || 'UniHouse'
       body = payload.body || ''
       data = payload.data || {}
-      tokenType = payload.tokenType || 
-        (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+      tokenType = payload.tokenType || getTokenType(pushToken)
     } else if (payload.userId) {
       // Look up token by user ID
       userId = payload.userId
@@ -88,8 +95,8 @@ serve(async (req) => {
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
-        tokenType = tokenData.device_info?.tokenType || 
-          (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+        const resolvedToken = tokenData.push_token
+        tokenType = tokenData.device_info?.tokenType || getTokenType(resolvedToken)
       } else {
         // Fallback to users table
         const { data: userData } = await supabase
@@ -100,7 +107,8 @@ serve(async (req) => {
 
         if (userData?.push_token) {
           pushToken = userData.push_token
-          tokenType = pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm'
+          const resolvedToken = userData.push_token
+          tokenType = getTokenType(resolvedToken)
         }
       }
     } else if (payload.record) {
@@ -123,8 +131,8 @@ serve(async (req) => {
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
-        tokenType = tokenData.device_info?.tokenType || 
-          (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+        const resolvedToken = tokenData.push_token
+        tokenType = tokenData.device_info?.tokenType || getTokenType(resolvedToken)
       } else {
         // Fallback to users table
         const { data: userData } = await supabase
@@ -135,7 +143,8 @@ serve(async (req) => {
 
         if (userData?.push_token) {
           pushToken = userData.push_token
-          tokenType = pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm'
+          const resolvedToken = userData.push_token
+          tokenType = getTokenType(resolvedToken)
         }
       }
     }
@@ -189,7 +198,7 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Edge function error:', error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: getErrorMessage(error) }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
@@ -286,7 +295,7 @@ async function sendFCMNotification(
     }
   } catch (error) {
     console.error('FCM error:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: getErrorMessage(error) }
   }
 }
 
@@ -417,6 +426,6 @@ async function sendExpoNotification(
     }
   } catch (error) {
     console.error('Expo error:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: getErrorMessage(error) }
   }
 }

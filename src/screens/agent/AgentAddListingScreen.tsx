@@ -166,7 +166,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="dark" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -221,7 +221,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>Property Type</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker} mode="dropdown" dropdownIconColor={colors.primary}>
+            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker} mode="dropdown">
               <Picker.Item label="Apartment" value="apartment" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="Room" value="room" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="House" value="house" color={colors.primary} style={styles.pickerItem} />
@@ -263,7 +263,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>University Proximity</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker} mode="dropdown" dropdownIconColor={colors.primary}>
+            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker} mode="dropdown">
               <Picker.Item label="All Campuses" value="Both" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="CBU (Copperbelt University)" value="CBU" color={colors.primary} style={styles.pickerItem} />
               <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />

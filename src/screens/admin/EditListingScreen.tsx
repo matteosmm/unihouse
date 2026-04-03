@@ -85,7 +85,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
     setTotalRooms(String(data.total_rooms));
     setAmenities(data.amenities?.join(', ') || '');
     setPhoneNumbers(data.phone_numbers?.join(', ') || '');
-    setUniversity(data.university_proximity);
+    setUniversity((data.university_proximity as 'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both') ?? 'Both');
     setImages((data.images || []).map((uri) => ({ uri, isLocal: false })));
   };
 

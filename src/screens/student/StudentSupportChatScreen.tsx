@@ -31,7 +31,7 @@ export const StudentSupportChatScreen = ({ navigation }: any) => {
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const flatListRef = useRef<FlatList<SupportMessage>>(null);
+  const flatListRef = useRef<any>(null);
 
   const conversationId = user?.id;
 

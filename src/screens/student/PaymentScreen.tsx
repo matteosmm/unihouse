@@ -279,7 +279,7 @@ export const PaymentScreen = ({ route, navigation }: any) => {
               },
               {
                 text: 'View Bookings',
-                onPress: () => navigation.navigate('Bookings'),
+                onPress: () => navigation.navigate('MyBookings'),
               },
             ]
           );
@@ -290,7 +290,7 @@ export const PaymentScreen = ({ route, navigation }: any) => {
             [
               {
                 text: 'View Bookings',
-                onPress: () => navigation.navigate('Bookings'),
+                onPress: () => navigation.navigate('MyBookings'),
               },
             ]
           );

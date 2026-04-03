@@ -605,7 +605,7 @@ export const createNotificationWithPush = async (
  * Handle notification tap (when user taps notification)
  */
 export const handleNotificationResponse = async (
-  response: Notifications.NotificationResponse,
+  response: any,
   navigation: any
 ) => {
   try {

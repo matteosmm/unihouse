@@ -43,7 +43,7 @@ const METHOD_OPTIONS = [
 ];
 
 export const AgentPaywallSettingsScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -206,7 +206,7 @@ export const AgentPaywallSettingsScreen = () => {
 
   if (loading) {
     return (
-      <AgentScreenLayout backgroundColor={theme.background}>
+      <AgentScreenLayout backgroundColor={colors.surface}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading your paywall settings...</Text>
       </AgentScreenLayout>
@@ -215,7 +215,7 @@ export const AgentPaywallSettingsScreen = () => {
 
   if (error) {
     return (
-      <AgentScreenLayout backgroundColor={theme.background}>
+      <AgentScreenLayout backgroundColor={colors.surface}>
         <Text style={styles.errorTitle}>Unable to load settings</Text>
         <Text style={styles.errorDescription}>{error}</Text>
         <Button title="Try Again" onPress={loadSettings} />
@@ -224,7 +224,7 @@ export const AgentPaywallSettingsScreen = () => {
   }
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>

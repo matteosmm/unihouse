@@ -39,6 +39,18 @@ export interface SocialStats {
   user_liked: boolean;
 }
 
+const normalizeCommentUser = (user: any) => {
+  if (Array.isArray(user)) {
+    return user[0] || undefined;
+  }
+  return user || undefined;
+};
+
+const normalizeComment = (row: any): Comment => ({
+  ...row,
+  user: normalizeCommentUser(row?.user),
+});
+
 /**
  * Social Features Service - Comments, Likes, Shares for marketplace items and listings
  */
@@ -112,7 +124,7 @@ export const getComments = async (
       .range(offset, offset + limit - 1);
 
     if (error) throw error;
-    return data || [];
+    return (data || []).map(normalizeComment);
   } catch (error) {
     console.error('Error fetching comments:', error);
     return [];
@@ -158,7 +170,7 @@ export const addComment = async (
     // Notification will be sent automatically by database trigger
     // No need to call sendInstantNotification here
 
-    return data;
+    return normalizeComment(data);
   } catch (error) {
     console.error('Error adding comment:', error);
     return null;

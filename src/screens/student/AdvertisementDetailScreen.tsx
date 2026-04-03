@@ -75,8 +75,8 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [submittingComment, setSubmittingComment] = useState(false);
-  const scrollViewRef = useRef<ScrollView | null>(null);
-  const commentInputRef = useRef<TextInput | null>(null);
+  const scrollViewRef = useRef<any>(null);
+  const commentInputRef = useRef<any>(null);
 
   const ownerId = advertisement.owner_id || advertisement.user_id;
   const isOwner = user?.id && ownerId && user.id === ownerId;

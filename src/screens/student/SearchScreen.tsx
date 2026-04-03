@@ -81,7 +81,7 @@ const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_DELAY = 400;
 
 export const SearchScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { theme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -284,7 +284,7 @@ export const SearchScreen = () => {
     }
 
     const nativeRules = SCREEN_AD_RULES.search.native;
-    const listingResults: JSX.Element[] = [];
+    const listingResults: React.ReactElement[] = [];
     let nativeInserted = 0;
 
     listings.forEach((listing, index) => {
@@ -323,7 +323,7 @@ export const SearchScreen = () => {
     }
 
     const nativeRules = SCREEN_AD_RULES.search.native;
-    const marketplaceResults: JSX.Element[] = [];
+    const marketplaceResults: React.ReactElement[] = [];
     let nativeInserted = 0;
 
     marketplaceItems.forEach((item, index) => {

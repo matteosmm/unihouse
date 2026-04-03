@@ -25,7 +25,7 @@ import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 const CARD_HEIGHT = 260;
 
 export const AgentAdvertisementsScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
   const [ads, setAds] = useState<HomeAd[]>([]);
   const [featuredAds, setFeaturedAds] = useState<HomeAd[]>([]);
@@ -222,7 +222,7 @@ export const AgentAdvertisementsScreen = () => {
   );
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>

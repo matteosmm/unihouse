@@ -22,7 +22,7 @@ import { colors, gradients, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
-const FALLBACK_IMAGE = 'https://via.placeholder.com/400x300.png?text=Marketplace+Item';
+const FALLBACK_IMAGE = require('../../../assets/icon.png');
 
 const categories: { id: MarketplaceItem['category'] | null; name: string; icon: any }[] = [
   { id: null, name: 'All', icon: 'grid' },
@@ -34,7 +34,7 @@ const categories: { id: MarketplaceItem['category'] | null; name: string; icon: 
 ];
 
 export const AgentMarketplaceScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -134,7 +134,7 @@ export const AgentMarketplaceScreen = () => {
         activeOpacity={0.9}
         onPress={() => navigation.navigate('AgentMarketplaceDetail', { itemId: item.id })}
       >
-        <Image source={{ uri: item.images?.[0] || FALLBACK_IMAGE }} style={styles.cardImage} />
+        <Image source={item.images?.[0] ? { uri: item.images[0] } : FALLBACK_IMAGE} style={styles.cardImage} />
         <View style={styles.cardInfo}>
           <View style={styles.cardTitleRow}>
             <Text style={styles.cardTitle} numberOfLines={2}>
@@ -182,7 +182,7 @@ export const AgentMarketplaceScreen = () => {
   ) : null;
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>

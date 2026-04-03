@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, ImageBackground, StatusBar, Animated, Easing, T
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
 import { Button } from '../../components/Button';
 import { colors, spacing, typography, borderRadius, shadows } from '../../theme';
 
@@ -14,7 +13,7 @@ type AuthStackParamList = {
 };
 
 export const IntroScreen = () => {
-  const navigation = useNavigation<StackNavigationProp<AuthStackParamList>>();
+  const navigation = useNavigation();
   const [showContent, setShowContent] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;

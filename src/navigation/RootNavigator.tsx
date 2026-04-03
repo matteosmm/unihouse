@@ -9,6 +9,7 @@ import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
+import { supabase } from '../config/supabase';
 
 const Stack = createStackNavigator();
 

@@ -25,17 +25,7 @@
           }
         }
       ],
-      [
-        "react-native-google-mobile-ads",
-        {
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
-          "delayAppMeasurementInit": true,
-          "optimizeInitialization": true,
-          "optimizeAdLoading": true,
-          "userTrackingUsageDescription": "This identifier will be used to deliver relevant ads to you."
-        }
-      ],
+      "react-native-google-mobile-ads",
       "expo-splash-screen",
       [
         "expo-notifications",
@@ -80,10 +70,10 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "owner": "al3xander",
+    "owner": "tre3nt",
     "extra": {
       "eas": {
-        "projectId": "d9daae3c-74ff-4986-95d6-40ae275bc122"
+        "projectId": "b3f77cfd-2068-46fc-aecb-e022c068498d"
       }
     }
   }

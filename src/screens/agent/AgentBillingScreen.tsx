@@ -116,7 +116,7 @@ const formatDate = (isoDate?: string | null): string => {
 
 export const AgentBillingScreen = () => {
   const { user } = useAuth();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
 
   const subscriptionStatus = user?.agent_subscription_status ?? 'inactive';
 
@@ -383,7 +383,7 @@ export const AgentBillingScreen = () => {
   ]);
 
   return (
-    <AgentScreenLayout backgroundColor={theme.background}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerTopRow}>

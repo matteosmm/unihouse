@@ -92,14 +92,21 @@ export const resolvePaywallForBooking = async (
   if (error) throw error;
   const typedBooking = booking as {
     id: string;
-    listing: { id: string; title: string | null; owner_id: string | null } | null;
+    listing:
+      | { id: string; title: string | null; owner_id: string | null }
+      | Array<{ id: string; title: string | null; owner_id: string | null }>
+      | null;
   } | null;
 
-  if (!typedBooking?.listing?.owner_id) {
+  const normalizedListing = Array.isArray(typedBooking?.listing)
+    ? typedBooking?.listing?.[0] ?? null
+    : typedBooking?.listing ?? null;
+
+  if (!normalizedListing?.owner_id) {
     return {
       agentId: null,
-      listingId: typedBooking?.listing?.id ?? null,
-      listingTitle: typedBooking?.listing?.title ?? null,
+      listingId: normalizedListing?.id ?? null,
+      listingTitle: normalizedListing?.title ?? null,
       paymentPhone: FALLBACK_PAYMENT_PHONE,
       reservationFee: DEFAULT_RESERVATION_FEE,
       instructions: DEFAULT_INSTRUCTIONS,
@@ -108,13 +115,13 @@ export const resolvePaywallForBooking = async (
     };
   }
 
-  const agentPaywall = await fetchAgentPaywallSettings(typedBooking.listing.owner_id);
+  const agentPaywall = await fetchAgentPaywallSettings(normalizedListing.owner_id);
 
   if (agentPaywall?.payment_phone?.trim()) {
     return {
-      agentId: typedBooking.listing.owner_id,
-      listingId: typedBooking.listing.id,
-      listingTitle: typedBooking.listing.title,
+      agentId: normalizedListing.owner_id,
+      listingId: normalizedListing.id,
+      listingTitle: normalizedListing.title,
       paymentPhone: agentPaywall.payment_phone,
       reservationFee: Number(agentPaywall.reservation_fee) || DEFAULT_RESERVATION_FEE,
       instructions: agentPaywall.instructions ?? DEFAULT_INSTRUCTIONS,
@@ -128,9 +135,9 @@ export const resolvePaywallForBooking = async (
   const adminPhone = await fetchAdminPaymentPhone();
 
   return {
-    agentId: typedBooking.listing.owner_id,
-    listingId: typedBooking.listing.id,
-    listingTitle: typedBooking.listing.title,
+    agentId: normalizedListing.owner_id,
+    listingId: normalizedListing.id,
+    listingTitle: normalizedListing.title,
     paymentPhone: adminPhone,
     reservationFee: DEFAULT_RESERVATION_FEE,
     instructions: DEFAULT_INSTRUCTIONS,
