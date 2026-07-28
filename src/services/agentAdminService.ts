@@ -1,0 +1,179 @@
+import { supabase } from '../config/supabase';
+import { User, UserRole } from '../types';
+
+export interface CreateAgentInput {
+  email: string;
+  password: string;
+  fullName: string;
+  university: string;
+  phone?: string | null;
+  /** Admins may also bootstrap ministers; ministers can only add agents. */
+  role?: Extract<UserRole, 'agent' | 'minister'>;
+}
+
+export interface CreateAgentResult {
+  userId: string | null;
+  needsEmailConfirmation: boolean;
+}
+
+/**
+ * Create a pre-verified agent (or minister) account directly from an
+ * admin/minister dashboard.
+ *
+ * The Supabase `handle_agent_signup_bootstrap` trigger creates the public.users
+ * profile from the signup metadata. Because a staff member is adding this
+ * account, we then insert an already-approved agent_verification_request so the
+ * new agent skips the "verification pending" gate and can sign in immediately.
+ *
+ * NOTE: this uses the shared client's `signUp`, which transiently switches the
+ * active session to the new user. We capture the caller's tokens first and
+ * restore them afterwards so the admin/minister stays logged in.
+ *
+ * If email confirmation is enabled on the Supabase project, the new agent will
+ * still need to confirm their email before their first login.
+ */
+export const createVerifiedAgent = async (
+  input: CreateAgentInput
+): Promise<CreateAgentResult> => {
+  const role = input.role ?? 'agent';
+
+  // 1. Remember the caller's session so we can restore it after signUp.
+  const {
+    data: { session: callerSession },
+  } = await supabase.auth.getSession();
+
+  // 2. Create the auth user. The DB trigger creates the matching profile.
+  const { data, error } = await supabase.auth.signUp({
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+    options: {
+      data: {
+        full_name: input.fullName.trim(),
+        university: input.university,
+        role,
+        can_upload_marketplace: true,
+        marketplace_permission_requested: false,
+      },
+    },
+  });
+
+  if (error) throw error;
+
+  const newUserId = data.user?.id ?? null;
+  const needsEmailConfirmation = !data.session;
+
+  // 3. Restore the caller's (admin/minister) session immediately.
+  if (callerSession) {
+    await supabase.auth.setSession({
+      access_token: callerSession.access_token,
+      refresh_token: callerSession.refresh_token,
+    });
+  }
+
+  if (!newUserId) {
+    return { userId: null, needsEmailConfirmation };
+  }
+
+  // 4. Persist extra details + mark as verified (staff RLS allows this).
+  try {
+    if (input.phone) {
+      await supabase.from('users').update({ phone: input.phone }).eq('id', newUserId);
+    }
+
+    if (role === 'agent') {
+      await supabase.from('agent_verification_requests').upsert(
+        {
+          user_id: newUserId,
+          student_number: 'Added by staff',
+          portal_password: 'Added by staff',
+          mobile_line: input.phone ?? 'Added by staff',
+          status: 'approved',
+          reviewed_by: callerSession?.user?.id ?? null,
+          reviewed_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      );
+    }
+  } catch (postError) {
+    console.warn('Agent post-creation setup failed:', postError);
+  }
+
+  return { userId: newUserId, needsEmailConfirmation };
+};
+
+/**
+ * List every agent account.
+ */
+export const listAgents = async (): Promise<User[]> => {
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('role', 'agent')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []) as User[];
+};
+
+export interface AgentDetails {
+  agent: User;
+  listings: any[];
+  homeAds: any[];
+  verificationStatus: string | null;
+}
+
+/**
+ * Full agent detail: profile + their listings + their uploaded home ads.
+ */
+export const getAgentDetails = async (agentId: string): Promise<AgentDetails> => {
+  const [{ data: agent, error: agentError }, { data: listings }, verification] =
+    await Promise.all([
+      supabase.from('users').select('*').eq('id', agentId).single(),
+      supabase
+        .from('listings')
+        .select('*')
+        .eq('owner_id', agentId)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('agent_verification_requests')
+        .select('status')
+        .eq('user_id', agentId)
+        .maybeSingle(),
+    ]);
+
+  if (agentError) throw agentError;
+
+  // home_ads may not exist on every deployment — fail soft.
+  let homeAds: any[] = [];
+  try {
+    const { data: ads } = await supabase
+      .from('home_ads')
+      .select('*')
+      .eq('user_id', agentId)
+      .order('created_at', { ascending: false });
+    homeAds = ads ?? [];
+  } catch {
+    homeAds = [];
+  }
+
+  return {
+    agent: agent as User,
+    listings: listings ?? [],
+    homeAds,
+    verificationStatus: (verification.data?.status as string) ?? null,
+  };
+};
+
+/**
+ * Suspend/reactivate an agent (staff only).
+ */
+export const setAgentActive = async (
+  agentId: string,
+  isActive: boolean
+): Promise<void> => {
+  const { error } = await supabase
+    .from('users')
+    .update({ is_active: isActive })
+    .eq('id', agentId);
+  if (error) throw error;
+};

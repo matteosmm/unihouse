@@ -1,0 +1,45 @@
+import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
+import { MinisterTabs } from './MinisterTabs';
+import { ManageAgentsScreen } from '../screens/minister/ManageAgentsScreen';
+import { AgentDetailScreen } from '../screens/minister/AgentDetailScreen';
+import { AddAgentScreen } from '../screens/minister/AddAgentScreen';
+import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
+import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen';
+import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
+import { AddListingScreen } from '../screens/admin/AddListingScreen';
+import { EditListingScreen } from '../screens/admin/EditListingScreen';
+import { ManageHomeAdsScreen } from '../screens/admin/ManageHomeAdsScreen';
+import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
+import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVerificationsScreen';
+import { NotificationScreen } from '../screens/NotificationScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
+
+const Stack = createStackNavigator();
+
+export const MinisterStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="MinisterTabs" component={MinisterTabs} />
+      <Stack.Screen name="ManageAgents" component={ManageAgentsScreen} />
+      <Stack.Screen name="AgentDetail" component={AgentDetailScreen} />
+      <Stack.Screen name="AddAgent" component={AddAgentScreen} />
+      <Stack.Screen name="ManageComplaints" component={ManageComplaintsScreen} />
+      <Stack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} />
+      <Stack.Screen name="ManageListings" component={ManageListingsScreen} />
+      <Stack.Screen name="AddListing" component={AddListingScreen} />
+      <Stack.Screen name="EditListing" component={EditListingScreen} />
+      <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
+      <Stack.Screen name="UploadAd" component={UploadAdScreen} />
+      <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
+      <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+    </Stack.Navigator>
+  );
+};
