@@ -1,8 +1,7 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import * as Notifications from 'expo-notifications';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { sendPushNotification, updateBadgeCount } from './pushNotificationService';
-import { SERVER_SIDE_NOTIFICATION_PUSH } from '../config/push';
+import { sendPushNotification, updateBadgeCount , shouldAppSendPush } from './pushNotificationService';
 
 /**
  * Real-time Notification Service - Facebook Messenger-style notifications
@@ -247,7 +246,7 @@ export const sendInstantNotification = async (
 
     // Delivered server-side by the notifications trigger; sending here too
     // would duplicate it. See src/config/push.ts.
-    if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+    if (await shouldAppSendPush()) {
       await sendPushNotification(userId, title, message, {
         ...data,
         notification_id: notificationId ?? undefined,

@@ -15,6 +15,7 @@ Notifications.setNotificationHandler({
 });
 
 import { isExpoGo } from '../utils/expoEnv';
+import { PUSH_DELIVERY_MODE, PUSH_HEALTH_TTL_MS } from '../config/push';
 
 const maybeSetAndroidNotificationChannel = async () => {
   if (Platform.OS !== 'android') return;
@@ -297,6 +298,54 @@ export const registerForPushNotifications = async (
     console.error('Error registering for push notifications:', error);
     return null;
   }
+};
+
+/**
+ * Should the APP send this push itself?
+ *
+ * Returns true unless the database is confirmed to be delivering these
+ * notifications. Every uncertain case answers true, because the failure
+ * modes are not equal: a duplicate notification is a nuisance, a missing one
+ * is a broken feature. So a missing RPC, an error, a timeout or an
+ * unconfigured trigger all fall back to the app sending.
+ *
+ * The result is cached for PUSH_HEALTH_TTL_MS so this costs one round trip
+ * every few minutes rather than one per notification, and so installing the
+ * trigger starts taking effect without an app restart.
+ */
+let serverPushHealthy: boolean | null = null;
+let serverPushCheckedAt = 0;
+
+export const shouldAppSendPush = async (): Promise<boolean> => {
+  if (PUSH_DELIVERY_MODE === 'client') return true;
+  if (PUSH_DELIVERY_MODE === 'server') return false;
+
+  const fresh = Date.now() - serverPushCheckedAt < PUSH_HEALTH_TTL_MS;
+  if (fresh && serverPushHealthy !== null) return !serverPushHealthy;
+
+  try {
+    const { data, error } = await supabase.rpc('server_push_ready');
+
+    // A missing function (server path never installed) lands here.
+    if (error) throw error;
+
+    serverPushHealthy = data === true;
+  } catch {
+    serverPushHealthy = false;
+  }
+
+  serverPushCheckedAt = Date.now();
+
+  if (!serverPushHealthy) {
+    console.log('[PUSH] Server-side delivery unavailable — sending from the app.');
+  }
+  return !serverPushHealthy;
+};
+
+/** Force the next check to hit the database. Useful right after running the SQL. */
+export const resetPushDeliveryCache = (): void => {
+  serverPushHealthy = null;
+  serverPushCheckedAt = 0;
 };
 
 /**

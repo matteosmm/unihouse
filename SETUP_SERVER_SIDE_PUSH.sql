@@ -160,8 +160,59 @@ CREATE TRIGGER on_notification_created
   EXECUTE FUNCTION public.handle_new_notification();
 
 -- ============================================================
+-- STEP 3b - health check the app calls
+-- ============================================================
+-- The app asks this before deciding whether to send a push itself. It must
+-- answer true ONLY when the database really will deliver: the trigger is
+-- installed AND the config is present and not still a placeholder.
+--
+-- If this function does not exist at all, the app treats that as "server
+-- push not available" and sends the notification itself. That is why the
+-- fallback is safe on a database where this script was never run.
+
+CREATE OR REPLACE FUNCTION public.server_push_ready()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  has_trigger BOOLEAN;
+  has_config  BOOLEAN;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.notifications'::regclass
+      AND NOT tgisinternal
+      AND tgname = 'on_notification_created'
+  ) INTO has_trigger;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.push_delivery_config
+    WHERE id = 1
+      AND COALESCE(edge_function_url, '') <> ''
+      AND edge_function_url NOT LIKE '%<project-ref>%'
+      AND COALESCE(service_role_key, '') <> ''
+      AND service_role_key NOT LIKE '%<your-service-role-key>%'
+  ) INTO has_config;
+
+  RETURN has_trigger AND has_config;
+EXCEPTION WHEN OTHERS THEN
+  -- Missing table, missing permission, anything: report not ready so the
+  -- app keeps sending. Never let this throw.
+  RETURN FALSE;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.server_push_ready() TO authenticated;
+
+-- ============================================================
 -- STEP 4 - verify
 -- ============================================================
+
+-- Should return true once STEP 2 and STEP 3 are done. While it returns
+-- false the app sends push itself, so nothing is lost either way.
+SELECT public.server_push_ready() AS server_push_ready;
 
 -- a) pg_net present?
 SELECT extname AS extension FROM pg_extension WHERE extname = 'pg_net';

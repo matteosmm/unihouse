@@ -2,39 +2,42 @@
  * Push delivery configuration.
  *
  * Events that create a row in `notifications` (support messages, payments,
- * approvals, rejections, bookings, listings, marketplace, advertising,
- * admin notices) can be delivered two ways:
+ * approvals, rejections, bookings, listings, marketplace, admin notices) can
+ * be delivered two ways:
  *
- *   false (default) — the app sends the push itself, right after creating
- *     the notification row. Always works, but depends on the SENDING
- *     device staying alive long enough to make the request.
- *
- *   true — the database delivers it:
+ *   server — the database delivers it:
  *       INSERT INTO notifications
  *         -> trigger on_notification_created
  *         -> pg_net
  *         -> send-push-notification edge function
- *     This does not depend on the sender's device, but it requires
- *     SETUP_SERVER_SIDE_PUSH.sql to have been applied AND verified.
+ *     Does not depend on the sending device staying alive.
  *
- * CURRENTLY true — the database is expected to deliver these.
+ *   client — the app sends the push itself, right after creating the row.
+ *     Always works, but a sender whose app is killed mid-send delivers
+ *     nothing.
  *
- * THAT MAKES THREE THINGS LOAD-BEARING. If any is missing, the app has
- * stopped sending and the database never starts, so the notifications
- * vanish silently with no error anywhere:
+ * 'auto' (the default) asks the database at runtime whether the server path
+ * is actually wired up, and sends from the app when it is not.
  *
- *   1. The send-push-notification edge function is deployed.
- *   2. SETUP_SERVER_SIDE_PUSH.sql has been run, with real values filled in
- *      at STEP 2 (edge function URL + service role key).
- *   3. Its STEP 5 live test shows push_notification_logs status 'sent' —
- *      not 'pending' (config missing) and not 'failed'.
+ * WHY AUTO RATHER THAN A FIXED CHOICE
+ *   A hard 'server' setting is only correct while the trigger really is
+ *   installed and configured. The moment it is not, the app has stopped
+ *   sending and the database has not started, so notifications vanish with
+ *   no error anywhere. That is exactly how support-chat push broke before.
+ *   'auto' cannot fail that way: an unreachable, missing or unconfigured
+ *   server path simply falls back to the app sending.
  *
- * If notifications stop arriving for payments, approvals, support messages
- * or admin notices, set this back to false and rebuild. That restores
- * client-side sending immediately while the server path is diagnosed.
- *
- * Chat messages and calls are unaffected either way: they never create a
- * `notifications` row, so no trigger can fire for them and they are always
- * sent by the app.
+ * Force a mode only for testing, or if the detection itself misbehaves.
  */
-export const SERVER_SIDE_NOTIFICATION_PUSH = true;
+export type PushDeliveryMode = 'auto' | 'server' | 'client';
+
+export const PUSH_DELIVERY_MODE: PushDeliveryMode = 'auto';
+
+/**
+ * How long a health check is trusted before being re-checked, in ms.
+ *
+ * Short enough that installing the trigger starts taking effect within a few
+ * minutes without an app restart; long enough that it is not one extra round
+ * trip per notification.
+ */
+export const PUSH_HEALTH_TTL_MS = 5 * 60 * 1000;

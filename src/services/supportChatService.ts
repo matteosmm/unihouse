@@ -1,7 +1,6 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import { User } from '../types';
-import { sendPushNotification } from './pushNotificationService';
-import { SERVER_SIDE_NOTIFICATION_PUSH } from '../config/push';
+import { sendPushNotification , shouldAppSendPush } from './pushNotificationService';
 
 export interface SupportMessage {
   id: string;
@@ -31,7 +30,7 @@ const SUPPORT_NOTIFICATION_TITLE = 'New Support Message';
  * Support staff who should receive incoming support messages.
  *
  * Admins and ministers (union leaders) only. BH Assistances are senders in
- * support chat, not recipients — including them here meant every BH
+ * support chat, not recipients â€” including them here meant every BH
  * Assistance was notified of every support message while ministers, who
  * actually handle them, were notified of none.
  */
@@ -86,7 +85,7 @@ const insertNotification = async (
 
     // Delivered server-side by the notifications trigger; sending here too
     // would duplicate it. See src/config/push.ts.
-    if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+    if (await shouldAppSendPush()) {
       await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
     }
   } catch (error) {

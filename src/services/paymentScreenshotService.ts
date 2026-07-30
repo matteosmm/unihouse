@@ -1,8 +1,7 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import { uploadImage } from './imageUploadService';
 import { PaymentScreenshot } from '../types';
-import { sendPushNotification } from './pushNotificationService';
-import { SERVER_SIDE_NOTIFICATION_PUSH } from '../config/push';
+import { sendPushNotification , shouldAppSendPush } from './pushNotificationService';
 
 /**
  * Payment Screenshot Service - Handle screenshot payment proofs
@@ -161,10 +160,10 @@ export const verifyPaymentScreenshot = async (
         
         // Delivered server-side by the notifications trigger; sending here
         // too would duplicate it. See src/config/push.ts.
-        if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+        if (await shouldAppSendPush()) {
           await sendPushNotification(
             screenshot.user_id,
-            '✅ Payment Approved',
+            'âœ… Payment Approved',
             `Your payment of K${screenshot.amount} has been approved!`,
             { type: 'approval', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
           );
@@ -189,10 +188,10 @@ export const verifyPaymentScreenshot = async (
         });
         
         // Delivered server-side by the notifications trigger.
-        if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+        if (await shouldAppSendPush()) {
           await sendPushNotification(
             screenshot.user_id,
-            '❌ Payment Rejected',
+            'âŒ Payment Rejected',
             `Your payment has been rejected. ${adminNotes || 'Please contact support.'}`,
             { type: 'rejection', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
           );
@@ -259,10 +258,10 @@ const updateRelatedPaymentStatus = async (
           });
           
           // Delivered server-side by the notifications trigger.
-          if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+          if (await shouldAppSendPush()) {
             await sendPushNotification(
               item.seller_id,
-              '🎉 Item Approved',
+              'ðŸŽ‰ Item Approved',
               `Your item "${item.title}" is now live in the marketplace!`,
               { type: 'marketplace', item_id: referenceId }
             );
