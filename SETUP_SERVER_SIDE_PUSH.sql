@@ -1,5 +1,5 @@
 -- ============================================================
--- SERVER-SIDE PUSH DELIVERY
+-- SERVER-SIDE PUSH DELIVERY  (Supabase-compatible)
 -- ============================================================
 --
 -- WHY
@@ -8,71 +8,76 @@
 --   creates a `notifications` row onto the database, so it no longer
 --   depends on the sender's phone staying alive.
 --
--- WHAT THIS COVERS
---   Everything that inserts into `notifications`: payments, approvals,
---   rejections, bookings, listings, marketplace, advertising, support
---   messages, and admin notices.
+-- WHY THIS SCRIPT CHANGED
+--   The first version used
+--     ALTER DATABASE postgres SET app.settings.edge_function_url = ...
+--   which fails on Supabase with
+--     ERROR 42501: permission denied to set parameter
+--   because setting custom database parameters requires superuser, and
+--   Supabase's managed Postgres does not grant it. Configuration now
+--   lives in a small RLS-locked table instead, which needs no special
+--   privileges.
 --
--- WHAT THIS DOES NOT COVER (deliberately)
---   Chat messages and calls. Those never create a `notifications` row, so
---   no trigger can fire for them. They stay client-side — which is fine,
---   because the sender is by definition using the app at that moment.
+-- RUN FIX_PUSH_LOG_CONSTRAINT.sql FIRST if you have not already - several
+-- variants of push_notification_logs in this repo declare
+-- `push_token TEXT NOT NULL`, and a failed log insert aborts the listings
+-- insert that triggered it.
 --
--- AVOIDING DUPLICATES
---   Once this is installed, the app must stop sending its own push for
---   the events below or every one arrives twice. That switch is
---   src/config/push.ts -> SERVER_SIDE_NOTIFICATION_PUSH (already true).
---   If you ever uninstall this trigger, set that flag to false.
---
--- RUN FIX_PUSH_LOG_CONSTRAINT.sql FIRST.
---   Several variants of push_notification_logs in this repo declare
---   `push_token TEXT NOT NULL` and/or `status CHECK (status IN
---   ('sent','failed'))`. This trigger logs rows with no token and a
---   'pending' status, so on those schemas the log insert fails - and
---   because triggers run inside the caller's transaction, that failure
---   aborts the listings insert that started the chain. That script relaxes
---   both constraints and makes logging unable to abort its caller.
+-- PREFER THE BUILT-IN OPTION IF YOU CAN
+--   Supabase has Database Webhooks (Dashboard -> Database -> Webhooks)
+--   which do exactly this with no SQL and no secret stored in the
+--   database: table `notifications`, event INSERT, type "Supabase Edge
+--   Functions", function `send-push-notification`. If you use that, skip
+--   STEP 2 and STEP 3 here and do not create the trigger - otherwise both
+--   will fire and every notification arrives twice.
 --
 -- PREREQUISITE
---   Deploy the edge function first:
---     supabase functions deploy send-push-notification
---   and set its Firebase secrets (or let it fall back to the Expo Push
---   API, which is what Expo tokens use anyway):
---     supabase secrets set FIREBASE_PROJECT_ID=... FIREBASE_CLIENT_EMAIL=... FIREBASE_PRIVATE_KEY=...
+--   supabase functions deploy send-push-notification
 --
 -- ============================================================
--- STEP 1 — enable pg_net (lets Postgres make HTTP calls)
+-- STEP 1 - enable pg_net
 -- ============================================================
 
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 -- ============================================================
--- STEP 2 — store the edge function URL and service role key
+-- STEP 2 - store the edge function URL and service role key
 -- ============================================================
--- REPLACE both values below, then run.
---
--- <project-ref> is in your Supabase URL: https://<project-ref>.supabase.co
--- The service role key is Settings -> API -> service_role.
---
--- SECURITY NOTE: this stores the service role key in database settings,
--- readable by superusers and anything running as one. That is the standard
--- pg_net pattern, but treat the key as sensitive and rotate it if the
--- database is ever shared.
 
-ALTER DATABASE postgres
-  SET app.settings.edge_function_url =
-    'https://<project-ref>.supabase.co/functions/v1/send-push-notification';
+CREATE TABLE IF NOT EXISTS public.push_delivery_config (
+  id                SMALLINT PRIMARY KEY DEFAULT 1,
+  edge_function_url TEXT NOT NULL,
+  service_role_key  TEXT NOT NULL,
+  updated_at        TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT push_delivery_config_single_row CHECK (id = 1)
+);
 
-ALTER DATABASE postgres
-  SET app.settings.service_role_key = '<your-service-role-key>';
+-- No policies are created, so with RLS enabled no client role can read
+-- this table. The trigger below is SECURITY DEFINER and therefore bypasses
+-- RLS, which is the only access path.
+ALTER TABLE public.push_delivery_config ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.push_delivery_config FROM anon, authenticated;
 
--- The settings above only apply to NEW connections. Reconnect (or just
--- continue — the SQL editor opens a fresh connection per run) before
--- STEP 4's verification.
+-- REPLACE both values, then run.
+--   <project-ref> is in your Supabase URL: https://<project-ref>.supabase.co
+--   The service role key is Settings -> API -> service_role.
+INSERT INTO public.push_delivery_config (id, edge_function_url, service_role_key)
+VALUES (
+  1,
+  'https://<project-ref>.supabase.co/functions/v1/send-push-notification',
+  '<your-service-role-key>'
+)
+ON CONFLICT (id) DO UPDATE
+  SET edge_function_url = EXCLUDED.edge_function_url,
+      service_role_key  = EXCLUDED.service_role_key,
+      updated_at        = NOW();
 
 -- ============================================================
--- STEP 3 — trigger function
+-- STEP 3 - trigger function
 -- ============================================================
+-- Every write is wrapped so no delivery or logging problem can propagate
+-- back into the transaction that fired it (a listing insert, a booking,
+-- a message). A push must never be able to fail a business operation.
 
 CREATE OR REPLACE FUNCTION public.handle_new_notification()
 RETURNS TRIGGER
@@ -81,59 +86,61 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  edge_function_url TEXT;
-  service_role_key  TEXT;
-  request_id        BIGINT;
+  cfg        RECORD;
+  request_id BIGINT;
 BEGIN
-  edge_function_url := current_setting('app.settings.edge_function_url', true);
-  service_role_key  := current_setting('app.settings.service_role_key',  true);
+  BEGIN
+    SELECT edge_function_url, service_role_key
+      INTO cfg
+      FROM public.push_delivery_config
+     WHERE id = 1;
 
-  -- Not configured yet: record it and let the insert succeed regardless.
-  -- push_token is passed explicitly as NULL and the write is wrapped, so a
-  -- NOT NULL or CHECK constraint on the log table cannot abort the caller.
-  IF edge_function_url IS NULL OR edge_function_url = ''
-     OR edge_function_url LIKE '%<project-ref>%' THEN
+    IF NOT FOUND
+       OR cfg.edge_function_url IS NULL
+       OR cfg.edge_function_url = ''
+       OR cfg.edge_function_url LIKE '%<project-ref>%' THEN
+      BEGIN
+        INSERT INTO push_notification_logs
+          (user_id, push_token, title, body, data, status, error_message)
+        VALUES
+          (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
+           'pending', 'Server-side push not configured (push_delivery_config)');
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
+      RETURN NEW;
+    END IF;
+
+    SELECT net.http_post(
+      url     := cfg.edge_function_url,
+      headers := jsonb_build_object(
+        'Content-Type',  'application/json',
+        'Authorization', 'Bearer ' || cfg.service_role_key
+      ),
+      body := jsonb_build_object(
+        'record', jsonb_build_object(
+          'id',      NEW.id,
+          'user_id', NEW.user_id,
+          'type',    NEW.type,
+          'title',   NEW.title,
+          'message', NEW.message,
+          'data',    COALESCE(NEW.data, '{}'::jsonb)
+        )
+      )
+    ) INTO request_id;
+
+  EXCEPTION WHEN OTHERS THEN
     BEGIN
       INSERT INTO push_notification_logs
         (user_id, push_token, title, body, data, status, error_message)
-      VALUES (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
-              'pending', 'Server-side push not configured (app.settings.edge_function_url)');
+      VALUES
+        (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
+         'failed', SQLERRM);
     EXCEPTION WHEN OTHERS THEN
       NULL;
     END;
-    RETURN NEW;
-  END IF;
-
-  SELECT net.http_post(
-    url     := edge_function_url,
-    headers := jsonb_build_object(
-      'Content-Type',  'application/json',
-      'Authorization', 'Bearer ' || service_role_key
-    ),
-    body := jsonb_build_object(
-      'record', jsonb_build_object(
-        'id',      NEW.id,
-        'user_id', NEW.user_id,
-        'type',    NEW.type,
-        'title',   NEW.title,
-        'message', NEW.message,
-        'data',    COALESCE(NEW.data, '{}'::jsonb)
-      )
-    )
-  ) INTO request_id;
-
-  RETURN NEW;
-
-EXCEPTION WHEN OTHERS THEN
-  -- Never let a delivery problem block the notification insert itself.
-  BEGIN
-    INSERT INTO push_notification_logs
-      (user_id, push_token, title, body, data, status, error_message)
-    VALUES (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
-            'failed', SQLERRM);
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
   END;
+
   RETURN NEW;
 END;
 $$;
@@ -145,22 +152,28 @@ CREATE TRIGGER on_notification_created
   EXECUTE FUNCTION public.handle_new_notification();
 
 -- ============================================================
--- STEP 4 — verify
+-- STEP 4 - verify
 -- ============================================================
 
 -- a) pg_net present?
 SELECT extname AS extension FROM pg_extension WHERE extname = 'pg_net';
 
--- b) settings readable? (should show your URL, not the placeholder)
+-- b) config stored? (URL should be yours, not the placeholder)
 SELECT
-  current_setting('app.settings.edge_function_url', true) AS edge_function_url,
+  edge_function_url,
   CASE
-    WHEN COALESCE(current_setting('app.settings.service_role_key', true), '') = ''
-      THEN 'NOT SET'
-    ELSE 'set (' || length(current_setting('app.settings.service_role_key', true)) || ' chars)'
-  END AS service_role_key;
+    WHEN COALESCE(service_role_key, '') = '' THEN 'NOT SET'
+    ELSE 'set (' || length(service_role_key) || ' chars)'
+  END AS service_role_key
+FROM public.push_delivery_config
+WHERE id = 1;
 
--- c) trigger installed?
+-- c) config is NOT readable by clients - this should return no policies,
+--    which combined with RLS enabled means anon/authenticated get nothing.
+SELECT policyname FROM pg_policies
+WHERE schemaname = 'public' AND tablename = 'push_delivery_config';
+
+-- d) trigger installed?
 SELECT tgname AS trigger_name
 FROM pg_trigger
 WHERE tgrelid = 'public.notifications'::regclass
@@ -168,7 +181,7 @@ WHERE tgrelid = 'public.notifications'::regclass
   AND tgname = 'on_notification_created';
 
 -- ============================================================
--- STEP 5 — live test
+-- STEP 5 - live test
 -- ============================================================
 -- Replace the UUID with a user who has signed in on a real build, then
 -- watch their device. Their app can be fully closed.
@@ -179,14 +192,14 @@ WHERE tgrelid = 'public.notifications'::regclass
 --   '{}'::jsonb
 -- );
 
--- Then inspect the outcome:
 -- SELECT created_at, status, error_message, title
 -- FROM push_notification_logs
 -- ORDER BY created_at DESC
 -- LIMIT 5;
 --
---   status 'sent'    -> working
---   status 'pending' -> STEP 2 settings not applied
---   status 'failed'  -> read error_message; MismatchSenderId means the
---                       FCM credentials on EAS do not match the Firebase
---                       project in google-services.json
+--   status 'sent'    -> working. NOW set SERVER_SIDE_NOTIFICATION_PUSH = true
+--                       in src/config/push.ts and rebuild.
+--   status 'pending' -> STEP 2 values not applied
+--   status 'failed'  -> read error_message; MismatchSenderId means the FCM
+--                       credentials on EAS do not match the Firebase project
+--                       in google-services.json

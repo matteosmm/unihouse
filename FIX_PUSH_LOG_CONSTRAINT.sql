@@ -102,8 +102,24 @@ DECLARE
   request_id        BIGINT;
 BEGIN
   BEGIN
-    edge_function_url := current_setting('app.settings.edge_function_url', true);
-    service_role_key  := current_setting('app.settings.service_role_key',  true);
+    -- Config lives in push_delivery_config (see SETUP_SERVER_SIDE_PUSH.sql).
+    -- ALTER DATABASE ... SET is not usable on Supabase - it needs superuser
+    -- and fails with 42501 - so the table is the primary source. The
+    -- current_setting fallback is kept so this works either way, whichever
+    -- script was run first.
+    BEGIN
+      SELECT c.edge_function_url, c.service_role_key
+        INTO edge_function_url, service_role_key
+        FROM public.push_delivery_config c
+       WHERE c.id = 1;
+    EXCEPTION WHEN undefined_table THEN
+      edge_function_url := NULL;
+    END;
+
+    IF edge_function_url IS NULL OR edge_function_url = '' THEN
+      edge_function_url := current_setting('app.settings.edge_function_url', true);
+      service_role_key  := current_setting('app.settings.service_role_key',  true);
+    END IF;
 
     IF edge_function_url IS NULL
        OR edge_function_url = ''
@@ -122,7 +138,7 @@ BEGIN
     END IF;
 
     SELECT net.http_post(
-      url     := edge_function_url,
+      url     := edge_function_url,  -- resolved above from config table or setting
       headers := jsonb_build_object(
         'Content-Type',  'application/json',
         'Authorization', 'Bearer ' || service_role_key
