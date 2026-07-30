@@ -58,13 +58,21 @@ CREATE TABLE IF NOT EXISTS public.push_delivery_config (
 ALTER TABLE public.push_delivery_config ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.push_delivery_config FROM anon, authenticated;
 
--- REPLACE both values, then run.
---   <project-ref> is in your Supabase URL: https://<project-ref>.supabase.co
---   The service role key is Settings -> API -> service_role.
+-- The URL below is already filled in for this project - it was taken from
+-- supabaseUrl in src/config/supabase.ts (project ref zyfingxkfudtltmdljgb).
+--
+-- YOU ONLY NEED TO REPLACE ONE THING: <your-service-role-key>
+--
+--   Supabase Dashboard -> your project -> Settings (gear, bottom left)
+--     -> API -> Project API keys -> service_role -> Reveal -> Copy
+--
+--   It is a long token starting with eyJ... Paste it between the quotes,
+--   keeping the quotes. Treat it like a password: it bypasses RLS. Do not
+--   paste it into chat, screenshots, or anywhere outside this SQL editor.
 INSERT INTO public.push_delivery_config (id, edge_function_url, service_role_key)
 VALUES (
   1,
-  'https://<project-ref>.supabase.co/functions/v1/send-push-notification',
+  'https://zyfingxkfudtltmdljgb.supabase.co/functions/v1/send-push-notification',
   '<your-service-role-key>'
 )
 ON CONFLICT (id) DO UPDATE
