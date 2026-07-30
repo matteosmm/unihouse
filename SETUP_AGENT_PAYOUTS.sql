@@ -10,11 +10,19 @@
 --   This script adds the machinery that turns those K240 rows into actual
 --   mobile money transfers.
 --
--- WHY A PAYOUTS TABLE RATHER THAN PAYING EACH LEDGER ROW
---   Bila charges per transfer. An assistance with six reservations this week
---   should receive one K1,440 transfer, not six K240 ones. `payouts` is the
---   real transfer; ledger rows point at it. Reconciliation stays exact
---   because the payout amount is the sum of its rows.
+-- ONE PAYOUT PER RESERVATION
+--   Each paid reservation sends its own K240 transfer, immediately, rather
+--   than batching a week's earnings. It costs one transfer fee per booking,
+--   but the assistance is paid the moment the student pays and every
+--   transfer maps 1:1 to a reservation, which makes disputes trivial to
+--   trace. `payouts` is still the transfer record; each one now points at a
+--   single ledger row.
+--
+-- THE K10 IS NOT TRANSFERRED
+--   The K250 collects into the platform wallet and K240 leaves it. The K10
+--   is simply what remains - it is already in the wallet. Sending it
+--   anywhere would mean paying a transfer fee to move your own money to
+--   yourself. The ledger still records it so the split is auditable.
 --
 -- THE RULE THAT PREVENTS DOUBLE PAYMENT
 --   Rows are claimed - flipped pending -> processing and stamped with a
@@ -87,7 +95,12 @@ CREATE INDEX IF NOT EXISTS idx_ledger_payout_id ON public.reservation_ledger(pay
 -- FOR UPDATE SKIP LOCKED means two concurrent runs never claim the same
 -- rows; the second simply finds none.
 
-CREATE OR REPLACE FUNCTION public.claim_agent_payout(p_agent_id UUID)
+DROP FUNCTION IF EXISTS public.claim_agent_payout(UUID);
+
+-- Claims exactly ONE ledger row - one reservation's K240 - and creates the
+-- payout for it. FOR UPDATE SKIP LOCKED means a concurrent run cannot claim
+-- the same row; it simply finds nothing and moves on.
+CREATE OR REPLACE FUNCTION public.claim_ledger_payout(p_ledger_id UUID)
 RETURNS TABLE (
   payout_id      UUID,
   reference      TEXT,
@@ -101,55 +114,53 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_agent   RECORD;
-  v_total   INTEGER;
-  v_payout  UUID;
-  v_ref     TEXT;
-  v_ids     UUID[];
+  v_row    RECORD;
+  v_agent  RECORD;
+  v_payout UUID;
+  v_ref    TEXT;
 BEGIN
+  SELECT id, agent_id, amount_ngwee, reservation_id
+    INTO v_row
+    FROM reservation_ledger
+   WHERE id = p_ledger_id
+     AND beneficiary = 'agent'
+     AND payout_status = 'pending'
+   FOR UPDATE SKIP LOCKED;
+
+  IF NOT FOUND THEN
+    RETURN;  -- already claimed, already paid, or locked by another run
+  END IF;
+
   SELECT id, payout_msisdn, payout_operator, payout_name, full_name
     INTO v_agent
-    FROM users WHERE id = p_agent_id;
+    FROM users WHERE id = v_row.agent_id;
 
   IF NOT FOUND OR COALESCE(v_agent.payout_msisdn, '') = ''
      OR COALESCE(v_agent.payout_operator, '') = '' THEN
-    RETURN;  -- no payout details on file
+    RETURN;  -- no payout details on file; stays pending until they add them
   END IF;
 
-  SELECT array_agg(id), COALESCE(SUM(amount_ngwee), 0)
-    INTO v_ids, v_total
-  FROM (
-    SELECT id, amount_ngwee
-    FROM reservation_ledger
-    WHERE beneficiary = 'agent'
-      AND agent_id = p_agent_id
-      AND payout_status = 'pending'
-    FOR UPDATE SKIP LOCKED
-  ) claimable;
-
-  IF v_ids IS NULL OR v_total <= 0 THEN
-    RETURN;
-  END IF;
-
-  v_ref := 'PO-' || substr(p_agent_id::text, 1, 8) || '-'
+  -- Reference carries the reservation, so a transfer in the Bila dashboard
+  -- can be traced straight back to the booking it paid for.
+  v_ref := 'PO-' || substr(v_row.reservation_id::text, 1, 8) || '-'
            || upper(to_hex((extract(epoch from now()))::bigint));
 
   INSERT INTO payouts (agent_id, amount_ngwee, reference, msisdn, operator, recipient_name)
-  VALUES (p_agent_id, v_total, v_ref, v_agent.payout_msisdn, v_agent.payout_operator,
-          COALESCE(v_agent.payout_name, v_agent.full_name))
+  VALUES (v_row.agent_id, v_row.amount_ngwee, v_ref, v_agent.payout_msisdn,
+          v_agent.payout_operator, COALESCE(v_agent.payout_name, v_agent.full_name))
   RETURNING id INTO v_payout;
 
   UPDATE reservation_ledger
      SET payout_status = 'processing', payout_id = v_payout
-   WHERE id = ANY(v_ids);
+   WHERE id = v_row.id;
 
   RETURN QUERY
-  SELECT v_payout, v_ref, v_total, v_agent.payout_msisdn, v_agent.payout_operator,
-         COALESCE(v_agent.payout_name, v_agent.full_name);
+  SELECT v_payout, v_ref, v_row.amount_ngwee, v_agent.payout_msisdn,
+         v_agent.payout_operator, COALESCE(v_agent.payout_name, v_agent.full_name);
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.claim_agent_payout(UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_ledger_payout(UUID) FROM PUBLIC, anon, authenticated;
 
 -- ============================================================
 -- STEP 4 - settle or reverse a payout (called by the transfer webhook)
@@ -225,22 +236,33 @@ REVOKE ALL ON FUNCTION public.settle_agent_payout(TEXT, TEXT, BOOLEAN, TEXT, JSO
 -- STEP 5 - who is owed money right now
 -- ============================================================
 
-CREATE OR REPLACE FUNCTION public.list_agents_awaiting_payout()
-RETURNS TABLE (agent_id UUID, amount_ngwee BIGINT, has_payout_details BOOLEAN)
+DROP FUNCTION IF EXISTS public.list_agents_awaiting_payout();
+
+-- Individual unpaid ledger rows. Normally empty: a payout fires the moment
+-- the student pays. Rows appear here only when a transfer failed, or when
+-- the assistance had not yet saved their payout number. The sweep retries
+-- these.
+CREATE OR REPLACE FUNCTION public.list_pending_ledger_payouts()
+RETURNS TABLE (
+  ledger_id          UUID,
+  agent_id           UUID,
+  reservation_id     UUID,
+  amount_ngwee       INTEGER,
+  has_payout_details BOOLEAN
+)
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT l.agent_id,
-         SUM(l.amount_ngwee)::BIGINT,
+  SELECT l.id, l.agent_id, l.reservation_id, l.amount_ngwee,
          (COALESCE(u.payout_msisdn, '') <> '' AND COALESCE(u.payout_operator, '') <> '')
   FROM reservation_ledger l
   JOIN users u ON u.id = l.agent_id
   WHERE l.beneficiary = 'agent' AND l.payout_status = 'pending'
-  GROUP BY l.agent_id, u.payout_msisdn, u.payout_operator;
+  ORDER BY l.created_at;
 $$;
 
-REVOKE ALL ON FUNCTION public.list_agents_awaiting_payout() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.list_pending_ledger_payouts() FROM PUBLIC, anon, authenticated;
 
 -- ============================================================
 -- STEP 6 - verify
@@ -251,4 +273,5 @@ WHERE table_schema='public' AND table_name='users'
   AND column_name LIKE 'payout%'
 ORDER BY column_name;
 
-SELECT * FROM public.list_agents_awaiting_payout();
+-- Should be empty in steady state; anything here is a retry waiting.
+SELECT * FROM public.list_pending_ledger_payouts();

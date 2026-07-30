@@ -1,4 +1,4 @@
-// Bila reservation payments - initiate + webhook
+﻿// Bila reservation payments - initiate + webhook
 //
 // Implemented against Bila's OpenAPI spec:
 //   https://docs.usebila.com/docs/api-reference/openapi.json
@@ -64,6 +64,41 @@ const json = (body: unknown, status = 200) =>
 /** Our idempotency key. Sent as `reference`, echoed back on the webhook. */
 const makeReference = (reservationId: string) =>
   `UH-${reservationId.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
+
+/**
+ * Pay the BH Assistance their K240 for this reservation, right away.
+ *
+ * Deliberately fire-and-forget: the student's payment is already settled and
+ * must not be reported as failed just because the outbound transfer was slow.
+ * If this call does not land, the row stays 'pending' and the hourly sweep in
+ * bila-payouts picks it up.
+ */
+async function triggerPayout(db: any, reservationId: string): Promise<void> {
+  try {
+    const { data: rows } = await db
+      .from('reservation_ledger')
+      .select('id')
+      .eq('reservation_id', reservationId)
+      .eq('beneficiary', 'agent')
+      .eq('payout_status', 'pending')
+      .limit(1);
+
+    const ledgerId = rows?.[0]?.id;
+    if (!ledgerId) return;
+
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/bila-payouts/run`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ledger_id: ledgerId }),
+    });
+  } catch (e) {
+    // Swallowed on purpose - the sweep is the safety net.
+    console.error('[bila] immediate payout trigger failed; sweep will retry', e);
+  }
+}
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -189,6 +224,7 @@ async function initiate(req: Request): Promise<Response> {
         p_provider_ref: providerRef,
         p_payload: body,
       });
+      await triggerPayout(db, reservation.id);
       return json({ status: 'successful', reference, payment_id: payment.id });
     }
 
@@ -363,6 +399,8 @@ async function webhook(req: Request): Promise<Response> {
     console.error('[bila] settle failed', error);
     return json({ error: error.message }, 500); // non-2xx asks Bila to retry
   }
+
+  await triggerPayout(db, data as string);
 
   return json({ received: true, settled: true, reservation_id: data });
 }

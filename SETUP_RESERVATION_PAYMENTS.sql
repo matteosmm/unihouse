@@ -248,6 +248,26 @@ BEGIN
     jsonb_build_object('reservation_id', v_reservation.id, 'listing_id', v_reservation.listing_id)
   );
 
+  -- Admins and ministers get every completed payment, with the split spelled
+  -- out, so the money is visible without opening the Bila dashboard.
+  PERFORM create_notification(
+    u.id, 'payment', 'Reservation payment received',
+    'K' || to_char(v_payment.amount_ngwee / 100.0, 'FM999999990.00')
+      || ' paid. K' || to_char((v_payment.amount_ngwee - v_platform) / 100.0, 'FM999999990.00')
+      || ' to the BH Assistance, K' || to_char(v_platform / 100.0, 'FM999999990.00')
+      || ' retained.',
+    jsonb_build_object(
+      'reservation_id', v_reservation.id,
+      'payment_id',     v_payment.id,
+      'reference',      v_payment.reference,
+      'total_ngwee',    v_payment.amount_ngwee,
+      'agent_ngwee',    v_payment.amount_ngwee - v_platform,
+      'platform_ngwee', v_platform
+    )
+  )
+  FROM users u
+  WHERE u.role IN ('admin', 'minister');
+
   RETURN v_reservation.id;
 END;
 $$;

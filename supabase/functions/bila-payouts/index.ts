@@ -1,4 +1,4 @@
-// Bila agent payouts - Option 1 settlement runner
+﻿// Bila agent payouts - Option 1 settlement runner
 //
 // Collections land K250 in the platform wallet. settle_reservation_payment
 // records K240 owed to the BH Assistance. This function turns those owed
@@ -10,8 +10,13 @@
 //   amount: MAJOR units (kwacha)
 //   hooks:  transfer.pending | transfer.completed | transfer.failed
 //
+// ONE PAYOUT PER RESERVATION
+//   Each paid booking sends its own K240 transfer, immediately. The normal
+//   path is bila-payments calling /run with the ledger_id the moment the
+//   student's K250 clears, so the assistance is paid within seconds.
+//
 // ORDER OF OPERATIONS MATTERS
-//   claim_agent_payout() flips the ledger rows to 'processing' and stamps a
+//   claim_ledger_payout() flips the ledger row to 'processing' and stamps a
 //   payout id in ONE transaction, before Bila is called. If we called Bila
 //   first, a timeout would leave us unsure whether money moved - and the
 //   next run would pay again. Claiming first means the worst case is a
@@ -19,10 +24,11 @@
 //   twice is neither.
 //
 // INVOKE
-//   Scheduled (recommended): daily via Supabase cron.
-//   Manually:  POST /bila-payouts/run           -> everyone owed
-//              POST /bila-payouts/run {agent_id} -> one assistance
-//              POST /bila-payouts/resolve {phone, operator} -> name check
+//   Automatic:  bila-payments fires /run { ledger_id } after each payment.
+//   Sweep:      POST /bila-payouts/run  -> retries anything still pending,
+//               i.e. failed transfers and assistances who had not yet saved
+//               a payout number. Schedule this hourly as a safety net.
+//   Name check: POST /bila-payouts/resolve { phone, operator }
 
 declare const Deno: { env: { get: (k: string) => string | undefined } };
 
@@ -101,45 +107,49 @@ async function resolve(req: Request): Promise<Response> {
 }
 
 // ------------------------------------------------------------
-// POST /bila-payouts/run   { agent_id? }
+// POST /bila-payouts/run   { ledger_id? }
 // ------------------------------------------------------------
 async function run(req: Request): Promise<Response> {
   if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
 
   const db = admin();
-  let agentIds: string[] = [];
-
   const body = await req.json().catch(() => ({}));
 
-  if (body?.agent_id) {
-    agentIds = [body.agent_id];
+  // One reservation = one payout. `ledger_id` pays a single booking (the
+  // normal path, fired the moment the student pays); no argument sweeps
+  // everything still outstanding, which is the retry path.
+  let ledgerIds: string[] = [];
+
+  if (body?.ledger_id) {
+    ledgerIds = [body.ledger_id];
   } else {
-    const { data, error } = await db.rpc('list_agents_awaiting_payout');
+    const { data, error } = await db.rpc('list_pending_ledger_payouts');
     if (error) return json({ error: error.message }, 500);
-    agentIds = (data ?? [])
+    ledgerIds = (data ?? [])
       .filter((r: any) => r.has_payout_details)
-      .map((r: any) => r.agent_id);
+      .map((r: any) => r.ledger_id);
   }
 
   const results: any[] = [];
 
-  for (const agentId of agentIds) {
+  for (const ledgerId of ledgerIds) {
     // Claim FIRST. See the note at the top of this file.
-    const { data: claimed, error: claimErr } = await db.rpc('claim_agent_payout', {
-      p_agent_id: agentId,
+    const { data: claimed, error: claimErr } = await db.rpc('claim_ledger_payout', {
+      p_ledger_id: ledgerId,
     });
 
     if (claimErr) {
-      results.push({ agent_id: agentId, skipped: claimErr.message });
+      results.push({ ledger_id: ledgerId, skipped: claimErr.message });
       continue;
     }
 
     const payout = Array.isArray(claimed) ? claimed[0] : claimed;
     if (!payout?.payout_id) {
-      results.push({ agent_id: agentId, skipped: 'nothing owing or no payout details' });
+      results.push({ ledger_id: ledgerId, skipped: 'already claimed or no payout details' });
       continue;
     }
 
+    
     try {
       const res = await fetch(`${BILA_BASE_URL}/bila/transfers/mobile-money`, {
         method: 'POST',
@@ -168,7 +178,7 @@ async function run(req: Request): Promise<Response> {
           p_reason: reason,
           p_payload: out,
         });
-        results.push({ agent_id: agentId, reference: payout.reference, failed: reason });
+        results.push({ ledger_id: ledgerId, reference: payout.reference, failed: reason });
         continue;
       }
 
@@ -182,14 +192,13 @@ async function run(req: Request): Promise<Response> {
           p_reason: null,
           p_payload: out,
         });
-        results.push({ agent_id: agentId, reference: payout.reference, settled: true });
+        results.push({ ledger_id: ledgerId, reference: payout.reference, settled: true });
       } else {
         await db
           .from('payouts')
           .update({ provider_ref: out?.data?.id ?? null, provider_payload: out })
           .eq('reference', payout.reference);
-        results.push({
-          agent_id: agentId,
+        results.push({ ledger_id: ledgerId,
           reference: payout.reference,
           pending: true,
           amount_kwacha: payout.amount_ngwee / 100,
@@ -205,8 +214,7 @@ async function run(req: Request): Promise<Response> {
         .from('payouts')
         .update({ failure_reason: `UNCONFIRMED: ${reason}` })
         .eq('reference', payout.reference);
-      results.push({
-        agent_id: agentId,
+      results.push({ ledger_id: ledgerId,
         reference: payout.reference,
         unconfirmed: reason,
         action_required: 'Check this reference in the Bila dashboard before retrying.',
