@@ -325,7 +325,6 @@ export const showCallOptions = (
 
 /**
  * Handle initiating a call from chat
- * Uses ZegoCloud for real audio/video streaming
  */
 export const handleChatCall = async (
   chatId: string | null,
@@ -345,7 +344,7 @@ export const handleChatCall = async (
   // Log the call attempt (non-blocking)
   logCallAttempt(chatId, callerId, receiverId, callType).catch(() => {});
 
-  // If navigation is provided, use ZegoCloud for real audio/video
+  // If navigation is provided, use the in-app call screen
   if (navigation) {
     // Create call session in database FIRST - so receiver can detect via realtime
     try {
@@ -386,8 +385,8 @@ export const handleChatCall = async (
       console.warn('[CALL] Push notification error:', err);
     });
     
-    // Navigate to ZegoCall screen for real audio/video
-    navigation.navigate('ZegoCall', {
+    // Navigate to the in-app call screen
+    navigation.navigate('ActiveCall', {
       callId,
       channelId: callId,
       chatId,

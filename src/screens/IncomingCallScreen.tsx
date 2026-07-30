@@ -199,8 +199,8 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
     await broadcastStatus('answered');
     await updateCallStatus('connected');
     
-    // Navigate to ZegoCall screen for real audio/video
-    navigation.replace('ZegoCall', {
+    // Navigate to the in-app call screen
+    navigation.replace('ActiveCall', {
       callId,
       channelId: channelId || callId,
       chatId,

@@ -26,7 +26,6 @@ import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
 import { VideoCallScreen } from '../screens/VideoCallScreen';
 import { ActiveCallScreen } from '../screens/ActiveCallScreen';
 import { IncomingCallScreen } from '../screens/IncomingCallScreen';
-import { ZegoCallScreen } from '../screens/ZegoCallScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 
 const Stack = createStackNavigator();
@@ -57,7 +56,6 @@ export const AgentStack = () => {
       <Stack.Screen name="VideoCall" component={VideoCallScreen} />
       <Stack.Screen name="ActiveCall" component={ActiveCallScreen} />
       <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
-      <Stack.Screen name="ZegoCall" component={ZegoCallScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="RateSeller" component={RateSellerScreen} />
       <Stack.Screen name="UserReviews" component={UserReviewsScreen} />

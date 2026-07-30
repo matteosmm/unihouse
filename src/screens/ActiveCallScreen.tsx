@@ -53,7 +53,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     isVideoCall = false,
     isCaller = true,
     isAnswering = false,
-    callAlreadySetup = false, // True when redirected from ZegoCallScreen - call session already exists
+    callAlreadySetup = false, // True when the call session already exists
   } = route.params || {};
 
   // Call state
@@ -191,7 +191,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
       console.log('[CALL] Audio mode configured for', isSpeakerOn ? 'speaker' : 'earpiece');
       
       // Note: For actual audio streaming between devices, you need to integrate
-      // a WebRTC SDK like ZegoCloud, Agora, or Daily.co
+      // a WebRTC SDK (no calling provider is currently configured)
       // See REAL_AUDIO_VIDEO_CALLS_SETUP.md for instructions
     } catch (error) {
       console.warn('[CALL] Audio setup error:', error);
@@ -207,7 +207,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
         await updateCallStatus('connected');
       } else if (isCaller) {
         // We're initiating the call
-        // Skip if call was already set up (e.g., redirected from ZegoCallScreen)
+        // Skip if call was already set up by the caller flow
         if (!callAlreadySetup) {
           await createCallRecord();
           await sendCallNotification();

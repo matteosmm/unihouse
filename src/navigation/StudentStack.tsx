@@ -25,7 +25,6 @@ import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
 import { VideoCallScreen } from '../screens/VideoCallScreen';
 import { ActiveCallScreen } from '../screens/ActiveCallScreen';
 import { IncomingCallScreen } from '../screens/IncomingCallScreen';
-import { ZegoCallScreen } from '../screens/ZegoCallScreen';
 import { AgentVerificationFormScreen } from '../screens/auth/AgentVerificationFormScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { MyComplaintsScreen } from '../screens/student/MyComplaintsScreen';
@@ -45,7 +44,6 @@ export const StudentStack = () => {
       <Stack.Screen name="VideoCall" component={VideoCallScreen} />
       <Stack.Screen name="ActiveCall" component={ActiveCallScreen} />
       <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
-      <Stack.Screen name="ZegoCall" component={ZegoCallScreen} />
       <Stack.Screen name="Payment" component={PaymentScreen} />
       <Stack.Screen name="PaymentScreenshot" component={PaymentScreenshotScreen} />
       <Stack.Screen name="RequestMarketplaceAccess" component={RequestMarketplaceAccessScreen} />

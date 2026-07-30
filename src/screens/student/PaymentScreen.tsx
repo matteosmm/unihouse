@@ -1,54 +1,31 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   ScrollView,
-  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
-import { lencoService } from '../../services/lencoService';
 import { colors, typography, spacing } from '../../theme';
 import { Button } from '../../components/Button';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import {
   resolvePaywallForBooking,
   ResolvedPaywallSettings,
-  DEFAULT_ACCEPTED_METHODS,
   DEFAULT_RESERVATION_FEE,
 } from '../../services/agentPaywallService';
 
 const SUPPORT_PHONE_FALLBACK = '+260-XXX-XXXXXX';
 
-const METHOD_OPTIONS = [
-  {
-    id: 'mtn_money' as const,
-    label: 'MTN Money',
-    description: 'Pay with MTN Mobile Money',
-  },
-  {
-    id: 'airtel_money' as const,
-    label: 'Airtel Money',
-    description: 'Pay with Airtel Mobile Money',
-  },
-];
-
 export const PaymentScreen = ({ route, navigation }: any) => {
   const { bookingId, listingTitle, totalPrice } = route.params;
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
-  const [selectedMethod, setSelectedMethod] = useState<'mtn_money' | 'airtel_money' | null>(null);
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [paymentReference, setPaymentReference] = useState('');
   const [paywall, setPaywall] = useState<ResolvedPaywallSettings | null>(null);
   const [paywallLoading, setPaywallLoading] = useState(true);
   const [paywallError, setPaywallError] = useState<string | null>(null);
@@ -133,24 +110,6 @@ export const PaymentScreen = ({ route, navigation }: any) => {
   const reservationFee = paywall?.reservationFee ?? DEFAULT_RESERVATION_FEE;
   const paymentPhone = paywall?.paymentPhone ?? SUPPORT_PHONE_FALLBACK;
 
-  // For now, disable direct mobile money (Lenco) paywall methods and rely only on
-  // the "Upload Payment Proof" flow. This keeps the paywall data but hides
-  // MTN/Airtel pay options.
-  const acceptedMethods: typeof METHOD_OPTIONS = useMemo(() => {
-    return [];
-  }, [paywall]);
-
-  useEffect(() => {
-    if (!selectedMethod && acceptedMethods.length > 0) {
-      setSelectedMethod(acceptedMethods[0].id);
-    } else if (
-      selectedMethod &&
-      !acceptedMethods.some((option) => option.id === selectedMethod)
-    ) {
-      setSelectedMethod(acceptedMethods[0]?.id ?? null);
-    }
-  }, [acceptedMethods, selectedMethod]);
-
   if (paywallLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
@@ -169,7 +128,6 @@ export const PaymentScreen = ({ route, navigation }: any) => {
           onPress={() => {
             setPaywallError(null);
             setPaywall(null);
-            setSelectedMethod(null);
             setReloadKey((key) => key + 1);
           }}
         />
@@ -177,145 +135,6 @@ export const PaymentScreen = ({ route, navigation }: any) => {
     );
   }
 
-  const handlePayment = async () => {
-    if (!selectedMethod) {
-      Alert.alert('Error', 'Please select a payment method');
-      return;
-    }
-
-    if (!phoneNumber || phoneNumber.length < 10) {
-      Alert.alert('Error', 'Please enter a valid phone number');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Generate payment reference
-      const reference = lencoService.generateReference(bookingId);
-      setPaymentReference(reference);
-
-      // Initiate payment based on selected method
-      let paymentResponse;
-      if (selectedMethod === 'mtn_money') {
-        paymentResponse = await lencoService.initiateMTNPayment(
-          reservationFee,
-          phoneNumber,
-          reference,
-          user?.full_name || 'Student',
-          user?.email || ''
-        );
-      } else {
-        paymentResponse = await lencoService.initiateAirtelPayment(
-          reservationFee,
-          phoneNumber,
-          reference,
-          user?.full_name || 'Student',
-          user?.email || ''
-        );
-      }
-
-      if (paymentResponse.success) {
-        // Update booking with payment reference
-        const { error: updateError } = await supabase
-          .from('bookings')
-          .update({
-            payment_reference: reference,
-            payment_method: selectedMethod,
-          })
-          .eq('id', bookingId);
-
-        if (updateError) throw updateError;
-
-        Alert.alert(
-          'Payment Initiated',
-          `A payment request has been sent to your ${selectedMethod === 'mtn_money' ? 'MTN' : 'Airtel'} Money account. Please check your phone and approve the transaction.`,
-          [
-            {
-              text: 'Verify Payment',
-              onPress: () => verifyPayment(reference),
-            },
-          ]
-        );
-      } else {
-        Alert.alert('Payment Failed', paymentResponse.message || 'Failed to initiate payment');
-      }
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to process payment');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const verifyPayment = async (reference: string) => {
-    setVerifying(true);
-    try {
-      const verification = await lencoService.verifyPayment(reference);
-
-      if (verification.status === 'success') {
-        // Update booking payment status
-        const { error: updateError } = await supabase
-          .from('bookings')
-          .update({
-            payment_status: 'paid',
-            paid_at: new Date().toISOString(),
-          })
-          .eq('id', bookingId);
-
-        if (updateError) throw updateError;
-
-        if (agentId) {
-          Alert.alert(
-            'Payment Successful! 🎉',
-            `Your reservation fee of K${reservationFee} has been paid successfully. The property owner will confirm your booking shortly.`,
-            [
-              {
-                text: 'Rate Agent',
-                onPress: () =>
-                  navigation.navigate('RateSeller', {
-                    sellerId: agentId,
-                    sellerName: agentName || 'Agent',
-                    bookingId,
-                  }),
-              },
-              {
-                text: 'View Bookings',
-                onPress: () => navigation.navigate('MyBookings'),
-              },
-            ]
-          );
-        } else {
-          Alert.alert(
-            'Payment Successful! 🎉',
-            `Your reservation fee of K${reservationFee} has been paid successfully. The property owner will confirm your booking shortly.`,
-            [
-              {
-                text: 'View Bookings',
-                onPress: () => navigation.navigate('MyBookings'),
-              },
-            ]
-          );
-        }
-      } else if (verification.status === 'pending') {
-        Alert.alert(
-          'Payment Pending',
-          'Your payment is still being processed. Please wait a moment and try verifying again.',
-          [
-            {
-              text: 'Verify Again',
-              onPress: () => verifyPayment(reference),
-            },
-            { text: 'Cancel', style: 'cancel' },
-          ]
-        );
-      } else {
-        Alert.alert('Payment Failed', verification.message || 'Payment verification failed');
-      }
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to verify payment');
-    } finally {
-      setVerifying(false);
-    }
-  };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -357,46 +176,8 @@ export const PaymentScreen = ({ route, navigation }: any) => {
           </View>
         </View>
 
-        {/* Payment Method Selection */}
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Select Payment Method</Text>
-        
-        {acceptedMethods.map((option) => (
-          <TouchableOpacity
-            key={option.id}
-            style={[
-              styles.methodCard,
-              selectedMethod === option.id && styles.methodCardSelected,
-              {
-                backgroundColor: selectedMethod === option.id ? theme.highlightColor : theme.card,
-                borderColor: selectedMethod === option.id ? colors.primary : theme.border,
-              },
-            ]}
-            onPress={() => setSelectedMethod(option.id)}
-            activeOpacity={0.85}
-          >
-            <View style={styles.methodIcon}>
-              <Ionicons
-                name="phone-portrait"
-                size={32}
-                color={selectedMethod === option.id ? colors.primary : colors.gray}
-              />
-            </View>
-            <View style={styles.methodInfo}>
-              <Text style={[styles.methodName, { color: theme.text }]}>{option.label}</Text>
-              <Text style={[styles.methodDesc, { color: theme.textSecondary }]}>{option.description}</Text>
-            </View>
-            {selectedMethod === option.id && (
-              <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
-            )}
-          </TouchableOpacity>
-        ))}
-
-        {/* Alternative Payment Method */}
-        <View style={styles.dividerContainer}>
-          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-          <Text style={[styles.dividerText, { color: theme.textSecondary }]}>OR</Text>
-          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-        </View>
+        {/* Payment Method */}
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>How to pay</Text>
 
         <TouchableOpacity
           style={[styles.alternativeButton, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -422,75 +203,9 @@ export const PaymentScreen = ({ route, navigation }: any) => {
           <Ionicons name="chevron-forward" size={24} color={theme.textSecondary} />
         </TouchableOpacity>
 
-        {/* Phone Number Input */}
-        {selectedMethod && (
-          <View style={styles.inputContainer}>
-            <Text style={[styles.inputLabel, { color: theme.text }]}>Phone Number</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.text }]}
-              placeholder="e.g., 0977123456"
-              placeholderTextColor={theme.placeholderText}
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              keyboardType="phone-pad"
-              maxLength={10}
-            />
-            <Text style={[styles.inputHint, { color: theme.textSecondary }]}>
-              Enter your {selectedMethod === 'mtn_money' ? 'MTN' : 'Airtel'} Money number
-            </Text>
-          </View>
-        )}
-
-        {/* Payment Instructions */}
-        {selectedMethod && (
-          <View style={[styles.instructionsCard, { backgroundColor: theme.card }]}
-          >
-            <Text style={[styles.instructionsTitle, { color: theme.text }]}>Payment Instructions:</Text>
-            <Text style={[styles.instructionStep, { color: theme.textSecondary }]}>1. Click "Pay Now" below</Text>
-            <Text style={[styles.instructionStep, { color: theme.textSecondary }]}>
-              2. You'll receive a payment prompt on your phone
-            </Text>
-            <Text style={[styles.instructionStep, { color: theme.textSecondary }]}>3. Enter your PIN to confirm</Text>
-            <Text style={[styles.instructionStep, { color: theme.textSecondary }]}>4. Click "Verify Payment" to complete</Text>
-          </View>
-        )}
 
         <View style={{ height: 120 }} />
       </ScrollView>
-
-      {/* Payment Button */}
-      {selectedMethod && (
-        <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
-          <Button
-            title={loading ? 'Processing...' : `Pay K${reservationFee} Now`}
-            onPress={handlePayment}
-            loading={loading}
-            disabled={loading || verifying}
-            style={styles.payButton}
-          />
-          {paymentReference && (
-            <TouchableOpacity
-              style={styles.verifyButton}
-              onPress={() => verifyPayment(paymentReference)}
-              disabled={verifying}
-            >
-              {verifying ? (
-                <AnimatedLoader
-                  size={28}
-                  variant="inline"
-                  icon="checkmark-circle-outline"
-                  message=""
-                />
-              ) : (
-                <>
-                  <Ionicons name="checkmark-done" size={20} color={colors.primary} />
-                  <Text style={styles.verifyButtonText}>Verify Payment</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
     </View>
   );
 };
