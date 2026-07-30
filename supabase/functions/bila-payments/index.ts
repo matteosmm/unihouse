@@ -44,6 +44,10 @@ const BILA_SECRET_KEY     = Deno.env.get('BILA_SECRET_KEY') ?? '';
 const BILA_WALLET_ID      = Deno.env.get('BILA_WALLET_ID') ?? '';
 const BILA_WEBHOOK_SECRET = Deno.env.get('BILA_WEBHOOK_SECRET') ?? '';
 
+// Bila requires a LOWERCASE ISO code and rejects 'ZM' with
+// "country must be one of the following values: zm, ng".
+const BILA_COUNTRY = 'zm';
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -228,8 +232,10 @@ async function initiate(raw: string): Promise<Response> {
         amount: amount_ngwee / 100,   // spec: major units
         reference,
         phone: msisdn,
-        operator: network,            // airtel | mtn | zamtel
-        country: 'ZM',
+        // Lowercased for the same reason as country — Bila's enums are
+        // case-sensitive and reject anything else outright.
+        operator: String(network).toLowerCase(),   // airtel | mtn | zamtel
+        country: BILA_COUNTRY,
         walletId: BILA_WALLET_ID,
         narration: 'UniHouse reservation fee',
         ...(studentName ? { customerName: studentName } : {}),

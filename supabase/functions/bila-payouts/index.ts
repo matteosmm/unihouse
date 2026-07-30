@@ -47,6 +47,10 @@ const BILA_BASE_URL = Deno.env.get('BILA_BASE_URL')
 const BILA_SECRET_KEY = Deno.env.get('BILA_SECRET_KEY') ?? '';
 const BILA_WALLET_ID  = Deno.env.get('BILA_WALLET_ID') ?? '';
 
+// Bila requires a LOWERCASE ISO code and rejects 'ZM' with
+// "country must be one of the following values: zm, ng".
+const BILA_COUNTRY = 'zm';
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -103,7 +107,7 @@ async function resolve(body: any): Promise<Response> {
   const res = await fetch(`${BILA_BASE_URL}/bila/resolve/mobile-money`, {
     method: 'POST',
     headers: { 'x-api-key': BILA_SECRET_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone, operator, country: 'ZM' }),
+    body: JSON.stringify({ phone, operator: String(operator).toLowerCase(), country: BILA_COUNTRY }),
   });
 
   const out = await res.json().catch(() => ({}));
@@ -169,8 +173,8 @@ async function run(body: any): Promise<Response> {
           amount: payout.amount_ngwee / 100,   // spec: major units
           reference: payout.reference,          // echoed on the webhook
           phone: payout.msisdn,
-          operator: payout.operator,
-          country: 'ZM',
+          operator: String(payout.operator).toLowerCase(),
+          country: BILA_COUNTRY,
           narration: 'UniHouse reservation earnings',
           ...(BILA_WALLET_ID ? { walletId: BILA_WALLET_ID } : {}),
           ...(payout.recipient_name ? { recipientName: payout.recipient_name } : {}),
