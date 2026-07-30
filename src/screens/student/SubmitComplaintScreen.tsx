@@ -25,7 +25,7 @@ import { ComplaintCategory } from '../../types';
 
 const CATEGORIES: { label: string; value: ComplaintCategory }[] = [
   { label: 'Housing / Accommodation', value: 'housing' },
-  { label: 'Agent / Landlord', value: 'agent' },
+  { label: 'BH Assistance / Landlord', value: 'agent' },
   { label: 'Payment', value: 'payment' },
   { label: 'Safety', value: 'safety' },
   { label: 'Harassment', value: 'harassment' },

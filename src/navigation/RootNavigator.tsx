@@ -118,18 +118,18 @@ const AgentVerificationPendingScreen: React.FC<AgentVerificationPendingScreenPro
   const { user } = useAuth();
   const { theme } = useTheme();
 
-  let title = 'Agent Verification Pending';
+  let title = 'BH Assistance Verification Pending';
   let description =
-    'Your agent account is awaiting manual verification by UniHouse admins. To protect students from scams, you cannot access agent tools until your account is approved.';
+    'Your BH Assistance account is awaiting manual verification by UniHouse admins. To protect students from scams, you cannot access BH Assistance tools until your account is approved.';
 
   if (status === 'rejected') {
-    title = 'Agent Verification Rejected';
+    title = 'BH Assistance Verification Rejected';
     description =
-      'Your agent verification request was rejected. Please contact UniHouse support to resolve this or submit a new verification request.';
+      'Your BH Assistance verification request was rejected. Please contact UniHouse support to resolve this or submit a new verification request.';
   } else if (status === 'none') {
     title = 'Verification Required';
     description =
-      'We have not yet received your agent verification details. Please contact UniHouse support so they can help you complete verification.';
+      'We have not yet received your BH Assistance verification details. Please contact UniHouse support so they can help you complete verification.';
   }
 
   return (

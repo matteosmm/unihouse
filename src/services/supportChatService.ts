@@ -206,7 +206,7 @@ export const sendAgentSupportMessage = async (
   let supportReceiverId = await getDefaultAdminId();
 
   if (!supportReceiverId) {
-    throw new Error('No admin or agent available to receive support messages.');
+    throw new Error('No admin or BH Assistance available to receive support messages.');
   }
 
   // Insert the message

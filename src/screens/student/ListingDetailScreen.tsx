@@ -213,11 +213,11 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       if (chat) {
         navigation.navigate('Chat', { chatId: chat.id });
       } else {
-        Alert.alert('Error', 'Unable to start chat with the agent.');
+        Alert.alert('Error', 'Unable to start chat with the BH Assistance.');
       }
     } catch (error) {
       console.error('Failed to open chat with agent', error);
-      Alert.alert('Error', 'Failed to open chat with the agent.');
+      Alert.alert('Error', 'Failed to open chat with the BH Assistance.');
     } finally {
       setChatLoading(false);
     }
@@ -689,7 +689,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             {/* Agent Information */}
             {agent && (
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Agent Information</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>BH Assistance Information</Text>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() =>
@@ -811,7 +811,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                 style={[styles.reviewCard, { backgroundColor: theme.surface }]}
               >
                 <View style={styles.reviewHeader}>
-                  <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>Agent Reviews</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>BH Assistance Reviews</Text>
                   <View style={styles.reviewRating}>
                     <Ionicons name="star" size={18} color="#FFB800" />
                     <Text style={[styles.reviewRatingText, { color: theme.text }]}>{(agent.average_rating ?? 0).toFixed(1)}</Text>

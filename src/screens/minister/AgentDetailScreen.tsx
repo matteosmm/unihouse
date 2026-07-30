@@ -65,7 +65,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
       Alert.alert(
         'Updated',
         mode === 'inactive'
-          ? 'Agent subscription deactivated.'
+          ? 'BH Assistance subscription deactivated.'
           : `Agent set to ${mode} for ${durationDays} days.`
       );
       await load();
@@ -83,7 +83,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
     try {
       await setAgentActive(agentId, activate);
       setDetails({ ...details, agent: { ...details.agent, is_active: activate } as any });
-      Alert.alert('Updated', activate ? 'Agent reactivated.' : 'Agent suspended.');
+      Alert.alert('Updated', activate ? 'BH Assistance reactivated.' : 'BH Assistance suspended.');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Could not update agent.');
     } finally {
@@ -105,7 +105,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
     return (
       <AdminScreenLayout backgroundColor={theme.background}>
         <View style={styles.center}>
-          <Text style={{ color: theme.textSecondary }}>Agent not found.</Text>
+          <Text style={{ color: theme.textSecondary }}>BH Assistance not found.</Text>
         </View>
       </AdminScreenLayout>
     );
@@ -121,7 +121,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Agent</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>BH Assistance</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -303,7 +303,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
           disabled={working}
         >
           <Ionicons name={suspended ? 'checkmark-circle' : 'ban'} size={18} color={colors.white} />
-          <Text style={styles.actionText}>{suspended ? 'Reactivate Agent' : 'Suspend Agent'}</Text>
+          <Text style={styles.actionText}>{suspended ? 'Reactivate BH Assistance' : 'Suspend BH Assistance'}</Text>
         </TouchableOpacity>
       </ScrollView>
     </AdminScreenLayout>

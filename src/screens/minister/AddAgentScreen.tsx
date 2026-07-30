@@ -37,7 +37,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
   // When opened via the dedicated "Add Union Leader" entry point the role is
   // fixed, so the account-type picker is hidden.
   const lockedRole: 'agent' | 'minister' | undefined = route?.params?.lockedRole;
-  const screenTitle = lockedRole === 'minister' ? 'Add Union Leader' : 'Add Agent';
+  const screenTitle = lockedRole === 'minister' ? 'Add Union Leader' : 'Add BH Assistance';
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -78,7 +78,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
         role: selectedRole,
       });
 
-      const label = selectedRole === 'minister' ? 'Union leader' : 'Agent';
+      const label = selectedRole === 'minister' ? 'Union leader' : 'BH Assistance';
       const confirmationNote = result.needsEmailConfirmation
         ? `\n\nNote: email confirmation is enabled on this project, so ${cleanName} must confirm their email before the first login.`
         : '';
@@ -139,7 +139,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
                   onValueChange={(v) => setRole(v as 'agent' | 'minister')}
                   style={{ color: theme.text }}
                 >
-                  <Picker.Item label="Agent (landlord)" value="agent" />
+                  <Picker.Item label="BH Assistance (landlord)" value="agent" />
                   <Picker.Item label="Minister (union leader)" value="minister" />
                 </Picker>
               </View>

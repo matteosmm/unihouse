@@ -389,7 +389,7 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
         </View>
 
         <Text style={styles.eyebrow}>Welcome back,</Text>
-        <Text style={styles.bigTitle}>{user?.full_name?.split(' ')[0] || 'Agent'}</Text>
+        <Text style={styles.bigTitle}>{user?.full_name?.split(' ')[0] || 'BH Assistance'}</Text>
       </View>
 
       {loading && !refreshing ? (

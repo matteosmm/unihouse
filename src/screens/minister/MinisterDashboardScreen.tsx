@@ -89,15 +89,15 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
 
   const statCards = [
     { label: 'Listings', value: stats.listings, icon: 'home' as const, colors: ['#0F766E', '#0EA5E9'] },
-    { label: 'Agents', value: stats.agents, icon: 'people' as const, colors: ['#6366F1', '#8B5CF6'] },
+    { label: 'BH Assistance', value: stats.agents, icon: 'people' as const, colors: ['#6366F1', '#8B5CF6'] },
     { label: 'Open Complaints', value: stats.openComplaints, icon: 'alert-circle' as const, colors: ['#EA580C', '#F97316'] },
     { label: 'To Verify', value: stats.pendingVerifications, icon: 'shield-checkmark' as const, colors: ['#059669', '#22C55E'] },
   ];
 
   const actions = [
-    { title: 'Add Agent', subtitle: 'Register a verified agent', icon: 'person-add' as const, route: 'AddAgent', color: '#0EA5E9' },
-    { title: 'Manage Agents', subtitle: 'Agents, details & uploads', icon: 'people' as const, route: 'ManageAgents', color: '#8B5CF6' },
-    { title: 'Verify Agents', subtitle: 'Review sign-up requests', icon: 'shield-checkmark' as const, route: 'ManageAgentVerifications', color: '#22C55E' },
+    { title: 'Add BH Assistance', subtitle: 'Register a verified BH Assistance', icon: 'person-add' as const, route: 'AddAgent', color: '#0EA5E9' },
+    { title: 'Manage BH Assistance', subtitle: 'BH Assistance, details & uploads', icon: 'people' as const, route: 'ManageAgents', color: '#8B5CF6' },
+    { title: 'Verify BH Assistance', subtitle: 'Review sign-up requests', icon: 'shield-checkmark' as const, route: 'ManageAgentVerifications', color: '#22C55E' },
     { title: 'Manage Listings', subtitle: 'All property listings', icon: 'home' as const, route: 'ManageListings', color: '#0F766E' },
     { title: 'Complaints', subtitle: 'Respond to students', icon: 'chatbox-ellipses' as const, route: 'ManageComplaints', color: '#F97316' },
     { title: 'Manage Uploads', subtitle: 'Home ads & media', icon: 'megaphone' as const, route: 'ManageHomeAds', color: '#3B82F6' },

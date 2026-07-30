@@ -139,7 +139,7 @@ export const RegisterScreen = ({ navigation }: any) => {
 
     if (accountType === 'agent') {
       Alert.alert(
-        'Agent Verification Required',
+        'BH Assistance Verification Required',
         'To prevent scams, agents must first submit their student portal credentials (student number and portal password) and mobile line for manual verification by UniHouse admins. After your verification is complete, we strongly recommend that you change your student portal password.',
         [
           {
@@ -278,7 +278,7 @@ export const RegisterScreen = ({ navigation }: any) => {
                     mode="dropdown"
                   >
                     <Picker.Item label="Student" value="student" color={colors.primary} style={styles.pickerItem} />
-                    <Picker.Item label="(Student) Agent" value="agent" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="(Student) BH Assistance" value="agent" color={colors.primary} style={styles.pickerItem} />
                   </Picker>
                 </View>
               </View>

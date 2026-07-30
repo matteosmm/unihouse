@@ -124,7 +124,7 @@ export const ProfileScreen = ({ navigation }: any) => {
     if (!user) return null;
     if (user.role === 'admin') return { label: 'Admin', color: colors.warning };
     if (user.role === 'minister') return { label: 'Minister', color: colors.secondary };
-    if (user.role === 'agent') return { label: 'Agent', color: colors.secondary };
+    if (user.role === 'agent') return { label: 'BH Assistance', color: colors.secondary };
     return { label: 'Student', color: colors.primary };
   }, [user]);
 

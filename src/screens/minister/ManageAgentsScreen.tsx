@@ -90,7 +90,7 @@ export const ManageAgentsScreen = ({ navigation }: any) => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Manage Agents</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Manage BH Assistance</Text>
         <TouchableOpacity onPress={() => navigation.navigate('AddAgent')}>
           <Ionicons name="person-add" size={22} color={colors.primary} />
         </TouchableOpacity>

@@ -573,7 +573,7 @@ export const HomeScreen = ({ navigation }: any) => {
                 <Ionicons name="briefcase" size={28} color={colors.white} />
               </View>
               <View style={styles.becomeAgentText}>
-                <Text style={styles.becomeAgentTitle}>Become an Agent</Text>
+                <Text style={styles.becomeAgentTitle}>Become a BH Assistance</Text>
                 <Text style={styles.becomeAgentSubtitle}>List properties & earn • FREE</Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={colors.white} />

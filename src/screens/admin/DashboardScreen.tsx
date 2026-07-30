@@ -295,7 +295,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       },
       {
         key: 'verifications',
-        title: 'Agent Verifications',
+        title: 'BH Verifications',
         subtitle: 'Review onboarding requests',
         icon: 'shield-checkmark' as const,
         gradient: ['#059669', '#22C55E'] as [string, string],
@@ -330,7 +330,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       },
       {
         key: 'add-agent',
-        title: 'Add Agent',
+        title: 'Add BH Assistance',
         icon: 'person-add' as const,
         color: '#0EA5E9',
         onPress: () => navigation.navigate('AddAgent'),
@@ -344,7 +344,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       },
       {
         key: 'manage-agents',
-        title: 'Manage Agents',
+        title: 'Manage BH Assistance',
         icon: 'people-circle' as const,
         color: '#8B5CF6',
         onPress: () => navigation.navigate('ManageAgents'),

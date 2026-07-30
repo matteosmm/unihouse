@@ -225,11 +225,11 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
             status: mapAgentAdminStatus(p.status),
             rawStatus: p.status,
             created_at: p.created_at || p.submitted_at,
-            typeLabel: 'Agent subscription',
+            typeLabel: 'BH Assistance subscription',
             phone: p.users?.phone ?? undefined,
             proofUrl: p.proof_url ?? undefined,
             users: {
-              full_name: p.users?.full_name ?? 'Agent',
+              full_name: p.users?.full_name ?? 'BH Assistance',
               email: p.users?.email ?? 'N/A',
             },
             invoiceDueAt: p.invoices?.due_at ?? null,
@@ -265,7 +265,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   const ensureAgentInvoice = async (payment: AdminPaymentItem) => {
     const agentId = payment.raw?.agent_id;
     if (!agentId) {
-      throw new Error('Missing agent information for this payment');
+      throw new Error('Missing BH Assistance information for this payment');
     }
 
     const plan = payment.invoicePlan ?? payment.raw?.plan ?? 'weekly';

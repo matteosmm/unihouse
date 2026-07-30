@@ -331,7 +331,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           fullName,
           role,
           university,
-          'New Agent Verification Request',
+          'New BH Assistance Verification Request',
           'agent_verification'
         );
       }

@@ -702,13 +702,13 @@ export const AgentBillingScreen = () => {
             <View style={styles.pricingCard}>
               <View style={styles.pricingHeader}>
                 <Ionicons name="card" size={24} color={colors.primary} />
-                <Text style={styles.pricingTitle}>Agent Subscription Plans</Text>
+                <Text style={styles.pricingTitle}>BH Assistance Subscription Plans</Text>
               </View>
 
               <View style={styles.planContainer}>
                 <View style={styles.planCard}>
                   <View style={styles.planHeader}>
-                    <Text style={styles.planName}>Basic Agent</Text>
+                    <Text style={styles.planName}>Basic BH Assistance</Text>
                     <Text style={styles.planPrice}>20 ZMW/week</Text>
                   </View>
                   <Text style={styles.planDescription}>Access to marketplace and basic listing tools</Text>
@@ -721,7 +721,7 @@ export const AgentBillingScreen = () => {
 
                 <View style={[styles.planCard, styles.planCardPremium]}>
                   <View style={styles.planHeader}>
-                    <Text style={styles.planName}>Premium Agent</Text>
+                    <Text style={styles.planName}>Premium BH Assistance</Text>
                     <Text style={styles.planPrice}>25 ZMW/week</Text>
                   </View>
                   <Text style={styles.planDescription}>Everything in Basic + advertising capabilities</Text>
