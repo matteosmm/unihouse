@@ -17,21 +17,24 @@
  *     This does not depend on the sender's device, but it requires
  *     SETUP_SERVER_SIDE_PUSH.sql to have been applied AND verified.
  *
- * DEFAULT IS false ON PURPOSE. If this is true while the trigger is not
- * installed, the app stops sending these notifications and the database
- * never starts — they vanish silently, with no error anywhere. A duplicate
- * notification is a nuisance; a missing one is a broken feature, so the
- * safe default is the one that always delivers.
+ * CURRENTLY true — the database is expected to deliver these.
  *
- * TO ENABLE SERVER-SIDE DELIVERY:
- *   1. supabase functions deploy send-push-notification
- *   2. Run SETUP_SERVER_SIDE_PUSH.sql (fill in both STEP 2 placeholders).
- *   3. Run its STEP 5 live test and confirm push_notification_logs shows
- *      status 'sent' — not 'pending' or 'failed'.
- *   4. Only then set this to true, and rebuild.
+ * THAT MAKES THREE THINGS LOAD-BEARING. If any is missing, the app has
+ * stopped sending and the database never starts, so the notifications
+ * vanish silently with no error anywhere:
+ *
+ *   1. The send-push-notification edge function is deployed.
+ *   2. SETUP_SERVER_SIDE_PUSH.sql has been run, with real values filled in
+ *      at STEP 2 (edge function URL + service role key).
+ *   3. Its STEP 5 live test shows push_notification_logs status 'sent' —
+ *      not 'pending' (config missing) and not 'failed'.
+ *
+ * If notifications stop arriving for payments, approvals, support messages
+ * or admin notices, set this back to false and rebuild. That restores
+ * client-side sending immediately while the server path is diagnosed.
  *
  * Chat messages and calls are unaffected either way: they never create a
  * `notifications` row, so no trigger can fire for them and they are always
  * sent by the app.
  */
-export const SERVER_SIDE_NOTIFICATION_PUSH = false;
+export const SERVER_SIDE_NOTIFICATION_PUSH = true;
