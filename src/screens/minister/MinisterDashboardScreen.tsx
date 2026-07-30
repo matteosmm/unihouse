@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -67,6 +68,24 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
       fetchStats();
     }, [fetchStats])
   );
+
+  // Recommend the minister set a profile photo (students see it in their
+  // welcome). Prompt once per login while no avatar is set.
+  const promptedRef = useRef(false);
+  useEffect(() => {
+    if (promptedRef.current) return;
+    if (user && user.role === 'minister' && !user.avatar_url) {
+      promptedRef.current = true;
+      Alert.alert(
+        'Add your profile photo',
+        'Students you assist will see your photo when they are welcomed. Add a clear profile picture so they recognise you.',
+        [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Add photo', onPress: () => navigation.navigate('EditProfile') },
+        ]
+      );
+    }
+  }, [user?.id, user?.avatar_url]);
 
   const statCards = [
     { label: 'Listings', value: stats.listings, icon: 'home' as const, colors: ['#0F766E', '#0EA5E9'] },

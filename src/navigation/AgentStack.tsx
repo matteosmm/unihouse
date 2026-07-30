@@ -3,6 +3,8 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { AgentTabs } from './AgentTabs';
 import { AgentAddListingScreen } from '../screens/agent/AgentAddListingScreen';
 import { AgentManageListingsScreen } from '../screens/agent/AgentManageListingsScreen';
+import { AgentManageUploadsScreen } from '../screens/agent/AgentManageUploadsScreen';
+import { BoardingHouseMapScreen } from '../screens/agent/BoardingHouseMapScreen';
 import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen';
 import { AgentPaywallSettingsScreen } from '../screens/agent/AgentPaywallSettingsScreen';
 import { AgentBillingScreen } from '../screens/agent/AgentBillingScreen';
@@ -34,6 +36,8 @@ export const AgentStack = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="AgentTabs" component={AgentTabs} />
       <Stack.Screen name="AgentManageListings" component={AgentManageListingsScreen} />
+      <Stack.Screen name="AgentManageUploads" component={AgentManageUploadsScreen} />
+      <Stack.Screen name="BoardingHouseMap" component={BoardingHouseMapScreen} />
       <Stack.Screen name="AgentAddListing" component={AgentAddListingScreen} />
       <Stack.Screen name="AgentSupportChat" component={AgentSupportChatScreen} />
       <Stack.Screen name="AgentPaywallSettings" component={AgentPaywallSettingsScreen} />

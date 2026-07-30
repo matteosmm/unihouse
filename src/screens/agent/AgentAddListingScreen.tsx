@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +24,8 @@ import { colors, typography, spacing } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
+import { MapboxWebMap } from '../../components/MapboxWebMap';
 
 export const AgentAddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -37,10 +40,33 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
+  const [landlordPhone, setLandlordPhone] = useState('');
   const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both'>('Both');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [capturingLocation, setCapturingLocation] = useState(false);
+  const [mapVisible, setMapVisible] = useState(false);
+
+  const useCurrentLocation = async () => {
+    setCapturingLocation(true);
+    try {
+      const loc = await captureCurrentLocation();
+      if (!loc) {
+        Alert.alert(
+          'Location unavailable',
+          'Could not get your location. Please enable location permission, or pin it on the map instead.'
+        );
+        return;
+      }
+      setLatitude(loc.latitude);
+      setLongitude(loc.longitude);
+    } finally {
+      setCapturingLocation(false);
+    }
+  };
 
   const canUpload = canAgentUpload(user);
   const trialStatus = getTrialStatusInfo(user);
@@ -100,6 +126,14 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
       return;
     }
 
+    if (!hasValidCoords(latitude, longitude)) {
+      Alert.alert(
+        'Location Required',
+        'Pin the boarding house on the map, or use "Use my location" while you are there. Students rely on this to find and get directions to the house.'
+      );
+      return;
+    }
+
     setLoading(true);
     setUploadingImages(true);
 
@@ -128,8 +162,12 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           phone_numbers: phoneNumbersArray,
           images: uploadedImageUrls,
           available: true,
+          occupancy_status: 'available',
           owner_id: user?.id,
           university_proximity: university,
+          landlord_phone: landlordPhone.trim() || null,
+          latitude,
+          longitude,
         })
         .select('id')
         .single();
@@ -287,6 +325,58 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           onChangeText={setPhoneNumbers}
         />
 
+        <Input
+          label="Landlord's Phone Line"
+          placeholder="+260 XXX XXXXXX — used to confirm bookings"
+          value={landlordPhone}
+          onChangeText={setLandlordPhone}
+          keyboardType="phone-pad"
+        />
+
+        {/* Boarding house location */}
+        <View style={styles.locationSection}>
+          <Text style={styles.label}>Boarding House Location *</Text>
+          <Text style={styles.locationHint}>
+            Required. Capture the exact spot with GPS if you're there, or pin it on the map.
+          </Text>
+          <View style={styles.locationButtons}>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.primary }]}
+              onPress={useCurrentLocation}
+              disabled={capturingLocation}
+            >
+              {capturingLocation ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Ionicons name="locate" size={18} color={colors.white} />
+              )}
+              <Text style={styles.locationBtnText}>Use my location</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => setMapVisible(true)}
+            >
+              <Ionicons name="map" size={18} color={colors.white} />
+              <Text style={styles.locationBtnText}>Pin on map</Text>
+            </TouchableOpacity>
+          </View>
+          {hasValidCoords(latitude, longitude) ? (
+            <View style={styles.coordsRow}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text style={styles.coordsText}>
+                Pinned: {latitude?.toFixed(5)}, {longitude?.toFixed(5)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.coordsRow}>
+              <Ionicons name="alert-circle" size={16} color={colors.error} />
+              <Text style={styles.coordsRequired}>
+                Location required — pin the house before saving
+              </Text>
+            </View>
+          )}
+        </View>
+
         <View style={styles.imagesSection}>
           <Text style={styles.label}>Images *</Text>
           <TouchableOpacity style={styles.addImageButton} onPress={pickImages}>
@@ -331,6 +421,33 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
+
+      {/* Map picker modal */}
+      <Modal visible={mapVisible} animationType="slide" onRequestClose={() => setMapVisible(false)}>
+        <View style={styles.mapModal}>
+          <View style={styles.mapModalHeader}>
+            <TouchableOpacity onPress={() => setMapVisible(false)}>
+              <Ionicons name="close" size={26} color={colors.black} />
+            </TouchableOpacity>
+            <Text style={styles.mapModalTitle}>Pin the boarding house</Text>
+            <TouchableOpacity onPress={() => setMapVisible(false)}>
+              <Text style={styles.mapDone}>Done</Text>
+            </TouchableOpacity>
+          </View>
+          <MapboxWebMap
+            mode="pick"
+            center={
+              hasValidCoords(latitude, longitude)
+                ? { latitude: latitude as number, longitude: longitude as number }
+                : undefined
+            }
+            onPick={(c) => {
+              setLatitude(c.latitude);
+              setLongitude(c.longitude);
+            }}
+          />
+        </View>
+      </Modal>
     </AgentScreenLayout>
   );
 };
@@ -474,6 +591,72 @@ const styles = StyleSheet.create({
   submitButton: {
     marginTop: spacing.xl,
     marginBottom: 0,
+  },
+  locationSection: {
+    marginBottom: spacing.lg,
+  },
+  locationHint: {
+    fontSize: typography.xs,
+    color: colors.gray,
+    marginBottom: spacing.sm,
+  },
+  locationButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  locationBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    borderRadius: 12,
+  },
+  locationBtnText: {
+    color: colors.white,
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+  },
+  coordsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  coordsText: {
+    fontSize: typography.sm,
+    color: colors.darkGray,
+    fontWeight: typography.semibold,
+  },
+  coordsRequired: {
+    fontSize: typography.sm,
+    color: colors.error,
+    fontWeight: typography.semibold,
+  },
+  mapModal: {
+    flex: 1,
+    backgroundColor: colors.white,
+  },
+  mapModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing['2xl'],
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderGray,
+  },
+  mapModalTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    color: colors.black,
+  },
+  mapDone: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    color: colors.primary,
   },
 });
 

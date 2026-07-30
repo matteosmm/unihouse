@@ -14,7 +14,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../../context/ThemeContext';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
-import { AgentDetails, getAgentDetails, setAgentActive } from '../../services/agentAdminService';
+import {
+  AgentDetails,
+  getAgentDetails,
+  setAgentActive,
+  setAgentSubscription,
+  SubscriptionMode,
+} from '../../services/agentAdminService';
 
 export const AgentDetailScreen = ({ route, navigation }: any) => {
   const { agentId } = route.params;
@@ -36,6 +42,39 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const applySubscription = (mode: SubscriptionMode) => {
+    if (mode === 'inactive') {
+      void runSubscription(mode, 0);
+      return;
+    }
+    const label = mode === 'premium' ? 'Premium' : 'Trial';
+    Alert.alert(`${label} duration`, `How long should ${label} last?`, [
+      { text: '1 week', onPress: () => runSubscription(mode, 7) },
+      { text: '1 month', onPress: () => runSubscription(mode, 30) },
+      { text: '3 months', onPress: () => runSubscription(mode, 90) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const runSubscription = async (mode: SubscriptionMode, durationDays: number) => {
+    if (!details) return;
+    setWorking(true);
+    try {
+      await setAgentSubscription({ agentId, mode, durationDays });
+      Alert.alert(
+        'Updated',
+        mode === 'inactive'
+          ? 'Agent subscription deactivated.'
+          : `Agent set to ${mode} for ${durationDays} days.`
+      );
+      await load();
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Could not update subscription.');
+    } finally {
+      setWorking(false);
+    }
+  };
 
   const toggleActive = async () => {
     if (!details) return;
@@ -190,6 +229,73 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
           ))
         )}
 
+        {/* Subscription (Premium / Trial) */}
+        <Text style={[styles.section, { color: theme.text }]}>Subscription</Text>
+        <View style={[styles.subCard, { backgroundColor: theme.card }]}>
+          <View style={styles.subStatusRow}>
+            <Ionicons
+              name={
+                agent.agent_subscription_status === 'active'
+                  ? 'star'
+                  : agent.agent_subscription_status === 'trial'
+                  ? 'time'
+                  : 'lock-closed'
+              }
+              size={18}
+              color={
+                agent.agent_subscription_status === 'active'
+                  ? colors.warning
+                  : agent.agent_subscription_status === 'trial'
+                  ? colors.secondary
+                  : colors.gray
+              }
+            />
+            <Text style={[styles.subStatusText, { color: theme.text }]}>
+              {agent.agent_subscription_status === 'active'
+                ? 'Premium'
+                : agent.agent_subscription_status === 'trial'
+                ? 'Trial'
+                : agent.agent_subscription_status || 'Inactive'}
+            </Text>
+            {agent.agent_trial_ends_at || agent.agent_subscription_renew_at ? (
+              <Text style={[styles.subExpiry, { color: theme.textSecondary }]}>
+                until{' '}
+                {new Date(
+                  (agent.agent_subscription_status === 'trial'
+                    ? agent.agent_trial_ends_at
+                    : agent.agent_subscription_renew_at) as string
+                ).toLocaleDateString()}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.subButtons}>
+            <TouchableOpacity
+              style={[styles.subBtn, { backgroundColor: colors.warning }]}
+              onPress={() => applySubscription('premium')}
+              disabled={working}
+            >
+              <Ionicons name="star" size={15} color={colors.white} />
+              <Text style={styles.subBtnText}>Premium</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.subBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => applySubscription('trial')}
+              disabled={working}
+            >
+              <Ionicons name="time" size={15} color={colors.white} />
+              <Text style={styles.subBtnText}>Trial</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.subBtn, { backgroundColor: colors.gray }]}
+              onPress={() => applySubscription('inactive')}
+              disabled={working}
+            >
+              <Ionicons name="lock-closed" size={15} color={colors.white} />
+              <Text style={styles.subBtnText}>Off</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Actions */}
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: suspended ? colors.success : colors.error }, working && { opacity: 0.6 }]}
@@ -273,4 +379,19 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   actionText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  subCard: { borderRadius: 16, padding: spacing.md },
+  subStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },
+  subStatusText: { fontSize: typography.base, fontWeight: typography.bold, textTransform: 'capitalize' },
+  subExpiry: { fontSize: typography.xs, marginLeft: 'auto' },
+  subButtons: { flexDirection: 'row', gap: spacing.sm },
+  subBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: spacing.sm,
+    borderRadius: 10,
+  },
+  subBtnText: { color: colors.white, fontSize: typography.xs, fontWeight: typography.semibold },
 });

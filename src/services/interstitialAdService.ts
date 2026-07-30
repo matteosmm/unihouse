@@ -7,7 +7,9 @@ type ScreenStats = {
   shownThisSession: number;
 };
 
-const isExpoGo = Constants.appOwnership === 'expo';
+const isExpoGo =
+  (Constants as any).executionEnvironment === 'storeClient' ||
+  Constants.appOwnership === 'expo';
 
 const screenStats: Record<AdScreenKey, ScreenStats> = {
   listings: { transitionsSinceLastAd: 0, lastShownAt: 0, shownThisSession: 0 },

@@ -178,7 +178,15 @@ export interface Listing {
   owner_id: string;
   created_at: string;
   university_proximity: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  landlord_phone?: string | null;
+  occupancy_status?: 'available' | 'booked' | 'occupied';
+  occupied_until?: string | null;
+  booked_at?: string | null;
 }
+
+export type OccupancyStatus = 'available' | 'booked' | 'occupied';
 
 export interface MarketplaceItem {
   id: string;

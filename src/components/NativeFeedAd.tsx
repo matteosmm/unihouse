@@ -11,7 +11,9 @@ type NativeFeedAdProps = {
 export const NativeFeedAd: React.FC<NativeFeedAdProps> = ({ showLabel = true }) => {
   const [nativeAd, setNativeAd] = useState<any>(null);
   const [failedToLoad, setFailedToLoad] = useState(false);
-  const isExpoGo = Constants.appOwnership === 'expo';
+  const isExpoGo =
+    (Constants as any).executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo';
 
   useEffect(() => {
     let isMounted = true;

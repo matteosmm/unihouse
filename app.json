@@ -15,11 +15,6 @@
       [
         "expo-build-properties",
         {
-          "android": {
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36,
-            "minSdkVersion": 24
-          },
           "ios": {
             "deploymentTarget": "15.1"
           }
@@ -31,14 +26,18 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#1A3C34",
-          "defaultChannel": "default",
           "enableBackgroundRemoteNotifications": true
         }
       ],
       "@react-native-community/datetimepicker",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "UniHouse uses your location to capture and pin the exact position of boarding houses on the map."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
@@ -65,7 +64,9 @@
         "WAKE_LOCK",
         "POST_NOTIFICATIONS",
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {

@@ -10,7 +10,9 @@ type AdBannerProps = {
 
 export const AdBanner: React.FC<AdBannerProps> = ({ showLabel = true }) => {
   const [failedToLoad, setFailedToLoad] = useState(false);
-  const isExpoGo = Constants.appOwnership === 'expo';
+  const isExpoGo =
+    (Constants as any).executionEnvironment === 'storeClient' ||
+    Constants.appOwnership === 'expo';
 
   if (failedToLoad || isExpoGo) {
     return null;

@@ -1,0 +1,24 @@
+# Files not needed to BUILD the app — excluded from the EAS upload tarball to
+# keep it small and make uploads reliable. (Does not affect what's committed.)
+
+# Dependencies (EAS reinstalls from package.json)
+node_modules/
+
+# Caches / build output
+.expo/
+dist/
+web-build/
+.git/
+
+# Documentation & database scripts (not used by the native build)
+*.md
+*.sql
+supabase/
+
+# Windows / shell helper scripts
+*.bat
+*.ps1
+*.sh
+
+# Local scratch
+*.log

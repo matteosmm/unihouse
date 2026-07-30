@@ -176,15 +176,24 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
             <Ionicons name="arrow-back" size={22} color={colors.white} />
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('AgentAddListing')}
-            disabled={isRestricted}
-            style={[styles.primaryButton, isRestricted && styles.primaryButtonDisabled]}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="add" size={20} color={colors.white} />
-            <Text style={styles.primaryButtonText}>New Listing</Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AgentManageUploads')}
+              style={styles.iconButton}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="refresh-circle" size={22} color={colors.white} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AgentAddListing')}
+              disabled={isRestricted}
+              style={[styles.primaryButton, isRestricted && styles.primaryButtonDisabled]}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="add" size={20} color={colors.white} />
+              <Text style={styles.primaryButtonText}>New Listing</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         <Text style={styles.headerTitle}>My Listings</Text>
         <Text style={styles.headerSubtitle}>
@@ -268,6 +277,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.lg,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   iconButton: {
     width: 42,

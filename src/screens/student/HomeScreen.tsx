@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
+import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -272,6 +273,7 @@ export const HomeScreen = ({ navigation }: any) => {
 
   return (
     <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+      <MinisterWelcomeModal navigation={navigation} />
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <UpdateBanner />
       
@@ -307,20 +309,30 @@ export const HomeScreen = ({ navigation }: any) => {
               </View>
             </TouchableOpacity>
 
-            {/* Notification Bell */}
-            <TouchableOpacity
-              style={[styles.notificationBtn, { backgroundColor: colors.primary }]}
-              onPress={() => navigation.navigate('Notifications')}
-            >
-              <Ionicons name="notifications-outline" size={22} color={colors.white} />
-              {unreadCount > 0 && (
-                <View style={styles.notificationBadge}>
-                  <Text style={styles.notificationBadgeText}>
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
+            {/* Header actions: Complaints + Notification bell */}
+            <View style={styles.headerIcons}>
+              <TouchableOpacity
+                style={[styles.notificationBtn, { backgroundColor: colors.secondary }]}
+                onPress={() => navigation.navigate('MyComplaints')}
+                accessibilityLabel="My complaints"
+              >
+                <Ionicons name="chatbox-ellipses-outline" size={22} color={colors.white} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.notificationBtn, { backgroundColor: colors.primary }]}
+                onPress={() => navigation.navigate('Notifications')}
+              >
+                <Ionicons name="notifications-outline" size={22} color={colors.white} />
+                {unreadCount > 0 && (
+                  <View style={styles.notificationBadge}>
+                    <Text style={styles.notificationBadgeText}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Search Bar */}
@@ -635,13 +647,18 @@ const styles = StyleSheet.create({
   locationText: { 
     fontSize: typography.sm 
   },
-  notificationBtn: { 
-    width: 44, 
-    height: 44, 
-    borderRadius: 22, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    ...shadows.sm 
+  headerIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  notificationBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm
   },
   notificationBadge: { 
     position: 'absolute', 

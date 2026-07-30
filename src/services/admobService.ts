@@ -2,7 +2,9 @@ import Constants from 'expo-constants';
 
 let initialized = false;
 
-const isExpoGo = Constants.appOwnership === 'expo';
+const isExpoGo =
+  (Constants as any).executionEnvironment === 'storeClient' ||
+  Constants.appOwnership === 'expo';
 
 export const initializeGoogleMobileAds = async (): Promise<boolean> => {
   if (isExpoGo) {

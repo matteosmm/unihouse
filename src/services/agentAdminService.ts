@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabase';
 import { User, UserRole } from '../types';
+import { sendInstantNotification } from './realtimeNotificationService';
 
 export interface CreateAgentInput {
   email: string;
@@ -176,4 +177,72 @@ export const setAgentActive = async (
     .update({ is_active: isActive })
     .eq('id', agentId);
   if (error) throw error;
+};
+
+export type SubscriptionMode = 'premium' | 'trial' | 'inactive';
+
+/**
+ * Admin/staff: put an agent into Premium (active) or Trial mode for a set number
+ * of days, or deactivate them. Premium = full paid access; Trial = same access
+ * but time-limited; inactive = restricted.
+ *
+ * Uses the existing agent_subscription_* columns so both the app and web read
+ * the same state:
+ *  - agent_subscription_status: 'active' (premium) | 'trial' | 'inactive'
+ *  - agent_trial_ends_at: trial expiry
+ *  - agent_subscription_renew_at: premium expiry/renewal
+ */
+export const setAgentSubscription = async (params: {
+  agentId: string;
+  mode: SubscriptionMode;
+  durationDays?: number; // required for premium/trial
+  plan?: 'weekly' | 'monthly';
+}): Promise<void> => {
+  const { agentId, mode, durationDays = 30, plan = 'monthly' } = params;
+
+  const end = new Date();
+  end.setDate(end.getDate() + durationDays);
+  const endIso = end.toISOString();
+
+  let updates: Record<string, any>;
+  if (mode === 'premium') {
+    updates = {
+      agent_subscription_status: 'active',
+      agent_subscription_plan: plan,
+      agent_subscription_renew_at: endIso,
+      agent_trial_ends_at: null,
+    };
+  } else if (mode === 'trial') {
+    updates = {
+      agent_subscription_status: 'trial',
+      agent_subscription_plan: plan,
+      agent_trial_ends_at: endIso,
+      agent_subscription_renew_at: endIso,
+    };
+  } else {
+    updates = {
+      agent_subscription_status: 'inactive',
+      agent_subscription_renew_at: null,
+    };
+  }
+
+  const { error } = await supabase.from('users').update(updates).eq('id', agentId);
+  if (error) throw error;
+
+  // Notify the agent about the change.
+  try {
+    const title =
+      mode === 'premium'
+        ? 'Premium activated'
+        : mode === 'trial'
+        ? 'Free trial started'
+        : 'Subscription deactivated';
+    const body =
+      mode === 'inactive'
+        ? 'Your agent access has been deactivated. Contact support or settle billing to continue.'
+        : `Your agent account is now on ${mode} until ${end.toLocaleDateString()}.`;
+    await sendInstantNotification(agentId, 'system', title, body, { type: 'billing' });
+  } catch {
+    // non-fatal
+  }
 };

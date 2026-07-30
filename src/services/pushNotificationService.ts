@@ -14,15 +14,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const isExpoGo = () => {
-  try {
-    // `appOwnership === 'expo'` indicates the Expo Go app.
-    // In SDK 53, remote push (device) notifications are not supported in Expo Go on Android.
-    return Constants.appOwnership === 'expo';
-  } catch {
-    return false;
-  }
-};
+import { isExpoGo } from '../utils/expoEnv';
 
 const maybeSetAndroidNotificationChannel = async () => {
   if (Platform.OS !== 'android') return;

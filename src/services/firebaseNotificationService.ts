@@ -30,13 +30,7 @@ const resolveExpoProjectId = () => {
 // getExpoPushTokenAsync, addPushTokenListener — THROWS a fatal error, crashing
 // the app to a red screen. Remote push requires a development build. We detect
 // Expo Go and skip those calls so the app still loads there for UI testing.
-const isExpoGo = () => {
-  try {
-    return Constants.appOwnership === 'expo';
-  } catch {
-    return false;
-  }
-};
+import { isExpoGo } from '../utils/expoEnv';
 
 // Configure notification handler for foreground notifications
 Notifications.setNotificationHandler({
