@@ -126,6 +126,18 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
       return;
     }
 
+    // Guard the numeric columns so a bad value surfaces as a readable message
+    // instead of a Postgres "numeric field overflow".
+    const priceValue = parseFloat(price);
+    if (!Number.isFinite(priceValue) || priceValue < 0) {
+      Alert.alert('Error', 'Enter a valid price.');
+      return;
+    }
+    if (priceValue > 9_999_999_999) {
+      Alert.alert('Error', 'That price is too large. Enter the monthly rent in Kwacha.');
+      return;
+    }
+
     if (!hasValidCoords(latitude, longitude)) {
       Alert.alert(
         'Location Required',
