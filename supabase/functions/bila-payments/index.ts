@@ -292,7 +292,7 @@ async function webhook(req: Request): Promise<Response> {
 
   const parsed = JSON.parse(raw);
 
-  // Accept both a bare collection object and an { event, data } envelope.
+  // Accept both a bare object and an { event, data } envelope.
   const event: string | undefined = parsed.event ?? parsed.type;
   const collection = parsed.data ?? parsed;
 
@@ -303,6 +303,33 @@ async function webhook(req: Request): Promise<Response> {
   if (!reference) return json({ error: 'No reference on webhook' }, 400);
 
   const db = admin();
+
+  // Bila delivers transfer.* events to the same endpoint. Those settle an
+  // agent payout, not a reservation. Our payout references are prefixed PO-,
+  // which disambiguates even if the event name is absent.
+  const isTransfer =
+    event?.startsWith('transfer.') || collection?.type === 'transfer' || reference.startsWith('PO-');
+
+  if (isTransfer) {
+    const ok = status === 'successful' || status === 'completed' || event === 'transfer.completed';
+    const finished = ok || status === 'failed' || event === 'transfer.failed';
+
+    if (!finished) return json({ received: true, settled: false, status: status ?? event });
+
+    const { data, error } = await db.rpc('settle_agent_payout', {
+      p_reference: reference,
+      p_provider_ref: providerRef ?? null,
+      p_success: ok,
+      p_reason: ok ? null : (collection?.message ?? status ?? 'transfer failed'),
+      p_payload: parsed,
+    });
+
+    if (error) {
+      console.error('[bila] payout settle failed', error);
+      return json({ error: error.message }, 500);
+    }
+    return json({ received: true, settled: true, payout_id: data });
+  }
 
   // Only 'successful' releases the house. 'pending' and 'otp-required' are
   // progress updates, not confirmation.
