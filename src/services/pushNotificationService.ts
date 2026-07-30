@@ -300,6 +300,43 @@ export const registerForPushNotifications = async (
 };
 
 /**
+ * Watch for FCM/APNs rotating the device push token.
+ *
+ * A rotated token silently invalidates the one stored in Supabase, so the user
+ * stops receiving notifications with no visible error. When rotation happens we
+ * re-fetch a fresh Expo token and persist it. Passing `null` as the existing
+ * token forces a new fetch rather than reusing the stale one.
+ */
+let tokenRotationSubscription: { remove: () => void } | null = null;
+
+export const startPushTokenRotationWatch = (userId: string): void => {
+  // Remote-push APIs throw fatally in Expo Go on Android (SDK 53+).
+  if (Platform.OS === 'android' && isExpoGo()) return;
+
+  stopPushTokenRotationWatch();
+
+  try {
+    tokenRotationSubscription = Notifications.addPushTokenListener(() => {
+      console.log('[PUSH] Device push token rotated — re-registering');
+      registerForPushNotifications(userId, null).catch((error) =>
+        console.warn('[PUSH] Failed to re-register after token rotation', error)
+      );
+    });
+  } catch (error) {
+    console.warn('[PUSH] Could not subscribe to push token rotation', error);
+  }
+};
+
+export const stopPushTokenRotationWatch = (): void => {
+  try {
+    tokenRotationSubscription?.remove();
+  } catch {
+    // ignore
+  }
+  tokenRotationSubscription = null;
+};
+
+/**
  * Remove push token from database (on logout)
  */
 export const unregisterPushNotifications = async (userId: string): Promise<void> => {

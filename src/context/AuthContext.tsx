@@ -3,7 +3,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 import { User, UserRole } from '../types';
 import { Session, RealtimeChannel, User as SupabaseAuthUser } from '@supabase/supabase-js';
-import { registerForPushNotifications, unregisterPushNotifications, sendPushNotification } from '../services/pushNotificationService';
+import {
+  registerForPushNotifications,
+  unregisterPushNotifications,
+  sendPushNotification,
+  startPushTokenRotationWatch,
+  stopPushTokenRotationWatch,
+} from '../services/pushNotificationService';
 import { 
   initializeNotificationSystem, 
   cleanupRealtimeSubscriptions,
@@ -372,6 +378,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await subscribeToProfileChanges(data.id);
 
         const pushToken = await registerForPushNotifications(data.id, data.push_token ?? null);
+        // Keep the stored token valid if FCM/APNs rotates it while signed in.
+        startPushTokenRotationWatch(data.id);
         const mergedUser = {
           ...data,
           push_token: pushToken ?? data.push_token ?? null,
@@ -559,6 +567,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     // Unregister push notifications
     if (user) {
+      stopPushTokenRotationWatch();
       await unregisterPushNotifications(user.id);
     }
     
