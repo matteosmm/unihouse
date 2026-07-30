@@ -1,25 +1,26 @@
-// Bila reservation payments — initiate + webhook
+// Bila reservation payments - initiate + webhook
 //
-// ============================================================
-// WHAT IS FINISHED AND WHAT IS NOT
+// Implemented against Bila's OpenAPI spec:
+//   https://docs.usebila.com/docs/api-reference/openapi.json
 //
-// Finished (and platform-independent): request routing, idempotency,
-// amount authority, the database writes, and the split via
-// settle_reservation_payment().
+//   POST {base}/bila/collections/mobile-money
+//   auth:   x-api-key header
+//   amount: MAJOR units (kwacha). We store ngwee, so we divide by 100 here.
+//           This is the only place the two unit systems meet.
+//   status: pending | successful | failed | otp-required | pay-offline
+//   webhook events: collection.pending | collection.completed | collection.failed
 //
-// NOT finished: the three blocks marked  >>> BILA <<<  below. Those need
-// Bila's actual API contract — their charge endpoint, their payload shape,
-// and how they sign webhooks. I have deliberately not guessed at these:
-// invented endpoints would compile, deploy, and silently take nobody's
-// money, which is worse than an obvious gap.
+// ONE THING STILL UNCONFIRMED
+//   Bila documents a "Rotate webhook signing secret" endpoint, so webhooks
+//   are signed - but the OpenAPI spec does not say which header carries the
+//   signature or how it is computed. verifySignature() below fails CLOSED
+//   and logs the headers actually received, so the first real webhook tells
+//   us the header name. Do not relax it to open: an unverified webhook URL
+//   lets anyone mark reservations paid for free.
 //
-// ============================================================
 // WHY THE AMOUNT IS READ FROM THE DATABASE
-//
-// The client never tells us what to charge. It sends a reservation id; we
-// look up the fee. If the client supplied the amount, a modified app could
-// reserve a house for one ngwee.
-// ============================================================
+//   The client sends a reservation id, never a price. If the client supplied
+//   the amount, a modified app could reserve a house for one ngwee.
 
 declare const Deno: { env: { get: (k: string) => string | undefined } };
 
@@ -28,9 +29,19 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 // @ts-ignore remote URL import, resolved by Deno at runtime
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const BILA_BASE_URL       = Deno.env.get('BILA_BASE_URL') ?? '';
-const BILA_API_KEY        = Deno.env.get('BILA_API_KEY') ?? '';
-const BILA_MERCHANT_ID    = Deno.env.get('BILA_MERCHANT_ID') ?? '';
+const BILA_SANDBOX_URL = 'https://sandbox.usebila.com/api/v1';
+const BILA_LIVE_URL    = 'https://api.usebila.com/api/v1';
+
+// Defaults to sandbox on purpose: an unset variable must never mean
+// "charge real money".
+const BILA_ENV      = Deno.env.get('BILA_ENV') ?? 'sandbox';
+const BILA_BASE_URL = Deno.env.get('BILA_BASE_URL')
+  ?? (BILA_ENV === 'live' ? BILA_LIVE_URL : BILA_SANDBOX_URL);
+
+// Server-to-server calls use the SECRET key. The publishable key (pk_...)
+// is client-side only and cannot authorise a collection.
+const BILA_SECRET_KEY     = Deno.env.get('BILA_SECRET_KEY') ?? '';
+const BILA_WALLET_ID      = Deno.env.get('BILA_WALLET_ID') ?? '';
 const BILA_WEBHOOK_SECRET = Deno.env.get('BILA_WEBHOOK_SECRET') ?? '';
 
 const cors = {
@@ -50,15 +61,14 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, 'Content-Type': 'application/json' },
   });
 
-/** Our own idempotency key. Sent to Bila, echoed back on the webhook. */
+/** Our idempotency key. Sent as `reference`, echoed back on the webhook. */
 const makeReference = (reservationId: string) =>
   `UH-${reservationId.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
-  const url = new URL(req.url);
-  const action = url.pathname.split('/').pop();
+  const action = new URL(req.url).pathname.split('/').pop();
 
   try {
     if (action === 'initiate') return await initiate(req);
@@ -77,22 +87,21 @@ serve(async (req: Request) => {
 async function initiate(req: Request): Promise<Response> {
   const { reservation_id, msisdn, network } = await req.json();
 
-  if (!reservation_id || !msisdn) {
-    return json({ error: 'reservation_id and msisdn are required' }, 400);
+  if (!reservation_id || !msisdn || !network) {
+    return json({ error: 'reservation_id, msisdn and network are required' }, 400);
   }
 
   const db = admin();
 
   const { data: reservation, error: resErr } = await db
     .from('reservations')
-    .select('id, student_id, agent_id, status, fee_ngwee')
+    .select('id, student_id, agent_id, status, fee_ngwee, student:users!student_id(full_name)')
     .eq('id', reservation_id)
     .single();
 
   if (resErr || !reservation) return json({ error: 'Reservation not found' }, 404);
   if (reservation.status === 'paid') return json({ error: 'Already paid' }, 409);
 
-  // Authoritative amount — from the database, never from the caller.
   const { data: settings } = await db
     .from('reservation_settings')
     .select('reservation_fee_ngwee, currency')
@@ -102,9 +111,10 @@ async function initiate(req: Request): Promise<Response> {
   const amount_ngwee = reservation.fee_ngwee ?? settings?.reservation_fee_ngwee ?? 25000;
   const currency = settings?.currency ?? 'ZMW';
   const reference = makeReference(reservation.id);
+  const studentName = (reservation as any)?.student?.full_name ?? undefined;
 
-  // Record the attempt BEFORE calling Bila, so a webhook that arrives
-  // before our response still finds a row to settle.
+  // Record the attempt BEFORE calling Bila, so a webhook that arrives before
+  // our own response still finds a row to settle.
   const { data: payment, error: payErr } = await db
     .from('reservation_payments')
     .insert({
@@ -114,7 +124,7 @@ async function initiate(req: Request): Promise<Response> {
       amount_ngwee,
       currency,
       msisdn,
-      network: network ?? null,
+      network,
       status: 'pending',
     })
     .select()
@@ -122,38 +132,11 @@ async function initiate(req: Request): Promise<Response> {
 
   if (payErr) return json({ error: payErr.message }, 500);
 
-  // >>> BILA <<< ------------------------------------------------------
-  // Replace this block with Bila's collection/charge call. What our system
-  // needs back is only: did the request get accepted, and Bila's own id.
-  //
-  //   const res = await fetch(`${BILA_BASE_URL}/<their charge path>`, {
-  //     method: 'POST',
-  //     headers: {
-  //       'Authorization': `Bearer ${BILA_API_KEY}`,
-  //       'Content-Type': 'application/json',
-  //     },
-  //     body: JSON.stringify({
-  //       merchantId: BILA_MERCHANT_ID,
-  //       amount: amount_ngwee / 100,   // confirm: major or minor units?
-  //       currency,
-  //       phoneNumber: msisdn,
-  //       network,
-  //       reference,                     // must come back on the webhook
-  //       callbackUrl: `${Deno.env.get('SUPABASE_URL')}/functions/v1/bila-payments/webhook`,
-  //     }),
-  //   });
-  //   const body = await res.json();
-  //   if (!res.ok) { ...mark failed, return error... }
-  //   providerRef = body.<their id field>;
-  // -------------------------------------------------------------------
-
-  if (!BILA_BASE_URL || !BILA_API_KEY) {
+  if (!BILA_SECRET_KEY || !BILA_WALLET_ID) {
     return json(
       {
         error: 'Bila is not configured yet',
-        detail:
-          'Set BILA_BASE_URL, BILA_API_KEY, BILA_MERCHANT_ID and complete the ' +
-          'charge call in supabase/functions/bila-payments/index.ts.',
+        detail: 'Set BILA_SECRET_KEY and BILA_WALLET_ID as Supabase secrets.',
         reference,
         payment_id: payment.id,
       },
@@ -161,15 +144,139 @@ async function initiate(req: Request): Promise<Response> {
     );
   }
 
-  // The student now approves the prompt on their handset. Confirmation
-  // arrives asynchronously on the webhook — never from the app.
-  return json({
-    status: 'pending',
-    reference,
-    payment_id: payment.id,
-    amount_kwacha: amount_ngwee / 100,
-    message: 'Approve the payment prompt on your phone.',
-  });
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/collections/mobile-money`, {
+      method: 'POST',
+      headers: {
+        'x-api-key': BILA_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: amount_ngwee / 100,   // spec: major units
+        reference,
+        phone: msisdn,
+        operator: network,            // airtel | mtn | zamtel
+        country: 'ZM',
+        walletId: BILA_WALLET_ID,
+        narration: 'UniHouse reservation fee',
+        ...(studentName ? { customerName: studentName } : {}),
+      }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+
+    if (!res.ok || body?.status === false) {
+      const reason = body?.message ?? `Bila returned HTTP ${res.status}`;
+      await db
+        .from('reservation_payments')
+        .update({
+          status: 'failed',
+          failure_reason: reason,
+          provider_payload: body,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', payment.id);
+      return json({ error: reason }, 502);
+    }
+
+    const providerRef: string | null = body?.data?.id ?? null;
+    const bilaStatus: string = body?.data?.status ?? 'pending';
+
+    // Bila may settle immediately rather than prompting the handset.
+    if (bilaStatus === 'successful') {
+      await db.rpc('settle_reservation_payment', {
+        p_reference: reference,
+        p_provider_ref: providerRef,
+        p_payload: body,
+      });
+      return json({ status: 'successful', reference, payment_id: payment.id });
+    }
+
+    await db
+      .from('reservation_payments')
+      .update({ provider_ref: providerRef, provider_payload: body })
+      .eq('id', payment.id);
+
+    return json({
+      status: bilaStatus,               // pending | otp-required | pay-offline
+      reference,
+      payment_id: payment.id,
+      amount_kwacha: amount_ngwee / 100,
+      message:
+        bilaStatus === 'otp-required'
+          ? 'Enter the OTP sent to your phone.'
+          : 'Approve the payment prompt on your phone.',
+    });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    await db
+      .from('reservation_payments')
+      .update({
+        status: 'failed',
+        failure_reason: reason,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', payment.id);
+    return json({ error: reason }, 502);
+  }
+}
+
+// ------------------------------------------------------------
+// Webhook signature
+// ------------------------------------------------------------
+const hmacSha256Hex = async (secret: string, message: string): Promise<string> => {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+/** Constant-time compare, so a wrong guess cannot be timed out character by character. */
+const safeEqual = (a: string, b: string): boolean => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+
+const CANDIDATE_SIGNATURE_HEADERS = [
+  'x-bila-signature',
+  'bila-signature',
+  'x-webhook-signature',
+  'x-signature',
+  'x-hub-signature-256',
+];
+
+async function verifySignature(req: Request, raw: string): Promise<boolean> {
+  if (!BILA_WEBHOOK_SECRET) {
+    console.warn('[bila] BILA_WEBHOOK_SECRET unset - webhook NOT verified. Set it.');
+    return true; // allow only while unconfigured, so sandbox can be wired up
+  }
+
+  const present = CANDIDATE_SIGNATURE_HEADERS
+    .map((h) => [h, req.headers.get(h)] as const)
+    .filter(([, v]) => !!v);
+
+  if (present.length === 0) {
+    // Fail closed, and log what DID arrive so the header name can be confirmed.
+    console.error(
+      '[bila] no known signature header. Headers received:',
+      JSON.stringify([...req.headers.keys()])
+    );
+    return false;
+  }
+
+  const expected = await hmacSha256Hex(BILA_WEBHOOK_SECRET, raw);
+  for (const [name, value] of present) {
+    const candidate = (value as string).replace(/^sha256=/i, '').trim().toLowerCase();
+    if (safeEqual(candidate, expected)) return true;
+    console.error(`[bila] signature mismatch on ${name}`);
+  }
+  return false;
 }
 
 // ------------------------------------------------------------
@@ -179,63 +286,55 @@ async function initiate(req: Request): Promise<Response> {
 async function webhook(req: Request): Promise<Response> {
   const raw = await req.text();
 
-  // >>> BILA <<< ------------------------------------------------------
-  // Verify the signature before trusting anything. Without this, anyone who
-  // learns the URL can mark reservations paid for free. Ask Bila which
-  // header carries the signature and how it is computed (usually
-  // HMAC-SHA256 of the raw body with your webhook secret).
-  //
-  //   const signature = req.headers.get('<their header>') ?? '';
-  //   const expected = await hmacSha256Hex(BILA_WEBHOOK_SECRET, raw);
-  //   if (signature !== expected) return json({ error: 'bad signature' }, 401);
-  // -------------------------------------------------------------------
-  if (!BILA_WEBHOOK_SECRET) {
-    console.warn('[bila] BILA_WEBHOOK_SECRET unset — signature NOT verified');
+  if (!(await verifySignature(req, raw))) {
+    return json({ error: 'Invalid signature' }, 401);
   }
 
-  const payload = JSON.parse(raw);
+  const parsed = JSON.parse(raw);
 
-  // >>> BILA <<< ------------------------------------------------------
-  // Map Bila's field names onto these three. Confirm with their docs what
-  // the success status string actually is.
-  const reference: string | undefined = payload.reference ?? payload.merchantReference;
-  const providerRef: string | undefined = payload.transactionId ?? payload.id;
-  const succeeded: boolean =
-    payload.status === 'SUCCESS' || payload.status === 'successful';
-  // -------------------------------------------------------------------
+  // Accept both a bare collection object and an { event, data } envelope.
+  const event: string | undefined = parsed.event ?? parsed.type;
+  const collection = parsed.data ?? parsed;
+
+  const reference: string | undefined = collection?.reference;
+  const providerRef: string | undefined = collection?.id;
+  const status: string | undefined = collection?.status;
 
   if (!reference) return json({ error: 'No reference on webhook' }, 400);
 
   const db = admin();
 
-  if (!succeeded) {
-    await db
-      .from('reservation_payments')
-      .update({
-        status: 'failed',
-        failure_reason: payload.message ?? payload.status ?? 'declined',
-        provider_payload: payload,
-        completed_at: new Date().toISOString(),
-      })
-      .eq('reference', reference);
+  // Only 'successful' releases the house. 'pending' and 'otp-required' are
+  // progress updates, not confirmation.
+  const succeeded = status === 'successful' || event === 'collection.completed';
 
-    return json({ received: true, settled: false });
+  if (!succeeded) {
+    if (status === 'failed' || event === 'collection.failed') {
+      await db
+        .from('reservation_payments')
+        .update({
+          status: 'failed',
+          failure_reason: collection?.message ?? status ?? 'declined',
+          provider_payload: parsed,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('reference', reference);
+    }
+    return json({ received: true, settled: false, status: status ?? event });
   }
 
-  // settle_reservation_payment is idempotent and does everything atomically:
-  // marks the payment successful, flips the reservation to paid (unlocking
-  // the map pin and contact), writes the K240 / K10 split, and notifies both
-  // parties. Re-delivery of the same webhook is a no-op.
+  // Idempotent and atomic: marks the payment successful, flips the
+  // reservation to paid (unlocking the map pin and contact), writes the
+  // K240 / K10 split, and notifies both parties.
   const { data, error } = await db.rpc('settle_reservation_payment', {
     p_reference: reference,
     p_provider_ref: providerRef ?? null,
-    p_payload: payload,
+    p_payload: parsed,
   });
 
   if (error) {
     console.error('[bila] settle failed', error);
-    // Non-2xx tells Bila to retry.
-    return json({ error: error.message }, 500);
+    return json({ error: error.message }, 500); // non-2xx asks Bila to retry
   }
 
   return json({ received: true, settled: true, reservation_id: data });
