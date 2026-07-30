@@ -9,9 +9,9 @@ import {
   Easing,
   TouchableOpacity,
   Dimensions,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography } from '../../theme';
 
@@ -125,7 +125,11 @@ export const IntroScreen = () => {
           ]}
         >
           <View style={styles.badgeInner}>
-            <Ionicons name="home" size={26} color={colors.white} />
+            <Image
+              source={require('../../../assets/icon.png')}
+              style={styles.badgeLogo}
+              resizeMode="cover"
+            />
           </View>
           <Text style={styles.badgeName}>UNIHOUSE</Text>
           <Text style={styles.badgeTag}>Student Housing</Text>
@@ -197,11 +201,17 @@ const styles = StyleSheet.create({
     width: 62,
     height: 62,
     borderRadius: 31,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 4,
     borderColor: colors.white,
+    // Clip the square app icon into the circular badge.
+    overflow: 'hidden',
+  },
+  badgeLogo: {
+    width: '100%',
+    height: '100%',
   },
   badgeName: {
     marginTop: spacing.sm,

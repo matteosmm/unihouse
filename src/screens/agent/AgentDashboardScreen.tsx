@@ -226,48 +226,34 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
     disabled?: boolean;
     isPremium?: boolean;
   }) => {
-    const gradientColors: GradientStops = disabled
-      ? (['#E5E7EB', '#E5E7EB'] as const)
-      : (gradient ?? (isPremium ? PREMIUM_QUICK_ACTION_GRADIENTS[0] : ([color, color] as const)));
-
-    const iconColor = disabled ? colors.secondaryText : isPremium ? PREMIUM_ACCENT : colors.white;
+    // White card with a colour-chip icon, mirroring the Minister portal.
+    // `gradient` is still accepted so no call site had to change; it is only
+    // used to tint the icon chip when an explicit colour was not supplied.
+    const chipColor = disabled
+      ? colors.lightGray
+      : color || (gradient ? gradient[0] : colors.primary);
 
     return (
       <TouchableOpacity
         style={[
-          styles.quickActionWrapper,
-          disabled && styles.quickActionWrapperDisabled,
-          isPremium && styles.premiumQuickActionWrapper,
+          styles.actionCard,
+          { backgroundColor: theme.card, borderColor: theme.border },
+          disabled && styles.actionCardDisabled,
+          isPremium && styles.actionCardPremium,
         ]}
         onPress={onPress}
         disabled={disabled}
         activeOpacity={0.85}
       >
-        <LinearGradient
-          colors={toLinearGradientColors(gradientColors)}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.quickAction, disabled && styles.quickActionDisabled, isPremium && styles.premiumQuickAction]}
+        <View style={[styles.actionIcon, { backgroundColor: chipColor }]}>
+          <Ionicons name={icon} size={20} color={disabled ? colors.secondaryText : colors.white} />
+        </View>
+        <Text
+          style={[styles.actionTitle, { color: disabled ? colors.secondaryText : theme.text }]}
+          numberOfLines={2}
         >
-          <View
-            style={[
-              styles.quickActionIcon,
-              disabled && styles.quickActionIconDisabled,
-              isPremium && styles.premiumQuickActionIcon,
-            ]}
-          >
-            <Ionicons name={icon} size={24} color={iconColor} />
-          </View>
-          <Text
-            style={[
-              styles.quickActionText,
-              disabled && styles.quickActionTextDisabled,
-              isPremium && styles.premiumQuickActionText,
-            ]}
-          >
-            {title}
-          </Text>
-        </LinearGradient>
+          {title}
+        </Text>
       </TouchableOpacity>
     );
   };
@@ -357,39 +343,55 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
       edges={['top', 'bottom']}
     >
       <StatusBar style="dark" />
-      <View style={styles.headerPlain}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.rolePill}>
-            <Ionicons name="business-outline" size={14} color={colors.primary} />
-            <Text style={styles.rolePillText}>BH Assistant</Text>
-            {hasPremiumAccess && (
-              <View style={styles.premiumDot}>
-                <Ionicons name="star" size={9} color={colors.white} />
-              </View>
-            )}
+      {/* White hero card — same structure as the Minister portal, light theme */}
+      <View style={[styles.hero, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.heroRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.heroTitle, { color: theme.text }]}>BH Assistance Portal</Text>
+            <Text style={[styles.heroSub, { color: theme.textSecondary }]} numberOfLines={1}>
+              Welcome, {user?.full_name || 'BH Assistance'}
+            </Text>
           </View>
 
           <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.iconCircle}
+              style={[styles.iconCircle, { backgroundColor: theme.background }]}
               onPress={() => navigation.navigate('Notifications')}
               accessibilityLabel="Notifications"
             >
-              <Ionicons name="notifications-outline" size={20} color={colors.black} />
+              <Ionicons name="notifications-outline" size={20} color={theme.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => navigation.navigate('AgentProfile')}
               accessibilityLabel="Profile"
             >
-              <View style={styles.avatarSm}>
-                <Ionicons name="person" size={18} color={colors.white} />
+              <View style={styles.heroAvatar}>
+                <Ionicons name="person" size={20} color={colors.white} />
               </View>
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text style={styles.eyebrow}>Welcome back,</Text>
-        <Text style={styles.bigTitle}>{user?.full_name?.split(' ')[0] || 'BH Assistance'}</Text>
+        <View
+          style={[
+            styles.heroPill,
+            hasPremiumAccess ? styles.heroPillPremium : styles.heroPillStandard,
+          ]}
+        >
+          <Ionicons
+            name={hasPremiumAccess ? 'star' : 'business-outline'}
+            size={13}
+            color={hasPremiumAccess ? '#92400E' : colors.primary}
+          />
+          <Text
+            style={[
+              styles.heroPillText,
+              { color: hasPremiumAccess ? '#92400E' : colors.primary },
+            ]}
+          >
+            {hasPremiumAccess ? 'Premium · Boarding House Management' : 'Boarding House Management'}
+          </Text>
+        </View>
       </View>
 
       {loading && !refreshing ? (
@@ -595,56 +597,69 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
-  headerPlain: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  rolePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.white,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 999,
+  // --- White hero card (Minister portal structure, light theme) ---------
+  hero: {
+    margin: spacing.md,
+    borderRadius: 24,
+    padding: spacing.lg,
+    borderWidth: 1,
     ...shadows.sm,
   },
-  rolePillText: { fontSize: typography.xs, fontWeight: typography.semibold, color: colors.black },
-  premiumDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.warning,
+  heroRow: { flexDirection: 'row', alignItems: 'center' },
+  heroTitle: { fontSize: typography['2xl'], fontWeight: typography.bold },
+  heroSub: { fontSize: typography.sm, marginTop: 4 },
+  heroAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  heroPillStandard: { backgroundColor: colors.primaryMuted },
+  heroPillPremium: { backgroundColor: '#FEF3C7' },
+  heroPillText: { fontSize: typography.xs, fontWeight: typography.semibold },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   iconCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm,
-  },
-  avatarSm: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  eyebrow: { fontSize: 24, fontWeight: typography.semibold, color: colors.secondaryText, lineHeight: 29 },
-  bigTitle: { fontSize: 26, fontWeight: typography.bold, color: colors.black, lineHeight: 31, marginBottom: spacing.sm },
+  // --- White quick-action cards -----------------------------------------
+  actionCard: {
+    width: '48%',
+    borderRadius: 18,
+    padding: spacing.md,
+    borderWidth: 1,
+    minHeight: 110,
+    justifyContent: 'space-between',
+  },
+  actionCardDisabled: { opacity: 0.55 },
+  actionCardPremium: { borderColor: PREMIUM_ACCENT, borderWidth: 1.5 },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTitle: {
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+    marginTop: spacing.sm,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -719,7 +734,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: spacing.md,
-    marginTop: -spacing.xl,
+    // The old value pulled the grid up under a full-bleed gradient header.
+    // The hero is now an inset card, so overlapping it would clip the pill.
+    marginTop: 0,
   },
   premiumStatsContainer: {
     paddingHorizontal: spacing.lg,
