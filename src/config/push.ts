@@ -1,28 +1,37 @@
 /**
  * Push delivery configuration.
  *
- * Events that create a row in `notifications` (payments, approvals,
- * rejections, bookings, listings, marketplace, advertising, support
- * messages, admin notices) are delivered by the database:
+ * Events that create a row in `notifications` (support messages, payments,
+ * approvals, rejections, bookings, listings, marketplace, advertising,
+ * admin notices) can be delivered two ways:
  *
- *   INSERT INTO notifications
- *     -> trigger on_notification_created
- *     -> pg_net
- *     -> send-push-notification edge function
- *     -> Expo Push / FCM
+ *   false (default) — the app sends the push itself, right after creating
+ *     the notification row. Always works, but depends on the SENDING
+ *     device staying alive long enough to make the request.
  *
- * That path does not depend on the sending device staying alive, so the
- * recipient still gets the notification if the sender's app is killed
- * mid-action. See SETUP_SERVER_SIDE_PUSH.sql.
+ *   true — the database delivers it:
+ *       INSERT INTO notifications
+ *         -> trigger on_notification_created
+ *         -> pg_net
+ *         -> send-push-notification edge function
+ *     This does not depend on the sender's device, but it requires
+ *     SETUP_SERVER_SIDE_PUSH.sql to have been applied AND verified.
  *
- * While this is true, the app deliberately does NOT also send its own push
- * for those events — doing both delivers every one twice.
+ * DEFAULT IS false ON PURPOSE. If this is true while the trigger is not
+ * installed, the app stops sending these notifications and the database
+ * never starts — they vanish silently, with no error anywhere. A duplicate
+ * notification is a nuisance; a missing one is a broken feature, so the
+ * safe default is the one that always delivers.
  *
- * Set this to false if SETUP_SERVER_SIDE_PUSH.sql has not been applied, or
- * if you remove the trigger. The app then sends them client-side again.
+ * TO ENABLE SERVER-SIDE DELIVERY:
+ *   1. supabase functions deploy send-push-notification
+ *   2. Run SETUP_SERVER_SIDE_PUSH.sql (fill in both STEP 2 placeholders).
+ *   3. Run its STEP 5 live test and confirm push_notification_logs shows
+ *      status 'sent' — not 'pending' or 'failed'.
+ *   4. Only then set this to true, and rebuild.
  *
  * Chat messages and calls are unaffected either way: they never create a
  * `notifications` row, so no trigger can fire for them and they are always
- * sent client-side.
+ * sent by the app.
  */
-export const SERVER_SIDE_NOTIFICATION_PUSH = true;
+export const SERVER_SIDE_NOTIFICATION_PUSH = false;

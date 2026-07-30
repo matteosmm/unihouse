@@ -81,82 +81,62 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             resizeMode="cover"
           />
 
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.12)']}
-            style={styles.immersiveImageOverlay}
-          />
+          {/* Availability tick, top-left */}
+          {listing.available && (
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="checkmark" size={12} color={colors.white} />
+            </View>
+          )}
 
-          <View style={styles.immersiveStatusBadge}>
-            <View style={styles.immersiveStatusDot} />
-            <Text style={styles.immersiveStatusText}>Active</Text>
+          {/* Price pill, top-right */}
+          <View style={styles.pricePill}>
+            <Text style={styles.pricePillText} numberOfLines={1}>
+              K{listing.price.toLocaleString()}
+              <Text style={styles.pricePillUnit}> / Month</Text>
+            </Text>
           </View>
 
-          <View style={styles.immersiveActionRail}>
-            <View style={styles.immersiveActionBubble}>
-              <Ionicons name="link-outline" size={16} color={colors.white} />
-            </View>
+          {/* Rooms pill, bottom-left */}
+          <View style={styles.roomsPill}>
+            <Ionicons name="bed" size={11} color={colors.primary} />
+            <Text style={styles.roomsPillText}>
+              {availableRooms}/{totalRooms} free
+            </Text>
+          </View>
 
-            {showFavorite && user ? (
-              <TouchableOpacity
-                style={styles.immersiveActionBubble}
-                onPress={handleFavoritePress}
-                activeOpacity={0.8}
-                disabled={isToggling}
-              >
+          {/* Favourite, bottom-right */}
+          {showFavorite && user && (
+            <TouchableOpacity
+              style={styles.favoriteButton}
+              onPress={handleFavoritePress}
+              activeOpacity={0.8}
+              disabled={isToggling}
+              accessibilityLabel={isFavorited ? 'Remove from favourites' : 'Add to favourites'}
+            >
+              <View style={[styles.favoriteButtonInner, isFavorited && { backgroundColor: colors.error }]}>
                 <Ionicons
                   name={isFavorited ? 'heart' : 'heart-outline'}
                   size={16}
                   color={colors.white}
                 />
-              </TouchableOpacity>
-            ) : (
-              <View style={styles.immersiveActionBubble}>
-                <Ionicons name="heart-outline" size={16} color={colors.white} />
               </View>
-            )}
-          </View>
-
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={[styles.content, compact && styles.contentCompact]}>
-          <View style={styles.immersiveTitleRowBase}>
-            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{listing.title}</Text>
-            <Text style={styles.price}>K{listing.price.toLocaleString()}</Text>
+          <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{listing.title}</Text>
+
+          <View style={styles.locationRow}>
+            <Ionicons name="location-outline" size={13} color={colors.gray} />
+            <Text style={[styles.location, { color: theme.textSecondary }]} numberOfLines={1}>
+              {listing.location}
+            </Text>
           </View>
 
-          <Text style={[styles.location, { color: theme.textSecondary }]} numberOfLines={1}>{listing.location}</Text>
-
-          <View style={styles.detailsRow}>
-            <View style={styles.detailChip}>
-              <Ionicons name="bed-outline" size={14} color={colors.primary} />
-              <Text style={[styles.detailText, { color: theme.text }]}>{listing.bedrooms}</Text>
-            </View>
-            <View style={styles.detailChip}>
-              <Ionicons name="water-outline" size={14} color={colors.primary} />
-              <Text style={[styles.detailText, { color: theme.text }]}>{listing.bathrooms}</Text>
-            </View>
-            <View style={styles.detailChip}>
-              <Ionicons name="resize-outline" size={14} color={colors.primary} />
-              <Text style={[styles.detailText, { color: theme.text }]}>{listing.total_rooms}</Text>
-            </View>
-          </View>
-
-          <View style={[styles.immersiveMetricStrip, { backgroundColor: theme.inputBackground || colors.primarySoft }]}>
-            <View style={styles.immersiveMetricStripCell}>
-              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Availability</Text>
-              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>{availableRooms}/{totalRooms} rooms</Text>
-            </View>
-            <View style={styles.immersiveMetricStripDivider} />
-            <View style={styles.immersiveMetricStripCell}>
-              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Property type</Text>
-              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]}>{propertyType}</Text>
-            </View>
-            <View style={styles.immersiveMetricStripDivider} />
-            <View style={styles.immersiveMetricStripCell}>
-              <Text style={[styles.immersiveMetricStripLabel, { color: theme.textSecondary }]}>Near</Text>
-              <Text style={[styles.immersiveMetricStripValue, { color: theme.text }]} numberOfLines={1}>{proximity}</Text>
-            </View>
-          </View>
+          <Text style={[styles.immersiveMetaLine, { color: theme.textSecondary }]} numberOfLines={1}>
+            {propertyType} · near {proximity}
+          </Text>
         </View>
       </Pressable>
     );
@@ -179,63 +159,62 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           style={[styles.image, compact && styles.imageCompact]}
           resizeMode="cover"
         />
-        <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.3)']}
-          style={styles.imageOverlay}
-        />
-        {/* Favorite button */}
+
+        {/* Availability tick, top-left */}
+        {listing.available && (
+          <View style={styles.verifiedBadge}>
+            <Ionicons name="checkmark" size={12} color={colors.white} />
+          </View>
+        )}
+
+        {/* Price pill, top-right */}
+        <View style={styles.pricePill}>
+          <Text style={styles.pricePillText} numberOfLines={1}>
+            K{listing.price.toLocaleString()}
+            <Text style={styles.pricePillUnit}> / Month</Text>
+          </Text>
+        </View>
+
+        {/* Rooms pill, bottom-left */}
+        {typeof listing.available_rooms === 'number' && (
+          <View style={styles.roomsPill}>
+            <Ionicons name="bed" size={11} color={colors.primary} />
+            <Text style={styles.roomsPillText}>
+              {Math.max(0, listing.available_rooms)} free
+            </Text>
+          </View>
+        )}
+
+        {/* Favourite, bottom-right — clear of the price pill */}
         {showFavorite && user && (
-          <TouchableOpacity 
-            style={styles.favoriteButton} 
+          <TouchableOpacity
+            style={styles.favoriteButton}
             onPress={handleFavoritePress}
             activeOpacity={0.8}
             disabled={isToggling}
+            accessibilityLabel={isFavorited ? 'Remove from favourites' : 'Add to favourites'}
           >
-            <View style={[
-              styles.favoriteButtonInner,
-              isFavorited && { backgroundColor: colors.error }
-            ]}>
-              <Ionicons 
-                name={isFavorited ? "heart" : "heart-outline"} 
-                size={18} 
-                color={colors.white} 
+            <View style={[styles.favoriteButtonInner, isFavorited && { backgroundColor: colors.error }]}>
+              <Ionicons
+                name={isFavorited ? 'heart' : 'heart-outline'}
+                size={16}
+                color={colors.white}
               />
             </View>
           </TouchableOpacity>
         )}
-        {/* Property type badge */}
-        <View style={styles.typeBadge}>
-          <Text style={styles.typeBadgeText}>
-            {listing.type.replace(/_/g, ' ')}
-          </Text>
-        </View>
       </View>
-      
+
       <View style={[styles.content, compact && styles.contentCompact]}>
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
           {listing.title}
         </Text>
-        
+
         <View style={styles.locationRow}>
-          <Ionicons name="location" size={14} color={colors.primary} />
+          <Ionicons name="location-outline" size={13} color={colors.gray} />
           <Text style={[styles.location, { color: theme.textSecondary }]} numberOfLines={1}>
             {listing.location}
           </Text>
-        </View>
-
-        <View style={styles.detailsRow}>
-          <View style={styles.detailChip}>
-            <Ionicons name="bed-outline" size={14} color={colors.primary} />
-            <Text style={[styles.detailText, { color: theme.text }]}>{listing.bedrooms}</Text>
-          </View>
-          <View style={styles.detailChip}>
-            <Ionicons name="water-outline" size={14} color={colors.primary} />
-            <Text style={[styles.detailText, { color: theme.text }]}>{listing.bathrooms}</Text>
-          </View>
-          <View style={styles.priceContainer}>
-            <Text style={styles.price}>K{listing.price.toLocaleString()}</Text>
-            <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>/month</Text>
-          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -330,9 +309,64 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: colors.white,
-    borderRadius: borderRadius['2xl'],
+    borderRadius: 22,
     marginBottom: spacing.md,
     overflow: 'hidden',
+    padding: 8,
+  },
+  // --- Findora-style overlays -------------------------------------------
+  verifiedBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pricePill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    maxWidth: '62%',
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  pricePillText: {
+    fontSize: 11,
+    fontWeight: typography.bold,
+    color: colors.black,
+  },
+  pricePillUnit: {
+    fontSize: 9,
+    fontWeight: typography.semibold,
+    color: colors.secondaryText,
+  },
+  roomsPill: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  roomsPillText: {
+    fontSize: 10,
+    fontWeight: typography.bold,
+    color: colors.black,
+  },
+  immersiveMetaLine: {
+    fontSize: typography.xs,
+    textTransform: 'capitalize',
+    marginTop: 2,
   },
   cardCompact: {
     width: width * 0.72,
@@ -347,8 +381,8 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: 180,
-    borderTopLeftRadius: borderRadius['2xl'],
-    borderTopRightRadius: borderRadius['2xl'],
+    // Fully rounded and inset from the card edge, matching the reference.
+    borderRadius: 18,
   },
   imageCompact: {
     height: 140,
@@ -372,8 +406,8 @@ const styles = StyleSheet.create({
   },
   favoriteButton: {
     position: 'absolute',
-    top: spacing.md,
-    right: spacing.md,
+    bottom: 8,
+    right: 8,
     zIndex: 10,
   },
   favoriteButtonInner: {
@@ -439,16 +473,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.4)',
   },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: 6,
+    paddingTop: 10,
+    paddingBottom: 4,
   },
   contentCompact: {
-    padding: spacing.md,
+    paddingHorizontal: 6,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
   title: {
-    fontSize: typography.lg,
+    fontSize: typography.base,
     fontWeight: typography.bold,
     color: colors.black,
-    marginBottom: spacing.xs,
+    marginBottom: 3,
   },
   locationRow: {
     flexDirection: 'row',

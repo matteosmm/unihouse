@@ -196,75 +196,51 @@ export const HomeScreen = ({ navigation }: any) => {
             resizeMode="cover"
           />
 
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.1)']}
-            style={styles.cardImageGradient}
-          />
+          {/* Availability tick, top-left */}
+          {item.available && (
+            <View style={styles.cardVerified}>
+              <Ionicons name="checkmark" size={12} color={colors.white} />
+            </View>
+          )}
 
-          <View style={styles.typeBadgeNew}>
-            <View style={styles.typeBadgeDot} />
-            <Text style={styles.typeBadgeText}>Active</Text>
+          {/* Price pill, top-right */}
+          <View style={styles.cardPricePill}>
+            <Text style={styles.cardPricePillText} numberOfLines={1}>
+              K{item.price?.toLocaleString() || '0'}
+              <Text style={styles.cardPricePillUnit}> / Month</Text>
+            </Text>
           </View>
 
-          <View style={styles.cardActionsRail}>
-            <View style={styles.cardActionBubble}>
-              <Ionicons name="link-outline" size={16} color={colors.white} />
-            </View>
-            <View style={styles.cardActionBubble}>
-              <Ionicons name="heart-outline" size={16} color={colors.white} />
-            </View>
+          {/* Highlight pill, bottom-left */}
+          <View style={styles.cardRatingPill}>
+            <Ionicons name={badgeIcon} size={11} color="#F59E0B" />
+            <Text style={styles.cardRatingPillText}>{badgeText}</Text>
           </View>
 
+          {/* Rooms free, bottom-right */}
+          <View style={styles.cardRoomsPill}>
+            <Ionicons name="bed" size={11} color={colors.primary} />
+            <Text style={styles.cardRoomsPillText}>
+              {availableRooms}/{totalRooms}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.cardContentNew}>
-          <View style={styles.cardTitleRow}>
-            <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-              {item.title}
-            </Text>
-            <Text style={styles.cardPrice}>
-              K{item.price?.toLocaleString() || '0'}
-            </Text>
-          </View>
-
-          <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-            {item.location}
+          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+            {item.title}
           </Text>
 
-          <View style={styles.featuresRow}>
-            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-              <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
-              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0}</Text>
-            </View>
-            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-              <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
-              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0}</Text>
-            </View>
-            <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-              <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
-              <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1}</Text>
-            </View>
+          <View style={styles.cardLocationRow}>
+            <Ionicons name="location-outline" size={13} color={colors.gray} />
+            <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
+              {item.location}
+            </Text>
           </View>
 
-          <View style={[styles.metricStrip, { backgroundColor: isDarkMode ? theme.background : '#F7F8FB' }]}>
-            <View style={styles.metricStripCell}>
-              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Availability</Text>
-              <Text style={[styles.metricStripValue, { color: theme.text }]}>{availableRooms}/{totalRooms} rooms</Text>
-            </View>
-            <View style={[styles.metricStripCell, styles.metricStripCellCenter]}>
-              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Property type</Text>
-              <Text style={[styles.metricStripValue, { color: theme.text }]}>{propertyType}</Text>
-            </View>
-            <View style={styles.metricStripCell}>
-              <Text style={[styles.metricStripLabel, { color: theme.textSecondary }]}>Near</Text>
-              <Text style={[styles.metricStripValue, { color: theme.text }]} numberOfLines={1}>{proximity}</Text>
-            </View>
-          </View>
-
-          <View style={styles.cardBadgeBottom}>
-            <Ionicons name={badgeIcon} size={12} color="#FFB800" />
-            <Text style={styles.cardBadgeBottomText}>{badgeText}</Text>
-          </View>
+          <Text style={[styles.cardMetaLine, { color: theme.textSecondary }]} numberOfLines={1}>
+            {propertyType} · near {proximity}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -799,10 +775,63 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
   },
-  cardImage: { 
-    width: '100%', 
-    height: '100%' 
+  cardImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 18,
   },
+  // --- Findora-style card overlays --------------------------------------
+  cardVerified: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardPricePill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    maxWidth: '64%',
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  cardPricePillText: { fontSize: 11, fontWeight: typography.bold, color: colors.black },
+  cardPricePillUnit: { fontSize: 9, fontWeight: typography.semibold, color: colors.secondaryText },
+  cardRatingPill: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  cardRatingPillText: { fontSize: 10, fontWeight: typography.bold, color: colors.black },
+  cardRoomsPill: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  cardRoomsPillText: { fontSize: 10, fontWeight: typography.bold, color: colors.black },
+  cardLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 2 },
+  cardMetaLine: { fontSize: typography.xs, textTransform: 'capitalize' },
   typeBadgeNew: { 
     position: 'absolute', 
     top: spacing.md, 
@@ -859,9 +888,10 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold, 
     color: colors.white 
   },
-  cardContentNew: { 
-    padding: spacing.md,
-    paddingBottom: spacing.lg,
+  cardContentNew: {
+    paddingHorizontal: 6,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
   metricStrip: {
     marginTop: spacing.md,
@@ -906,11 +936,10 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     gap: spacing.md,
   },
-  cardTitle: { 
-    fontSize: typography.base, 
-    fontWeight: typography.bold, 
-    flex: 1,
-    maxWidth: '55%',
+  cardTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    marginBottom: 3,
   },
   cardPrice: { 
     fontSize: typography.base, 
@@ -920,9 +949,9 @@ const styles = StyleSheet.create({
     minWidth: 80,
     textAlign: 'right',
   },
-  cardLocation: { 
-    fontSize: typography.sm, 
-    marginBottom: spacing.sm 
+  cardLocation: {
+    fontSize: typography.sm,
+    flex: 1,
   },
   featuresRow: { 
     flexDirection: 'row', 

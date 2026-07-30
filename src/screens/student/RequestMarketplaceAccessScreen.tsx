@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
+import { sendBulkPushNotifications } from '../../services/pushNotificationService';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
 
@@ -52,23 +53,35 @@ export const RequestMarketplaceAccessScreen = ({ navigation }: any) => {
 
       if (error) throw error;
 
-      // Notify all admins
+      // Notify all admins and ministers
       const { data: admins } = await supabase
         .from('users')
         .select('id')
-        .eq('role', 'admin');
+        .in('role', ['admin', 'minister']);
 
       if (admins) {
+        const title = 'Marketplace Access Request';
+        const message = `${user?.full_name} has requested permission to upload items to the marketplace.`;
+        const payload = { student_id: user?.id };
+
         const notifications = admins.map(admin => ({
           user_id: admin.id,
           type: 'marketplace',
-          title: 'Marketplace Access Request',
-          message: `${user?.full_name} has requested permission to upload items to the marketplace.`,
-          data: { student_id: user?.id },
+          title,
+          message,
+          data: payload,
           read: false,
         }));
 
         await supabase.from('notifications').insert(notifications);
+
+        // The row alone only shows in-app; push is what makes it pop.
+        await sendBulkPushNotifications(
+          admins.map(a => a.id),
+          title,
+          message,
+          { type: 'marketplace', ...payload }
+        );
       }
 
       Alert.alert(

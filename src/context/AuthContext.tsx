@@ -222,10 +222,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     type: string = 'new_user'
   ) => {
     try {
+      // Ministers (union leaders) verify BH Assistances too, so they must
+      // receive registration and verification notifications alongside admins.
       const { data: admins } = await supabase
         .from('users')
         .select('id')
-        .eq('role', 'admin');
+        .in('role', ['admin', 'minister']);
 
       if (!admins || admins.length === 0) {
         return;
