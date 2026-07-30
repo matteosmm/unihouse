@@ -60,6 +60,8 @@ interface MapboxWebMapProps {
   allow3D?: boolean;
   /** Show the satellite / streets basemap switcher. */
   allowSatellite?: boolean;
+  /** Colour key drawn bottom-left, matching the web map. */
+  legend?: { color: string; label: string }[];
   style?: any;
 }
 
@@ -86,6 +88,7 @@ export const MapboxWebMap: React.FC<MapboxWebMapProps> = ({
   threeD = false,
   allow3D = false,
   allowSatellite = false,
+  legend,
   style,
 }) => {
   const webRef = useRef<any>(null);
@@ -123,6 +126,11 @@ export const MapboxWebMap: React.FC<MapboxWebMapProps> = ({
   .mk-pop .row { color:#4B5563; }
   .mk-pop .go { display:block; margin-top:6px; background:#2563EB; color:#fff; border:none;
     border-radius:6px; padding:6px 9px; font-weight:700; font-size:11px; cursor:pointer; width:100%; }
+  .legend { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.94);
+    border:1px solid #E5E7EB; border-radius:10px; padding:7px 10px; font-family:sans-serif;
+    font-size:11px; color:#4B5563; z-index:2; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .legend span { display:flex; align-items:center; gap:6px; }
+  .legend i { width:9px; height:9px; border-radius:50%; display:inline-block; }
 </style>
 </head>
 <body>
@@ -132,6 +140,22 @@ ${mode === 'pick' ? '<div class="hint">Tap the map to set the location</div>' : 
   ${allow3D ? `<button class="ctrl${threeD ? ' on' : ''}" id="btn3d">3D</button>` : ''}
   ${allowSatellite ? '<button class="ctrl" id="btnSat">Satellite</button>' : ''}
 </div>
+${
+  legend && legend.length
+    ? `<div class="legend">${legend
+        .map(
+          (l) =>
+            `<span><i style="background:${l.color}"></i> ${String(l.label).replace(
+              /[&<>"']/g,
+              (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[
+                  c
+                ] as string)
+            )}</span>`
+        )
+        .join('')}</div>`
+    : ''
+}
 <script>
   mapboxgl.accessToken = '${MAPBOX_PUBLIC_TOKEN}';
   var mode = '${mode}';
@@ -432,6 +456,7 @@ ${mode === 'pick' ? '<div class="hint">Tap the map to set the location</div>' : 
     threeD,
     allow3D,
     allowSatellite,
+    legend,
   ]);
 
   // Push the traveller's position in without reloading the map.

@@ -200,6 +200,11 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
             onRouteError={handleRouteError}
             allow3D
             allowSatellite
+            legend={[
+              { color: '#10B981', label: 'Available' },
+              { color: '#F59E0B', label: 'Booked / occupied' },
+              { color: '#2563EB', label: 'You' },
+            ]}
             style={{ flex: 1 }}
           />
 

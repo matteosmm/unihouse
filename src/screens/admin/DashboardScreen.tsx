@@ -336,11 +336,25 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('AddAgent'),
       },
       {
+        key: 'add-minister',
+        title: 'Add Union Leader',
+        icon: 'ribbon' as const,
+        color: '#D97706',
+        onPress: () => navigation.navigate('AddMinister'),
+      },
+      {
         key: 'manage-agents',
         title: 'Manage Agents',
         icon: 'people-circle' as const,
         color: '#8B5CF6',
         onPress: () => navigation.navigate('ManageAgents'),
+      },
+      {
+        key: 'listings-map',
+        title: 'Boarding House Map',
+        icon: 'map' as const,
+        color: '#3D6B5F',
+        onPress: () => navigation.navigate('AdminListingsMap'),
       },
       {
         key: 'complaints',

@@ -29,18 +29,22 @@ const UNIVERSITY_OPTIONS = [
   { label: 'Other University', value: 'Other' },
 ];
 
-export const AddAgentScreen = ({ navigation }: any) => {
+export const AddAgentScreen = ({ route, navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
 
   const isAdmin = user?.role === 'admin';
+  // When opened via the dedicated "Add Union Leader" entry point the role is
+  // fixed, so the account-type picker is hidden.
+  const lockedRole: 'agent' | 'minister' | undefined = route?.params?.lockedRole;
+  const screenTitle = lockedRole === 'minister' ? 'Add Union Leader' : 'Add Agent';
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [university, setUniversity] = useState('CBU');
-  const [role, setRole] = useState<'agent' | 'minister'>('agent');
+  const [role, setRole] = useState<'agent' | 'minister'>(lockedRole ?? 'agent');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -61,7 +65,7 @@ export const AddAgentScreen = ({ navigation }: any) => {
       return;
     }
 
-    const selectedRole = isAdmin ? role : 'agent';
+    const selectedRole = lockedRole ?? (isAdmin ? role : 'agent');
 
     setLoading(true);
     try {
@@ -74,7 +78,7 @@ export const AddAgentScreen = ({ navigation }: any) => {
         role: selectedRole,
       });
 
-      const label = selectedRole === 'minister' ? 'Minister' : 'Agent';
+      const label = selectedRole === 'minister' ? 'Union leader' : 'Agent';
       const confirmationNote = result.needsEmailConfirmation
         ? `\n\nNote: email confirmation is enabled on this project, so ${cleanName} must confirm their email before the first login.`
         : '';
@@ -108,7 +112,7 @@ export const AddAgentScreen = ({ navigation }: any) => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Add Agent</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{screenTitle}</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -120,12 +124,13 @@ export const AddAgentScreen = ({ navigation }: any) => {
           <View style={[styles.infoBanner, { backgroundColor: colors.primary + '15' }]}>
             <Ionicons name="shield-checkmark" size={18} color={colors.primary} />
             <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-              Accounts you add here are created as verified — they can sign in and use agent tools
-              immediately.
+              {lockedRole === 'minister'
+                ? 'Union leader (minister) accounts are created as verified — they can sign in and use the union leader tools immediately.'
+                : 'Accounts you add here are created as verified — they can sign in and use agent tools immediately.'}
             </Text>
           </View>
 
-          {isAdmin && (
+          {isAdmin && !lockedRole && (
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>Account Type</Text>
               <View style={[styles.pickerWrap, { backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA', borderColor: theme.border }]}>
