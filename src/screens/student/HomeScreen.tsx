@@ -18,6 +18,7 @@ import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
 import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
+import { Skeleton } from '../../components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -280,50 +281,21 @@ export const HomeScreen = ({ navigation }: any) => {
       {/* Header Section */}
       <View style={[styles.headerContainer, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
         <View style={styles.header}>
+          {/* Top row: location chip + actions */}
           <View style={styles.headerTop}>
-            {/* Profile and Greeting */}
-            <TouchableOpacity 
-              style={styles.profileSection}
-              onPress={() => navigation.navigate('Profile')}
-              activeOpacity={0.8}
-            >
-              {user?.avatar_url ? (
-                <Image source={{ uri: user.avatar_url }} style={styles.profileAvatar} />
-              ) : (
-                <View style={[styles.profileAvatarPlaceholder, { backgroundColor: colors.primaryMuted }]}>
-                  <Text style={styles.profileInitials}>
-                    {user?.full_name?.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'U'}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.greetingContainer}>
-                <Text style={[styles.greetingText, { color: theme.text }]}>
-                  Hi, {user?.full_name?.split(' ')[0] || 'Student'}
-                </Text>
-                <TouchableOpacity style={styles.locationButton}>
-                  <Text style={[styles.locationText, { color: theme.textSecondary }]}>
-                    Zambia
-                  </Text>
-                  <Ionicons name="chevron-down" size={14} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
+            <TouchableOpacity style={[styles.locationChip, { backgroundColor: isDarkMode ? theme.card : colors.white }]} activeOpacity={0.85}>
+              <Ionicons name="location-outline" size={15} color={colors.primary} />
+              <Text style={[styles.locationChipText, { color: theme.text }]} numberOfLines={1}>Zambia</Text>
+              <Ionicons name="chevron-down" size={13} color={theme.textSecondary} />
             </TouchableOpacity>
 
-            {/* Header actions: Complaints + Notification bell */}
             <View style={styles.headerIcons}>
               <TouchableOpacity
-                style={[styles.notificationBtn, { backgroundColor: colors.secondary }]}
-                onPress={() => navigation.navigate('MyComplaints')}
-                accessibilityLabel="My complaints"
-              >
-                <Ionicons name="chatbox-ellipses-outline" size={22} color={colors.white} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.notificationBtn, { backgroundColor: colors.primary }]}
+                style={[styles.iconCircle, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
                 onPress={() => navigation.navigate('Notifications')}
+                accessibilityLabel="Notifications"
               >
-                <Ionicons name="notifications-outline" size={22} color={colors.white} />
+                <Ionicons name="notifications-outline" size={20} color={theme.text} />
                 {unreadCount > 0 && (
                   <View style={styles.notificationBadge}>
                     <Text style={styles.notificationBadgeText}>
@@ -332,8 +304,24 @@ export const HomeScreen = ({ navigation }: any) => {
                   </View>
                 )}
               </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => navigation.navigate('Profile')} activeOpacity={0.85} accessibilityLabel="Profile">
+                {user?.avatar_url ? (
+                  <Image source={{ uri: user.avatar_url }} style={styles.profileAvatar} />
+                ) : (
+                  <View style={[styles.profileAvatarPlaceholder, { backgroundColor: colors.primaryMuted }]}>
+                    <Text style={styles.profileInitials}>
+                      {user?.full_name?.split(' ').filter(Boolean).slice(0, 2).map((pt) => pt[0]?.toUpperCase()).join('') || 'U'}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
             </View>
           </View>
+
+          {/* Headline */}
+          <Text style={[styles.discoverLine, { color: theme.textSecondary }]}>Discover</Text>
+          <Text style={[styles.discoverTitle, { color: theme.text }]}>Your New Home</Text>
 
           {/* Search Bar */}
           <TouchableOpacity
@@ -435,10 +423,10 @@ export const HomeScreen = ({ navigation }: any) => {
             >
               {[1, 2, 3].map((i) => (
                 <View key={i} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                  <Skeleton height={140} radius={16} />
                   <View style={styles.cardContentNew}>
-                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                    <Skeleton height={16} width="70%" radius={6} />
+                    <Skeleton height={12} width="50%" radius={6} style={{ marginTop: 8 }} />
                   </View>
                 </View>
               ))}
@@ -498,10 +486,10 @@ export const HomeScreen = ({ navigation }: any) => {
             >
               {[1, 2, 3].map((i) => (
                 <View key={`featured-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                  <Skeleton height={140} radius={16} />
                   <View style={styles.cardContentNew}>
-                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                    <Skeleton height={16} width="70%" radius={6} />
+                    <Skeleton height={12} width="50%" radius={6} style={{ marginTop: 8 }} />
                   </View>
                 </View>
               ))}
@@ -608,7 +596,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     justifyContent: 'space-between', 
     alignItems: 'center', 
-    marginBottom: spacing.lg 
+    marginBottom: spacing.md 
+  },
+  locationChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    maxWidth: '60%',
+    ...shadows.sm,
+  },
+  locationChipText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  discoverLine: {
+    fontSize: 26,
+    fontWeight: typography.semibold,
+    lineHeight: 31,
+  },
+  discoverTitle: {
+    fontSize: 26,
+    fontWeight: typography.bold,
+    lineHeight: 31,
+    marginBottom: spacing.md,
   },
   profileSection: { 
     flexDirection: 'row', 
@@ -616,16 +634,16 @@ const styles = StyleSheet.create({
     gap: spacing.md 
   },
   profileAvatar: { 
-    width: 50, 
-    height: 50, 
-    borderRadius: 25, 
+    width: 42, 
+    height: 42, 
+    borderRadius: 21, 
     borderWidth: 2, 
     borderColor: colors.white 
   },
   profileAvatarPlaceholder: { 
-    width: 50, 
-    height: 50, 
-    borderRadius: 25, 
+    width: 42, 
+    height: 42, 
+    borderRadius: 21, 
     alignItems: 'center', 
     justifyContent: 'center' 
   },
@@ -682,10 +700,10 @@ const styles = StyleSheet.create({
   searchBar: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    borderRadius: borderRadius['2xl'], 
-    paddingVertical: spacing.sm, 
+    borderRadius: 999, 
+    paddingVertical: 9, 
     paddingLeft: spacing.md, 
-    paddingRight: spacing.xs, 
+    paddingRight: 6, 
     gap: spacing.sm, 
     ...shadows.sm 
   },
