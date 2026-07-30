@@ -15,6 +15,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -40,6 +41,11 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 export const ChatScreen = ({ route, navigation }: any) => {
   const { chatId } = route.params;
   const { theme, isDarkMode } = useTheme();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
   const { user } = useAuth();
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -675,8 +681,10 @@ export const ChatScreen = ({ route, navigation }: any) => {
     );
   };
 
+  // No 'bottom' edge here — the input bar applies the bottom inset itself via
+  // useChatKeyboard, so it can drop it while the keyboard is up.
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       {/* Full Screen Image Viewer Modal */}
       <Modal
         visible={!!selectedImage}
@@ -703,8 +711,8 @@ export const ChatScreen = ({ route, navigation }: any) => {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        behavior={kbBehavior}
+        keyboardVerticalOffset={kbOffset}
       >
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
@@ -882,7 +890,12 @@ export const ChatScreen = ({ route, navigation }: any) => {
         )}
 
         {/* Input Area */}
-        <View style={[styles.inputContainer, { backgroundColor: theme.background }]}>
+        <View
+          style={[
+            styles.inputContainer,
+            { backgroundColor: theme.background, paddingBottom: spacing.md + inputBottomPadding },
+          ]}
+        >
           {!isRecording ? (
             <>
               <View style={[styles.inputWrapper, { backgroundColor: isDarkMode ? theme.card : '#f0f0f0' }]}>

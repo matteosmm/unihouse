@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -24,12 +24,14 @@ import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
 import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
 type MarketplaceFeedItem = MarketplaceItem | { __nativeAdId: string };
 
 export const MarketplaceScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
@@ -361,7 +363,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
         key={viewMode} // Force re-render when view mode changes
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? styles.productRow : undefined}
-        contentContainerStyle={styles.productList}
+        contentContainerStyle={[styles.productList, { paddingBottom: tabBarClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />

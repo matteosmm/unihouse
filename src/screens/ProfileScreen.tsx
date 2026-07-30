@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+﻿import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,8 +18,10 @@ import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTabBarClearance } from '../hooks/useTabBarClearance';
 
 export const ProfileScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user, signOut } = useAuth();
   const { isDarkMode, toggleTheme, theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -149,7 +151,7 @@ export const ProfileScreen = ({ navigation }: any) => {
       <ScrollView 
         style={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: tabBarClearance }}
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card }]}>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -23,12 +23,14 @@ import {
   SupportMessage,
 } from '../../services/supportChatService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminSupportChatScreen = ({ route, navigation }: any) => {
   const { conversationId } = route.params;
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const { behavior: kbBehavior, keyboardVerticalOffset: kbOffset, inputBottomPadding } = useChatKeyboard();
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -142,8 +144,8 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
     <AdminScreenLayout backgroundColor={theme.background}>
       <KeyboardAvoidingView
         style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        behavior={kbBehavior}
+        keyboardVerticalOffset={kbOffset}
       >
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
@@ -177,7 +179,7 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
         />
       )}
 
-        <View style={[styles.inputContainer, { backgroundColor: theme.card }]}>
+        <View style={[styles.inputContainer, { backgroundColor: theme.card, paddingBottom: spacing.md + inputBottomPadding }]}>
         <TextInput
           style={[styles.input, { color: theme.text, backgroundColor: theme.surface }]}
           placeholder="Type your reply..."

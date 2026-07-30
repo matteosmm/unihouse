@@ -19,6 +19,7 @@ import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
 import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
 import { Skeleton } from '../../components/Skeleton';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -60,6 +61,7 @@ export const HomeScreen = ({ navigation }: any) => {
   const { unreadCount } = useNotifications();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const tabBarClearance = useTabBarClearance();
   const [listings, setListings] = useState<Listing[]>([]);
   const [popularListings, setPopularListings] = useState<Listing[]>([]);
   const [notices, setNotices] = useState<AdminNotice[]>([]);
@@ -355,7 +357,7 @@ export const HomeScreen = ({ navigation }: any) => {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabBarClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
@@ -717,7 +719,7 @@ const styles = StyleSheet.create({
     color: colors.white 
   },
   content: { flex: 1 },
-  contentContainer: { paddingTop: spacing.lg, paddingBottom: 100 },
+  contentContainer: { paddingTop: spacing.lg },
   section: { marginBottom: spacing.xl },
   adBannerSection: {
     marginBottom: spacing.xl,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,8 +18,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { getUserFavorites, removeFavorite, Favorite } from '../../services/favoritesService';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 export const FavoritesScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [favorites, setFavorites] = useState<Favorite[]>([]);
@@ -122,7 +124,7 @@ export const FavoritesScreen = ({ navigation }: any) => {
           data={favorites}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
   countText: { fontSize: typography.sm, fontWeight: typography.semibold },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
-  listContent: { padding: spacing.lg, paddingBottom: 100 },
+  listContent: { padding: spacing.lg },
   adBannerContainer: { marginTop: spacing.sm },
   cardContainer: { position: 'relative', marginBottom: spacing.md },
   removeButton: {

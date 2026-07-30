@@ -37,6 +37,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
   const [profile, setProfile] = useState<RouteProfile>('driving');
   const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const [unpinned, setUnpinned] = useState(0);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -52,8 +53,13 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
       const { data, error } = await query;
       if (error) throw error;
 
-      const pts: MapMarker[] = (data ?? [])
-        .filter((l: any) => hasValidCoords(l.latitude, l.longitude))
+      const rows = data ?? [];
+      const pinned = rows.filter((l: any) => hasValidCoords(l.latitude, l.longitude));
+      // Houses saved before pinning was required have no coordinates and
+      // cannot appear on a map — say so rather than letting them vanish.
+      setUnpinned(rows.length - pinned.length);
+
+      const pts: MapMarker[] = pinned
         .map((l: any) => {
           const status = l.occupancy_status || (l.available ? 'available' : 'occupied');
           const overdue =
@@ -161,7 +167,9 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
           <Ionicons name="map-outline" size={64} color={colors.lightGray} />
           <Text style={styles.emptyText}>No saved locations</Text>
           <Text style={styles.emptySub}>
-            Pin a boarding house location when adding it to see it here.
+            {unpinned > 0
+              ? `${unpinned} boarding house(s) have no location pinned yet, so they cannot be shown on the map. Edit one and pin it to get directions.`
+              : 'Pin a boarding house location when adding it to see it here.'}
           </Text>
         </View>
       ) : (
@@ -242,7 +250,9 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
               <View style={styles.footerRow}>
                 <Ionicons name="information-circle-outline" size={18} color={colors.gray} />
                 <Text style={styles.footerHint}>
-                  Tap a pin for details, then "Directions". Use 3D / Satellite to explore.
+                  {unpinned > 0
+                    ? `Tap a pin for details, then "Directions". ${unpinned} house(s) still need a pin.`
+                    : 'Tap a pin for details, then "Directions". Use 3D / Satellite to explore.'}
                 </Text>
               </View>
             )}

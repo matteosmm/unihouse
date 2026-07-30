@@ -54,6 +54,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#42A5F5"
       },
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.unihomes.unihouse",
       "googleServicesFile": "./google-services.json",
       "permissions": [
