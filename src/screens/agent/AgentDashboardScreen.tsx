@@ -34,7 +34,8 @@ interface AgentStats {
   unreadMessages: number;
 }
 
-const PREMIUM_HEADER_GRADIENT = ['#020617', '#0f172a', '#1f2937'] as const;
+// The dark premium header gradient was dropped when the portal moved to a
+// light theme; premium is now signalled by the gold pill and card accents.
 const PREMIUM_STAT_GRADIENTS = [
   ['#F59E0B', '#D97706'] as const,
   ['#FBBF24', '#F59E0B'] as const,
@@ -273,7 +274,6 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
 
   const isRestricted = subscriptionStatus === 'past_due' || subscriptionStatus === 'inactive';
   const hasPremiumAccess = subscriptionStatus === 'active' || subscriptionStatus === 'trial';
-  const headerGradient: GradientStops = hasPremiumAccess ? PREMIUM_HEADER_GRADIENT : gradients.primary;
   const renewalDateText = renewAt
     ? renewAt.toLocaleDateString(undefined, {
         day: 'numeric',
@@ -681,7 +681,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundGray,
   },
   premiumContainer: {
-    backgroundColor: '#020617',
+    // Premium used to flip the whole dashboard to near-black (#020617).
+    // The portal is a light theme now, so premium stays light and is
+    // signalled by the gold pill and card accents instead.
+    backgroundColor: colors.backgroundGray,
   },
   header: {
     paddingTop: spacing['3xl'],

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -167,7 +167,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           })
           .eq('id', bookingData.id);
         Alert.alert(
-          'Booking Created! 🎉',
+          'Booking Created! ðŸŽ‰',
           `Please pay the reservation fee of K${fee} within ${resolved?.instructions ? 'the instructed timeframe' : '3 days'} to secure your booking. ${newAvailableRooms} room(s) remaining.`,
           [
             {
@@ -178,10 +178,13 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             {
               text: 'Pay Now',
               onPress: () => {
-                navigation.navigate('Payment', {
-                  bookingId: bookingData.id,
-                  listingTitle: listing.title,
-                  totalPrice,
+                // Straight to proof upload; the old Payment screen was only
+                // a wrapper around this one button.
+                navigation.navigate('PaymentScreenshot', {
+                  referenceType: 'booking',
+                  referenceId: bookingData.id,
+                  amount: fee,
+                  title: `Reservation Fee - ${listing.title}`,
                 });
               },
             },
@@ -190,7 +193,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       } catch (paywallError) {
         console.error('Failed to load paywall settings', paywallError);
         Alert.alert(
-          'Booking Created! 🎉',
+          'Booking Created! ðŸŽ‰',
           `Please pay the reservation fee within 3 days to secure your booking. ${newAvailableRooms} room(s) remaining.`,
           [
             { text: 'OK', onPress: () => navigation.navigate('MyBookings') },

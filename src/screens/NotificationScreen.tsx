@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+﻿import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -96,7 +96,7 @@ export const NotificationScreen = ({ navigation }: any) => {
         const bookingId = data.booking_id as string | undefined;
         if (role === 'student') {
           if (bookingId) {
-            safeNavigate('Payment', { bookingId });
+            safeNavigate('MyBookings');
           } else {
             safeNavigate('MyBookings');
           }

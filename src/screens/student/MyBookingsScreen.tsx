@@ -136,14 +136,22 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         : booking.total_price;
     const amountLabel = isPaid ? 'Total Amount' : 'Amount Due';
 
+    // The old Payment screen was only a wrapper that offered a single
+    // "Upload Payment Proof" button, so it is skipped entirely now.
+    const openPayment = () =>
+      navigation.navigate('PaymentScreenshot', {
+        referenceType: 'booking',
+        referenceId: booking.id,
+        amount: amountToShow,
+        title: `Reservation Fee - ${booking.listings.title}`,
+      });
+
     return (
       <TouchableOpacity
         key={booking.id}
         style={styles.card}
         onPress={() => {
-          if (booking.payment_status !== 'paid') {
-            navigation.navigate('Payment', { bookingId: booking.id });
-          }
+          if (booking.payment_status !== 'paid') openPayment();
         }}
       >
         <View style={styles.cardHeader}>
@@ -182,12 +190,9 @@ export const MyBookingsScreen = ({ navigation }: any) => {
           </View>
 
           {booking.payment_status !== 'paid' && (
-            <TouchableOpacity
-              style={styles.payButton}
-              onPress={() => navigation.navigate('Payment', { bookingId: booking.id })}
-            >
+            <TouchableOpacity style={styles.payButton} onPress={openPayment}>
               <LinearGradient colors={gradients.primary} style={styles.payButtonGradient}>
-                <Text style={styles.payButtonText}>Make Payment</Text>
+                <Text style={styles.payButtonText}>Upload payment proof</Text>
                 <Ionicons name="arrow-forward" size={20} color={colors.white} />
               </LinearGradient>
             </TouchableOpacity>

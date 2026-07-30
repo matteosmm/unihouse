@@ -120,6 +120,41 @@ export interface InitiateResult {
 }
 
 /**
+ * Pull the real reason out of a Supabase Functions error.
+ *
+ * supabase-js reports every non-2xx as the same opaque string, "Edge Function
+ * returned a non-2xx status code", and hides the body on `error.context`.
+ * Without unwrapping it the user is told nothing at all — the function may
+ * have said "Bila is not configured yet" or "Reservation not found" and none
+ * of it reaches the screen.
+ */
+const describeFunctionError = async (error: any, fallback: string): Promise<string> => {
+  const res = error?.context;
+
+  // 404 means the function was never deployed, which is worth saying plainly
+  // rather than leaving as a mystery.
+  if (res?.status === 404) {
+    return 'The payment service is not deployed yet. Deploy the bila-payments function.';
+  }
+
+  try {
+    if (typeof res?.json === 'function') {
+      const body = await res.json();
+      const detail = body?.detail ? ` ${body.detail}` : '';
+      if (body?.error) return `${body.error}.${detail}`.trim();
+    } else if (typeof res?.text === 'function') {
+      const text = await res.text();
+      if (text) return text;
+    }
+  } catch {
+    // Body already consumed or not JSON — fall through.
+  }
+
+  if (res?.status) return `${fallback} (HTTP ${res.status})`;
+  return error?.message || fallback;
+};
+
+/**
  * Ask Bila to prompt the student's handset. Confirmation never comes back
  * through this call — it arrives on the server webhook — so the UI must
  * watch the reservation rather than trust this response.
@@ -137,7 +172,9 @@ export const initiatePayment = async (params: {
     },
   });
 
-  if (error) throw new Error(error.message || 'Could not start the payment');
+  if (error) {
+    throw new Error(await describeFunctionError(error, 'Could not start the payment'));
+  }
   if ((data as any)?.error) throw new Error((data as any).error);
   return data as InitiateResult;
 };
@@ -230,7 +267,9 @@ export const resolvePayoutAccount = async (phone: string, operator: MobileNetwor
   const { data, error } = await supabase.functions.invoke('bila-payouts/resolve', {
     body: { phone, operator },
   });
-  if (error) throw new Error(error.message || 'Could not verify that number');
+  if (error) {
+    throw new Error(await describeFunctionError(error, 'Could not verify that number'));
+  }
   if ((data as any)?.error) throw new Error((data as any).error);
   return data as { account_name: string | null; phone: string; operator: string };
 };

@@ -1,4 +1,4 @@
-import * as Notifications from 'expo-notifications';
+﻿import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform, Alert } from 'react-native';
@@ -126,11 +126,11 @@ const getUserPushTokenBestEffort = async (userId: string): Promise<string | null
  * We standardise on Expo push tokens (ExponentPushToken[...]). On Android, Expo
  * delivers these through Firebase Cloud Messaging using the bundled
  * google-services.json, so notifications pop up as heads-up banners even when
- * the app is fully closed — no Supabase edge function or FCM server key handling
+ * the app is fully closed â€” no Supabase edge function or FCM server key handling
  * required on the client.
  *
  * Requirements for closed-app delivery (all build-time, not code):
- *  - A development or production build (NOT Expo Go — remote push is disabled
+ *  - A development or production build (NOT Expo Go â€” remote push is disabled
  *    in Expo Go on Android since SDK 53).
  *  - FCM credentials uploaded to the Expo project (`eas credentials`), so Expo's
  *    push service can talk to your Firebase project.
@@ -188,7 +188,7 @@ export const registerForPushNotifications = async (
 
     // Reuse the existing token only if it is already an Expo push token.
     // Anything else (e.g. a legacy raw FCM token) is discarded so we re-fetch
-    // a proper Expo token — this migrates old installs onto the new pipeline.
+    // a proper Expo token â€” this migrates old installs onto the new pipeline.
     let token: string | null =
       existingToken && looksLikeExpoPushToken(existingToken) ? existingToken : null;
 
@@ -317,7 +317,7 @@ export const startPushTokenRotationWatch = (userId: string): void => {
 
   try {
     tokenRotationSubscription = Notifications.addPushTokenListener(() => {
-      console.log('[PUSH] Device push token rotated — re-registering');
+      console.log('[PUSH] Device push token rotated â€” re-registering');
       registerForPushNotifications(userId, null).catch((error) =>
         console.warn('[PUSH] Failed to re-register after token rotation', error)
       );
@@ -383,7 +383,7 @@ export const unregisterPushNotifications = async (userId: string): Promise<void>
  * This is intentionally client-side and Supabase-free: the sender's app posts
  * to https://exp.host/--/api/v2/push/send with the recipient's Expo push token.
  * Expo forwards to FCM (Android) / APNs (iOS), so the OS shows a heads-up popup
- * even when the recipient's app is closed — the WhatsApp-style behaviour.
+ * even when the recipient's app is closed â€” the WhatsApp-style behaviour.
  */
 export const sendPushNotification = async (
   userId: string,
@@ -500,9 +500,9 @@ const sendViaExpoPushAPI = async (
     null;
 
   if (isSuccess) {
-    console.log(`[PUSH] ✅ Notification sent successfully!`);
+    console.log(`[PUSH] âœ… Notification sent successfully!`);
   } else {
-    console.warn('[PUSH] ❌ Failed:', errorMessage || 'Unknown error');
+    console.warn('[PUSH] âŒ Failed:', errorMessage || 'Unknown error');
     
     // Retry on failure
     if (retryCount < MAX_RETRIES && !errorMessage?.includes('InvalidCredentials')) {
@@ -744,7 +744,7 @@ export const handleNotificationResponse = async (
         const bookingId = payload.booking_id as string | undefined;
         if (role === 'student') {
           if (bookingId) {
-            safeNavigate('Payment', { bookingId });
+            safeNavigate('MyBookings');
           } else {
             safeNavigate('MyBookings');
           }
