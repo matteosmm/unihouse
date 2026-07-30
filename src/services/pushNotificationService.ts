@@ -548,11 +548,35 @@ const sendViaExpoPushAPI = async (
     (Array.isArray(result?.errors) ? result.errors[0]?.message : undefined) ||
     null;
 
+  const errorCode = ticket?.details?.error ?? null;
+
   if (isSuccess) {
     console.log(`[PUSH] âœ… Notification sent successfully!`);
   } else {
     console.warn('[PUSH] âŒ Failed:', errorMessage || 'Unknown error');
     
+    // DeviceNotRegistered means this token is dead - the app was uninstalled,
+    // or the token rotated and we still hold the old one. Retrying cannot
+    // help, and leaving it active silently blocks EVERY future notification
+    // to this user. Retire it; the next app open issues a fresh one.
+    if (errorCode === 'DeviceNotRegistered') {
+      console.warn('[PUSH] Token no longer registered - deactivating it.');
+      try {
+        await supabase
+          .from('user_push_tokens')
+          .update({ active: false })
+          .eq('push_token', pushToken);
+        await supabase
+          .from('users')
+          .update({ push_token: null })
+          .eq('id', userId)
+          .eq('push_token', pushToken);
+      } catch (cleanupError) {
+        console.warn('[PUSH] Could not deactivate dead token', cleanupError);
+      }
+      return false;
+    }
+
     // Retry on failure
     if (retryCount < MAX_RETRIES && !errorMessage?.includes('InvalidCredentials')) {
       console.log(`[PUSH] Retrying in 2 seconds...`);
