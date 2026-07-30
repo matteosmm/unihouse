@@ -1,6 +1,7 @@
 import { supabase } from '../config/supabase';
 import { User } from '../types';
 import { sendPushNotification } from './pushNotificationService';
+import { SERVER_SIDE_NOTIFICATION_PUSH } from '../config/push';
 
 export interface SupportMessage {
   id: string;
@@ -73,8 +74,11 @@ const insertNotification = async (
       p_data: data,
     });
 
-    // Send push notification
-    await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
+    // Delivered server-side by the notifications trigger; sending here too
+    // would duplicate it. See src/config/push.ts.
+    if (!SERVER_SIDE_NOTIFICATION_PUSH) {
+      await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
+    }
   } catch (error) {
     console.error('Failed to create support notification:', error);
   }
