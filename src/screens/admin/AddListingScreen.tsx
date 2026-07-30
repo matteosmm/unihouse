@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Alert,
   Image,
+  Modal,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,8 @@ import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
+import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
+import { MapboxWebMap } from '../../components/MapboxWebMap';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
@@ -73,6 +76,28 @@ export const AddListingScreen = ({ navigation }: any) => {
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [capturingLocation, setCapturingLocation] = useState(false);
+  const [mapVisible, setMapVisible] = useState(false);
+
+  const useCurrentLocation = async () => {
+    setCapturingLocation(true);
+    try {
+      const loc = await captureCurrentLocation();
+      if (!loc) {
+        Alert.alert(
+          'Location unavailable',
+          'Could not get your location. Enable location permission, or pin it on the map instead.'
+        );
+        return;
+      }
+      setLatitude(loc.latitude);
+      setLongitude(loc.longitude);
+    } finally {
+      setCapturingLocation(false);
+    }
+  };
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -99,6 +124,17 @@ export const AddListingScreen = ({ navigation }: any) => {
 
     if (images.length === 0) {
       Alert.alert('Error', 'Please add at least one image');
+      return;
+    }
+
+    // Required for the same reason as on the assistance screen: without a pin
+    // the listing never appears on the map and a student who pays to unlock
+    // the location gets nothing.
+    if (!hasValidCoords(latitude, longitude)) {
+      Alert.alert(
+        'Location Required',
+        'Pin the boarding house on the map, or use "Use my location" while you are there.'
+      );
       return;
     }
 
@@ -136,6 +172,8 @@ export const AddListingScreen = ({ navigation }: any) => {
           available: true,
           owner_id: user?.id,
           university_proximity: university,
+          latitude,
+          longitude,
         })
         .select('id')
         .single();
@@ -348,6 +386,53 @@ export const AddListingScreen = ({ navigation }: any) => {
           />
         </View>
 
+        {/* Boarding house location */}
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Boarding House Location *</Text>
+          <Text style={[styles.locationHint, { color: theme.textSecondary }]}>
+            Required. Capture the exact spot with GPS if you are there, or pin it on the map.
+            Students unlock this after paying the reservation fee.
+          </Text>
+
+          <View style={styles.locationButtons}>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.primary }]}
+              onPress={useCurrentLocation}
+              disabled={capturingLocation}
+            >
+              {capturingLocation ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Ionicons name="locate" size={18} color={colors.white} />
+              )}
+              <Text style={styles.locationBtnText}>Use my location</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => setMapVisible(true)}
+            >
+              <Ionicons name="map" size={18} color={colors.white} />
+              <Text style={styles.locationBtnText}>Pin on map</Text>
+            </TouchableOpacity>
+          </View>
+
+          {hasValidCoords(latitude, longitude) ? (
+            <View style={styles.coordsRow}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text style={[styles.coordsText, { color: theme.text }]}>
+                Pinned: {latitude?.toFixed(5)}, {longitude?.toFixed(5)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.coordsRow}>
+              <Ionicons name="alert-circle" size={16} color={colors.error} />
+              <Text style={styles.coordsRequired}>
+                Location required - pin the house before saving
+              </Text>
+            </View>
+          )}
+        </View>
         <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
           <View style={styles.mediaHeader}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Photos</Text>
@@ -398,11 +483,66 @@ export const AddListingScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
+
+      {/* Map picker */}
+      <Modal visible={mapVisible} animationType="slide" onRequestClose={() => setMapVisible(false)}>
+        <View style={styles.mapModal}>
+          <View style={styles.mapModalHeader}>
+            <TouchableOpacity onPress={() => setMapVisible(false)}>
+              <Ionicons name="close" size={26} color={colors.black} />
+            </TouchableOpacity>
+            <Text style={styles.mapModalTitle}>Pin the boarding house</Text>
+            <TouchableOpacity onPress={() => setMapVisible(false)}>
+              <Text style={styles.mapDone}>Done</Text>
+            </TouchableOpacity>
+          </View>
+          <MapboxWebMap
+            mode="pick"
+            center={
+              hasValidCoords(latitude, longitude)
+                ? { latitude: latitude as number, longitude: longitude as number }
+                : undefined
+            }
+            onPick={(c) => {
+              setLatitude(c.latitude);
+              setLongitude(c.longitude);
+            }}
+          />
+        </View>
+      </Modal>
     </AdminScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  locationHint: { fontSize: typography.sm, lineHeight: 19, marginBottom: spacing.md },
+  locationButtons: { flexDirection: 'row', gap: spacing.sm },
+  locationBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  locationBtnText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.semibold },
+  coordsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
+  coordsText: { fontSize: typography.sm, fontWeight: typography.semibold },
+  coordsRequired: { fontSize: typography.sm, color: colors.error, fontWeight: typography.semibold },
+  mapModal: { flex: 1, backgroundColor: colors.white },
+  mapModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing['2xl'],
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderGray,
+  },
+  mapModalTitle: { fontSize: typography.base, fontWeight: typography.bold, color: colors.black },
+  mapDone: { fontSize: typography.base, fontWeight: typography.bold, color: colors.primary },
   container: {
     flex: 1,
     backgroundColor: colors.white,
