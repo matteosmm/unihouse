@@ -498,6 +498,13 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 isPremium={hasPremiumAccess}
               />
               <QuickAction
+                title="Reviews"
+                icon="star"
+                color={colors.warning}
+                onPress={() => navigation.navigate('AgentReviews')}
+                isPremium={hasPremiumAccess}
+              />
+              <QuickAction
                 title="Add Listing"
                 icon="add-circle"
                 color={colors.primary}

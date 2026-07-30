@@ -6,6 +6,7 @@ import { MarketplaceDetailScreen } from '../screens/student/MarketplaceDetailScr
 import { ChatScreen } from '../screens/student/ChatScreen';
 import { PaymentScreen } from '../screens/student/PaymentScreen';
 import { ReserveListingScreen } from '../screens/student/ReserveListingScreen';
+import { MyReservationsScreen } from '../screens/student/MyReservationsScreen';
 import { ReservationPaymentScreen } from '../screens/student/ReservationPaymentScreen';
 import { UnlockedListingScreen } from '../screens/student/UnlockedListingScreen';
 import { RateExperienceScreen } from '../screens/student/RateExperienceScreen';
@@ -50,6 +51,7 @@ export const StudentStack = () => {
       <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
       <Stack.Screen name="Payment" component={PaymentScreen} />
       <Stack.Screen name="ReserveListing" component={ReserveListingScreen} />
+      <Stack.Screen name="MyReservations" component={MyReservationsScreen} />
       <Stack.Screen name="ReservationPayment" component={ReservationPaymentScreen} />
       <Stack.Screen name="UnlockedListing" component={UnlockedListingScreen} />
       <Stack.Screen name="RateExperience" component={RateExperienceScreen} />

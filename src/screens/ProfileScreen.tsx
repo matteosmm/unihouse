@@ -252,6 +252,11 @@ export const ProfileScreen = ({ navigation }: any) => {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>My Activity</Text>
             <View style={[styles.menuContainer, { backgroundColor: theme.card }]}>
               <MenuItem
+                icon="bookmark-outline"
+                title="My Reservations"
+                onPress={() => navigation.navigate('MyReservations')}
+              />
+              <MenuItem
                 icon="calendar-outline"
                 title="My Bookings"
                 onPress={() => navigation.navigate('MyBookings')}

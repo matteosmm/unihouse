@@ -9,6 +9,7 @@ import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen'
 import { AgentPaywallSettingsScreen } from '../screens/agent/AgentPaywallSettingsScreen';
 import { AgentBillingScreen } from '../screens/agent/AgentBillingScreen';
 import { AgentEarningsScreen } from '../screens/agent/AgentEarningsScreen';
+import { AgentReviewsScreen } from '../screens/agent/AgentReviewsScreen';
 import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsScreen';
 import { AgentSupportChatScreen } from '../screens/agent/AgentSupportChatScreen';
 import { ManageBookingsScreen } from '../screens/admin/ManageBookingsScreen';
@@ -43,6 +44,7 @@ export const AgentStack = () => {
       <Stack.Screen name="AgentPaywallSettings" component={AgentPaywallSettingsScreen} />
       <Stack.Screen name="AgentBilling" component={AgentBillingScreen} />
       <Stack.Screen name="AgentEarnings" component={AgentEarningsScreen} />
+      <Stack.Screen name="AgentReviews" component={AgentReviewsScreen} />
       {/* TODO: replace admin screens with agent-specific variants */}
       <Stack.Screen name="AgentMarketplace" component={AgentMarketplaceScreen} />
       <Stack.Screen name="AgentAdvertisements" component={AgentAdvertisementsScreen} />
