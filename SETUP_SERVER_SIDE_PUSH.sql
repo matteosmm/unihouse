@@ -24,6 +24,15 @@
 --   src/config/push.ts -> SERVER_SIDE_NOTIFICATION_PUSH (already true).
 --   If you ever uninstall this trigger, set that flag to false.
 --
+-- RUN FIX_PUSH_LOG_CONSTRAINT.sql FIRST.
+--   Several variants of push_notification_logs in this repo declare
+--   `push_token TEXT NOT NULL` and/or `status CHECK (status IN
+--   ('sent','failed'))`. This trigger logs rows with no token and a
+--   'pending' status, so on those schemas the log insert fails - and
+--   because triggers run inside the caller's transaction, that failure
+--   aborts the listings insert that started the chain. That script relaxes
+--   both constraints and makes logging unable to abort its caller.
+--
 -- PREREQUISITE
 --   Deploy the edge function first:
 --     supabase functions deploy send-push-notification
@@ -80,11 +89,18 @@ BEGIN
   service_role_key  := current_setting('app.settings.service_role_key',  true);
 
   -- Not configured yet: record it and let the insert succeed regardless.
+  -- push_token is passed explicitly as NULL and the write is wrapped, so a
+  -- NOT NULL or CHECK constraint on the log table cannot abort the caller.
   IF edge_function_url IS NULL OR edge_function_url = ''
      OR edge_function_url LIKE '%<project-ref>%' THEN
-    INSERT INTO push_notification_logs (user_id, title, body, data, status, error_message)
-    VALUES (NEW.user_id, NEW.title, NEW.message, NEW.data, 'pending',
-            'Server-side push not configured (app.settings.edge_function_url)');
+    BEGIN
+      INSERT INTO push_notification_logs
+        (user_id, push_token, title, body, data, status, error_message)
+      VALUES (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
+              'pending', 'Server-side push not configured (app.settings.edge_function_url)');
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
     RETURN NEW;
   END IF;
 
@@ -111,8 +127,10 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   -- Never let a delivery problem block the notification insert itself.
   BEGIN
-    INSERT INTO push_notification_logs (user_id, title, body, data, status, error_message)
-    VALUES (NEW.user_id, NEW.title, NEW.message, NEW.data, 'failed', SQLERRM);
+    INSERT INTO push_notification_logs
+      (user_id, push_token, title, body, data, status, error_message)
+    VALUES (NEW.user_id, NULL, NEW.title, NEW.message, COALESCE(NEW.data, '{}'::jsonb),
+            'failed', SQLERRM);
   EXCEPTION WHEN OTHERS THEN
     NULL;
   END;
