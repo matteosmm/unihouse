@@ -64,15 +64,27 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, 'Content-Type': 'application/json' },
   });
 
+/**
+ * Accepts the action from an "action" body field or a trailing path segment.
+ * A Supabase function slug cannot contain "/", so relying on the path alone
+ * makes hand-deployment error-prone. Defaults to "run" so a bare scheduled
+ * POST with no body still sweeps.
+ */
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
-  const action = new URL(req.url).pathname.split('/').pop();
-
   try {
-    if (action === 'run') return await run(req);
-    if (action === 'resolve') return await resolve(req);
-    return json({ error: 'Unknown action. Use /run or /resolve.' }, 404);
+    const raw = await req.text();
+    let body: any = {};
+    try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+
+    const last = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? '';
+    const pathAction = last === 'bila-payouts' ? '' : last;
+    const action = body?.action || pathAction || 'run';
+
+    if (action === 'run') return await run(body);
+    if (action === 'resolve') return await resolve(body);
+    return json({ error: 'Unknown action. Send { "action": "run" } or { "action": "resolve" }.' }, 404);
   } catch (e) {
     console.error('[bila-payouts] unhandled', e);
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
@@ -83,8 +95,8 @@ serve(async (req: Request) => {
 // POST /bila-payouts/resolve   { phone, operator }
 // Confirms the mobile money account name before an assistance saves it.
 // ------------------------------------------------------------
-async function resolve(req: Request): Promise<Response> {
-  const { phone, operator } = await req.json();
+async function resolve(body: any): Promise<Response> {
+  const { phone, operator } = body ?? {};
   if (!phone || !operator) return json({ error: 'phone and operator are required' }, 400);
   if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
 
@@ -94,26 +106,25 @@ async function resolve(req: Request): Promise<Response> {
     body: JSON.stringify({ phone, operator, country: 'ZM' }),
   });
 
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || body?.status === false) {
-    return json({ error: body?.message ?? `Bila returned HTTP ${res.status}` }, 502);
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out?.status === false) {
+    return json({ error: out?.message ?? `Bila returned HTTP ${res.status}` }, 502);
   }
 
   return json({
-    account_name: body?.data?.accountName ?? null,
-    phone: body?.data?.phone ?? phone,
-    operator: body?.data?.operator ?? operator,
+    account_name: out?.data?.accountName ?? null,
+    phone: out?.data?.phone ?? phone,
+    operator: out?.data?.operator ?? operator,
   });
 }
 
 // ------------------------------------------------------------
 // POST /bila-payouts/run   { ledger_id? }
 // ------------------------------------------------------------
-async function run(req: Request): Promise<Response> {
+async function run(body: any): Promise<Response> {
   if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
 
   const db = admin();
-  const body = await req.json().catch(() => ({}));
 
   // One reservation = one payout. `ledger_id` pays a single booking (the
   // normal path, fired the moment the student pays); no argument sweeps

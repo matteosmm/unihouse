@@ -86,13 +86,13 @@ async function triggerPayout(db: any, reservationId: string): Promise<void> {
     const ledgerId = rows?.[0]?.id;
     if (!ledgerId) return;
 
-    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/bila-payouts/run`, {
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/bila-payouts`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ledger_id: ledgerId }),
+      body: JSON.stringify({ action: 'run', ledger_id: ledgerId }),
     });
   } catch (e) {
     // Swallowed on purpose - the sweep is the safety net.
@@ -100,15 +100,53 @@ async function triggerPayout(db: any, reservationId: string): Promise<void> {
   }
 }
 
+/**
+ * Resolve which operation to run.
+ *
+ * Accepts either form so deployment never depends on URL shape:
+ *   - a trailing path segment  .../bila-payments/initiate
+ *   - an "action" field in the JSON body
+ *
+ * The body form is what the app uses. A Supabase function slug cannot
+ * contain "/", so anything path-based is easy to get wrong when deploying
+ * by hand; reading the body removes that whole class of mistake.
+ *
+ * Returns the action plus the already-read raw body, because a request body
+ * can only be consumed once.
+ */
+async function resolveAction(req: Request): Promise<{ action: string; raw: string }> {
+  const raw = await req.text();
+
+  let bodyAction: string | undefined;
+  try {
+    bodyAction = raw ? JSON.parse(raw)?.action : undefined;
+  } catch {
+    // Not JSON (a webhook could be anything) — fall back to the path.
+  }
+
+  const last = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? '';
+  const pathAction = last === 'bila-payments' ? '' : last;
+
+  return { action: bodyAction || pathAction, raw };
+}
+
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
-  const action = new URL(req.url).pathname.split('/').pop();
-
   try {
-    if (action === 'initiate') return await initiate(req);
-    if (action === 'webhook') return await webhook(req);
-    return json({ error: 'Unknown action. Use /initiate or /webhook.' }, 404);
+    const { action, raw } = await resolveAction(req);
+
+    if (action === 'initiate') return await initiate(raw);
+    if (action === 'webhook') return await webhook(req, raw);
+
+    // A signed webhook may arrive with no action marker at all; anything
+    // carrying a reference is treated as one.
+    if (!action && raw.includes('reference')) return await webhook(req, raw);
+
+    return json(
+      { error: 'Unknown action. Send { "action": "initiate" } or POST to /webhook.' },
+      404
+    );
   } catch (e) {
     console.error('[bila] unhandled', e);
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
@@ -119,8 +157,8 @@ serve(async (req: Request) => {
 // POST /bila-payments/initiate
 // Body: { reservation_id, msisdn, network }
 // ------------------------------------------------------------
-async function initiate(req: Request): Promise<Response> {
-  const { reservation_id, msisdn, network } = await req.json();
+async function initiate(raw: string): Promise<Response> {
+  const { reservation_id, msisdn, network } = JSON.parse(raw || '{}');
 
   if (!reservation_id || !msisdn || !network) {
     return json({ error: 'reservation_id, msisdn and network are required' }, 400);
@@ -319,9 +357,7 @@ async function verifySignature(req: Request, raw: string): Promise<boolean> {
 // POST /bila-payments/webhook
 // The ONLY path that can mark a reservation paid.
 // ------------------------------------------------------------
-async function webhook(req: Request): Promise<Response> {
-  const raw = await req.text();
-
+async function webhook(req: Request, raw: string): Promise<Response> {
   if (!(await verifySignature(req, raw))) {
     return json({ error: 'Invalid signature' }, 401);
   }

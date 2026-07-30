@@ -164,8 +164,12 @@ export const initiatePayment = async (params: {
   msisdn: string;
   network: MobileNetwork;
 }): Promise<InitiateResult> => {
-  const { data, error } = await supabase.functions.invoke('bila-payments/initiate', {
+  // Bare function slug plus an `action` in the body. Supabase function slugs
+  // cannot contain "/", so routing on the path made the deploy step easy to
+  // get wrong; the action travels in the payload instead.
+  const { data, error } = await supabase.functions.invoke('bila-payments', {
     body: {
+      action: 'initiate',
       reservation_id: params.reservationId,
       msisdn: params.msisdn,
       network: params.network,
@@ -264,8 +268,8 @@ export const getMyPayouts = async () => {
 
 /** Confirm a mobile money number belongs to who the agent thinks it does. */
 export const resolvePayoutAccount = async (phone: string, operator: MobileNetwork) => {
-  const { data, error } = await supabase.functions.invoke('bila-payouts/resolve', {
-    body: { phone, operator },
+  const { data, error } = await supabase.functions.invoke('bila-payouts', {
+    body: { action: 'resolve', phone, operator },
   });
   if (error) {
     throw new Error(await describeFunctionError(error, 'Could not verify that number'));
