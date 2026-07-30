@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,9 +13,10 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
-import { colors, typography, spacing, gradients } from '../../theme';
+import { colors, typography, spacing, gradients, shadows } from '../../theme';
 import { useTheme } from '../../context/ThemeContext';
 import { AdBanner } from '../../components/AdBanner';
+import { Skeleton } from '../../components/Skeleton';
 
 interface BookingSummary {
   id: string;
@@ -356,29 +356,53 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
       style={[styles.container, hasPremiumAccess && styles.premiumContainer]}
       edges={['top', 'bottom']}
     >
-      <StatusBar style="light" />
-      <LinearGradient
-        colors={toLinearGradientColors(headerGradient)}
-        style={[styles.header, hasPremiumAccess && styles.premiumHeader]}
-      >
-        <View style={styles.headerContent}>
-          <View>
-            <Text style={[styles.greeting, hasPremiumAccess && styles.premiumGreeting]}>Agent Dashboard</Text>
-            <Text style={[styles.subGreeting, hasPremiumAccess && styles.premiumSubGreeting]}>
-              Welcome back, {user?.full_name || 'Agent'}
-            </Text>
+      <StatusBar style="dark" />
+      <View style={styles.headerPlain}>
+        <View style={styles.headerTopRow}>
+          <View style={styles.rolePill}>
+            <Ionicons name="business-outline" size={14} color={colors.primary} />
+            <Text style={styles.rolePillText}>BH Assistant</Text>
+            {hasPremiumAccess && (
+              <View style={styles.premiumDot}>
+                <Ionicons name="star" size={9} color={colors.white} />
+              </View>
+            )}
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('AgentProfile')}>
-            <View style={styles.avatarPlaceholder}>
-              <Ionicons name="person" size={24} color={colors.white} />
-            </View>
-          </TouchableOpacity>
+
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconCircle}
+              onPress={() => navigation.navigate('Notifications')}
+              accessibilityLabel="Notifications"
+            >
+              <Ionicons name="notifications-outline" size={20} color={colors.black} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AgentProfile')}
+              accessibilityLabel="Profile"
+            >
+              <View style={styles.avatarSm}>
+                <Ionicons name="person" size={18} color={colors.white} />
+              </View>
+            </TouchableOpacity>
+          </View>
         </View>
-      </LinearGradient>
+
+        <Text style={styles.eyebrow}>Welcome back,</Text>
+        <Text style={styles.bigTitle}>{user?.full_name?.split(' ')[0] || 'Agent'}</Text>
+      </View>
 
       {loading && !refreshing ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <View style={styles.skelRow}>
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+          </View>
+          <View style={styles.skelRow}>
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+          </View>
+          <Skeleton height={120} radius={20} style={{ marginTop: 4 }} />
         </View>
       ) : (
         <ScrollView
@@ -571,6 +595,56 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  headerPlain: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.white,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    ...shadows.sm,
+  },
+  rolePillText: { fontSize: typography.xs, fontWeight: typography.semibold, color: colors.black },
+  premiumDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.warning,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  avatarSm: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyebrow: { fontSize: 24, fontWeight: typography.semibold, color: colors.secondaryText, lineHeight: 29 },
+  bigTitle: { fontSize: 26, fontWeight: typography.bold, color: colors.black, lineHeight: 31, marginBottom: spacing.sm },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -623,9 +697,11 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
   },
+  skelRow: { flexDirection: 'row', gap: spacing.md },
   content: {
     flex: 1,
   },

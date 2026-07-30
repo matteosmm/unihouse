@@ -8,16 +8,15 @@ import {
   Alert,
   Image,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { AdBanner } from '../../components/AdBanner';
+import { Skeleton } from '../../components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
-import { colors, gradients, spacing, typography } from '../../theme';
+import { colors, gradients, spacing, typography, shadows } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 
 export const AgentManageListingsScreen = ({ navigation }: any) => {
@@ -171,18 +170,27 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
   return (
     <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="dark" />
-      <LinearGradient colors={gradients.primary} style={styles.header}>
+      <View style={styles.header}>
         <View style={styles.headerTopRow}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
-            <Ionicons name="arrow-back" size={22} color={colors.white} />
+            <Ionicons name="arrow-back" size={20} color={colors.black} />
           </TouchableOpacity>
           <View style={styles.headerActions}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('BoardingHouseMap', {})}
+              style={styles.iconButton}
+              activeOpacity={0.85}
+              accessibilityLabel="Map and directions"
+            >
+              <Ionicons name="map-outline" size={20} color={colors.black} />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => navigation.navigate('AgentManageUploads')}
               style={styles.iconButton}
               activeOpacity={0.85}
+              accessibilityLabel="Manage uploads"
             >
-              <Ionicons name="refresh-circle" size={22} color={colors.white} />
+              <Ionicons name="refresh-outline" size={20} color={colors.black} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => navigation.navigate('AgentAddListing')}
@@ -190,16 +198,14 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
               style={[styles.primaryButton, isRestricted && styles.primaryButtonDisabled]}
               activeOpacity={0.85}
             >
-              <Ionicons name="add" size={20} color={colors.white} />
-              <Text style={styles.primaryButtonText}>New Listing</Text>
+              <Ionicons name="add" size={18} color={colors.white} />
+              <Text style={styles.primaryButtonText}>New</Text>
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={styles.headerTitle}>My Listings</Text>
-        <Text style={styles.headerSubtitle}>
-          Manage availability, pricing, and visibility in one place.
-        </Text>
-      </LinearGradient>
+        <Text style={styles.headerEyebrow}>Manage your</Text>
+        <Text style={styles.headerTitle}>Boarding Houses</Text>
+      </View>
 
       {isRestricted ? (
         <View style={styles.restrictedWrapper}>
@@ -227,7 +233,9 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
         </View>
       ) : loading && !refreshing ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={116} radius={20} style={{ marginBottom: 14 }} />
+          ))}
         </View>
       ) : (
         <FlatList
@@ -261,16 +269,9 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: spacing['3xl'],
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.md,
     paddingHorizontal: spacing.lg,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    marginBottom: spacing.lg,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 6,
+    marginBottom: spacing.md,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -284,17 +285,25 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.sm,
+  },
+  headerEyebrow: {
+    fontSize: 24,
+    fontWeight: typography.semibold,
+    color: colors.secondaryText,
+    lineHeight: 29,
   },
   headerTitle: {
-    fontSize: typography['2xl'],
+    fontSize: 26,
     fontWeight: typography.bold,
-    color: colors.white,
+    color: colors.black,
+    lineHeight: 31,
   },
   headerSubtitle: {
     fontSize: typography.sm,
@@ -320,8 +329,8 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
   restrictedWrapper: {
     flex: 1,
