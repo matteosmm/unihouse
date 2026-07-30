@@ -1,0 +1,266 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  Linking,
+  Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../../context/ThemeContext';
+import { colors, spacing, typography } from '../../theme';
+import { MapboxWebMap, MapMarker, RouteInfo, RouteProfile } from '../../components/MapboxWebMap';
+import { captureCurrentLocation, Coordinates } from '../../services/locationService';
+import { getUnlockedDetails, UnlockedDetails } from '../../services/reservationService';
+
+/** Module-level: a fresh array here would reload the map on every render. */
+const MAP_LEGEND = [
+  { color: '#10B981', label: 'Boarding house' },
+  { color: '#2563EB', label: 'You' },
+];
+
+const PROFILES: { key: RouteProfile; label: string; icon: any }[] = [
+  { key: 'driving', label: 'Drive', icon: 'car-outline' },
+  { key: 'walking', label: 'Walk', icon: 'walk-outline' },
+  { key: 'cycling', label: 'Cycle', icon: 'bicycle-outline' },
+];
+
+const fmtDistance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+const fmtDuration = (s: number) => {
+  const mins = Math.round(s / 60);
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
+};
+
+export const UnlockedListingScreen = ({ route, navigation }: any) => {
+  const { listing, reservation } = route.params;
+  const { theme, isDarkMode } = useTheme();
+
+  const [details, setDetails] = useState<UnlockedDetails | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<Coordinates | null>(null);
+  const [profile, setProfile] = useState<RouteProfile>('driving');
+  const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      // The gate lives in the database: this throws unless the reservation
+      // is actually paid, so a spoofed navigation cannot reveal the pin.
+      setDetails(await getUnlockedDetails(listing.id));
+    } catch (e: any) {
+      setError(e?.message ?? 'These details are not available yet.');
+    } finally {
+      setLoading(false);
+    }
+  }, [listing.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    captureCurrentLocation().then((c) => {
+      if (!cancelled && c) setOrigin({ latitude: c.latitude, longitude: c.longitude });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const call = (number?: string | null) => {
+    if (!number) return;
+    Linking.openURL(`tel:${number}`).catch(() =>
+      Alert.alert('Cannot call', `Dial ${number} manually.`)
+    );
+  };
+
+  const markers: MapMarker[] = details
+    ? [
+        {
+          id: listing.id,
+          latitude: details.latitude,
+          longitude: details.longitude,
+          title: listing.title,
+          address: listing.location,
+          color: '#10B981',
+        },
+      ]
+    : [];
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+        <View style={styles.centred}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !details) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <View style={styles.centred}>
+          <Ionicons name="lock-closed-outline" size={56} color={colors.lightGray} />
+          <Text style={[styles.errTitle, { color: theme.text }]}>Not unlocked yet</Text>
+          <Text style={[styles.errBody, { color: theme.textSecondary }]}>{error}</Text>
+          <TouchableOpacity style={styles.cta} onPress={() => navigation.goBack()}>
+            <Text style={styles.ctaText}>Go back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+
+      <View style={[styles.header, { borderBottomColor: theme.border }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+          {listing.title}
+        </Text>
+        <View style={{ width: 24 }} />
+      </View>
+
+      <View style={styles.profileRow}>
+        {PROFILES.map((p) => {
+          const active = p.key === profile;
+          return (
+            <TouchableOpacity
+              key={p.key}
+              style={[styles.chip, active && { backgroundColor: colors.primary }]}
+              onPress={() => setProfile(p.key)}
+            >
+              <Ionicons name={p.icon} size={15} color={active ? colors.white : theme.textSecondary} />
+              <Text style={[styles.chipText, { color: active ? colors.white : theme.textSecondary }]}>
+                {p.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      <MapboxWebMap
+        mode="view"
+        center={{ latitude: details.latitude, longitude: details.longitude }}
+        markers={markers}
+        zoom={15}
+        routing
+        origin={origin}
+        routeProfile={profile}
+        onRoute={setRouteInfo}
+        onRouteError={() => setRouteInfo(null)}
+        allow3D
+        allowSatellite
+        legend={MAP_LEGEND}
+        style={{ flex: 1 }}
+      />
+
+      <View style={[styles.panel, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+        {routeInfo ? (
+          <View style={styles.routeRow}>
+            <Ionicons name="navigate" size={16} color={colors.primary} />
+            <Text style={[styles.routeText, { color: theme.text }]}>
+              {fmtDistance(routeInfo.distance)} · {fmtDuration(routeInfo.duration)}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.hint, { color: theme.textSecondary }]}>
+            Tap the pin for directions from where you are.
+          </Text>
+        )}
+
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+        <Text style={[styles.contactLabel, { color: theme.textSecondary }]}>BH Assistance</Text>
+        <Text style={[styles.contactName, { color: theme.text }]}>{details.agent_name}</Text>
+
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.action, { backgroundColor: colors.primary }]}
+            onPress={() => call(details.agent_phone ?? details.landlord_phone)}
+            disabled={!details.agent_phone && !details.landlord_phone}
+          >
+            <Ionicons name="call" size={17} color={colors.white} />
+            <Text style={styles.actionText}>Call</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.action, { backgroundColor: colors.secondary }]}
+            onPress={() =>
+              navigation.navigate('Chat', { listingId: listing.id, sellerId: details.agent_id })
+            }
+          >
+            <Ionicons name="chatbubble-ellipses" size={17} color={colors.white} />
+            <Text style={styles.actionText}>Message</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.action, { backgroundColor: colors.warning }]}
+            onPress={() => navigation.navigate('RateExperience', { listing, reservation })}
+          >
+            <Ionicons name="star" size={17} color={colors.white} />
+            <Text style={styles.actionText}>Rate</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  centred: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    gap: spacing.sm,
+  },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: typography.base, fontWeight: typography.bold },
+  profileRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.primaryMuted,
+  },
+  chipText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  panel: { borderTopWidth: 1, padding: spacing.lg },
+  routeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  routeText: { fontSize: typography.sm, fontWeight: typography.bold },
+  hint: { fontSize: typography.sm },
+  divider: { height: 1, marginVertical: spacing.md },
+  contactLabel: { fontSize: typography.xs, fontWeight: typography.semibold },
+  contactName: { fontSize: typography.base, fontWeight: typography.bold, marginTop: 2 },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  action: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 999,
+    paddingVertical: 12,
+  },
+  actionText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
+  errTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.md },
+  errBody: { fontSize: typography.sm, textAlign: 'center', marginTop: 6, marginBottom: spacing.lg },
+  cta: { backgroundColor: colors.primary, borderRadius: 999, paddingVertical: 14, paddingHorizontal: spacing.xl },
+  ctaText: { color: colors.white, fontWeight: typography.bold },
+});

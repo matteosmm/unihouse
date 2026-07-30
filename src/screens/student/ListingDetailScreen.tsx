@@ -862,11 +862,12 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
               {chatLoading ? 'Loading...' : 'Message'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          {/* Reservation flow: pay the fee, unlock the pin and contact. */}
+          <TouchableOpacity
             style={styles.bookNowBtn}
-            onPress={() => setShowBookingModal(true)}
+            onPress={() => navigation.navigate('ReserveListing', { listing })}
           >
-            <Text style={styles.bookNowBtnText}>Book Now</Text>
+            <Text style={styles.bookNowBtnText}>Reserve</Text>
           </TouchableOpacity>
         </View>
       </View>

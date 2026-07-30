@@ -488,6 +488,15 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
           <View style={[styles.section, hasPremiumAccess && styles.premiumSection]}>
             <Text style={[styles.sectionTitle, hasPremiumAccess && styles.premiumSectionTitle]}>Quick Actions</Text>
             <View style={styles.quickActionsGrid}>
+              {/* Not gated by isRestricted: money already earned must stay
+                  visible even when uploads are suspended. */}
+              <QuickAction
+                title="Earnings"
+                icon="wallet"
+                color={colors.accent}
+                onPress={() => navigation.navigate('AgentEarnings')}
+                isPremium={hasPremiumAccess}
+              />
               <QuickAction
                 title="Add Listing"
                 icon="add-circle"

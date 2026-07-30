@@ -1,0 +1,301 @@
+import { supabase } from '../config/supabase';
+
+/** Mobile money networks Bila accepts in Zambia. */
+export type MobileNetwork = 'airtel' | 'mtn' | 'zamtel';
+
+export type ReservationStatus =
+  | 'awaiting_payment'
+  | 'paid'
+  | 'cancelled'
+  | 'expired'
+  | 'refunded';
+
+/** Bila collection states. Only 'successful' releases the house. */
+export type PaymentStatus = 'pending' | 'successful' | 'failed' | 'cancelled';
+
+export interface Reservation {
+  id: string;
+  listing_id: string;
+  student_id: string;
+  agent_id: string;
+  reporting_date: string;
+  status: ReservationStatus;
+  fee_ngwee: number;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface UnlockedDetails {
+  latitude: number;
+  longitude: number;
+  landlord_phone: string | null;
+  agent_id: string;
+  agent_name: string;
+  agent_phone: string | null;
+}
+
+export interface AgentEarnings {
+  total_earned_ngwee: number;
+  settled_ngwee: number;
+  pending_ngwee: number;
+  reservation_count: number;
+}
+
+/** Money is stored in ngwee. Format only at the edge, never in arithmetic. */
+export const formatKwacha = (ngwee: number): string =>
+  `K${(ngwee / 100).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+export const getReservationFee = async (): Promise<number> => {
+  const { data } = await supabase
+    .from('reservation_settings')
+    .select('reservation_fee_ngwee')
+    .eq('id', 1)
+    .maybeSingle();
+  return data?.reservation_fee_ngwee ?? 25000;
+};
+
+/** The student's live reservation for a listing, if any. */
+export const getReservationForListing = async (
+  listingId: string,
+  studentId: string
+): Promise<Reservation | null> => {
+  const { data } = await supabase
+    .from('reservations')
+    .select('*')
+    .eq('listing_id', listingId)
+    .eq('student_id', studentId)
+    .in('status', ['awaiting_payment', 'paid'])
+    .maybeSingle();
+  return (data as Reservation) ?? null;
+};
+
+export const getMyReservations = async (studentId: string) => {
+  const { data, error } = await supabase
+    .from('reservations')
+    .select('*, listing:listings(id, title, location, images, price)')
+    .eq('student_id', studentId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+};
+
+/**
+ * Create the reservation. It starts 'awaiting_payment' and only the payment
+ * webhook can promote it — the app cannot mark itself paid.
+ */
+export const createReservation = async (params: {
+  listingId: string;
+  studentId: string;
+  agentId: string;
+  reportingDate: string; // YYYY-MM-DD
+}): Promise<Reservation> => {
+  const fee = await getReservationFee();
+
+  const { data, error } = await supabase
+    .from('reservations')
+    .insert({
+      listing_id: params.listingId,
+      student_id: params.studentId,
+      agent_id: params.agentId,
+      reporting_date: params.reportingDate,
+      fee_ngwee: fee,
+      status: 'awaiting_payment',
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Reservation;
+};
+
+export interface InitiateResult {
+  status: PaymentStatus | 'otp-required' | 'pay-offline';
+  reference: string;
+  payment_id: string;
+  amount_kwacha?: number;
+  message?: string;
+}
+
+/**
+ * Ask Bila to prompt the student's handset. Confirmation never comes back
+ * through this call — it arrives on the server webhook — so the UI must
+ * watch the reservation rather than trust this response.
+ */
+export const initiatePayment = async (params: {
+  reservationId: string;
+  msisdn: string;
+  network: MobileNetwork;
+}): Promise<InitiateResult> => {
+  const { data, error } = await supabase.functions.invoke('bila-payments/initiate', {
+    body: {
+      reservation_id: params.reservationId,
+      msisdn: params.msisdn,
+      network: params.network,
+    },
+  });
+
+  if (error) throw new Error(error.message || 'Could not start the payment');
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return data as InitiateResult;
+};
+
+/** Latest attempt for a reservation, for showing progress or a failure reason. */
+export const getLatestPayment = async (reservationId: string) => {
+  const { data } = await supabase
+    .from('reservation_payments')
+    .select('*')
+    .eq('reservation_id', reservationId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data;
+};
+
+/**
+ * Wait for the webhook to mark the reservation paid.
+ *
+ * Polls rather than subscribing: a realtime subscription would need RLS to
+ * expose the row on UPDATE, and this runs for at most a couple of minutes on
+ * one screen. Resolves false on timeout — the payment may still land later,
+ * so the caller must not treat that as failure.
+ */
+export const waitForPayment = async (
+  reservationId: string,
+  opts: { timeoutMs?: number; intervalMs?: number; signal?: { cancelled: boolean } } = {}
+): Promise<boolean> => {
+  const timeoutMs = opts.timeoutMs ?? 120000;
+  const intervalMs = opts.intervalMs ?? 3000;
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    if (opts.signal?.cancelled) return false;
+
+    const { data } = await supabase
+      .from('reservations')
+      .select('status')
+      .eq('id', reservationId)
+      .maybeSingle();
+
+    if (data?.status === 'paid') return true;
+
+    const payment = await getLatestPayment(reservationId);
+    if (payment?.status === 'failed') {
+      throw new Error(payment.failure_reason || 'The payment was declined.');
+    }
+
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return false;
+};
+
+/**
+ * Coordinates and contact details. Throws unless the caller has a PAID
+ * reservation — the check lives in the database, so hiding the button is a
+ * courtesy rather than the actual protection.
+ */
+export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDetails> => {
+  const { data, error } = await supabase.rpc('get_unlocked_listing_details', {
+    p_listing_id: listingId,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('Details are not available yet.');
+  return row as UnlockedDetails;
+};
+
+export const getAgentEarnings = async (agentId: string): Promise<AgentEarnings> => {
+  const { data, error } = await supabase.rpc('get_agent_earnings', { p_agent_id: agentId });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return (
+    row ?? { total_earned_ngwee: 0, settled_ngwee: 0, pending_ngwee: 0, reservation_count: 0 }
+  );
+};
+
+export const getMyPayouts = async () => {
+  const { data, error } = await supabase
+    .from('payouts')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data ?? [];
+};
+
+/** Confirm a mobile money number belongs to who the agent thinks it does. */
+export const resolvePayoutAccount = async (phone: string, operator: MobileNetwork) => {
+  const { data, error } = await supabase.functions.invoke('bila-payouts/resolve', {
+    body: { phone, operator },
+  });
+  if (error) throw new Error(error.message || 'Could not verify that number');
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return data as { account_name: string | null; phone: string; operator: string };
+};
+
+export const savePayoutDetails = async (params: {
+  agentId: string;
+  msisdn: string;
+  operator: MobileNetwork;
+  accountName?: string | null;
+}) => {
+  const { error } = await supabase
+    .from('users')
+    .update({
+      payout_msisdn: params.msisdn,
+      payout_operator: params.operator,
+      payout_name: params.accountName ?? null,
+      payout_verified: !!params.accountName,
+    })
+    .eq('id', params.agentId);
+  if (error) throw error;
+};
+
+export const getMyReview = async (reservationId: string) => {
+  const { data } = await supabase
+    .from('reservation_reviews')
+    .select('*')
+    .eq('reservation_id', reservationId)
+    .maybeSingle();
+  return data;
+};
+
+export const submitReview = async (params: {
+  reservationId: string;
+  studentId: string;
+  agentId: string;
+  rating: number;
+  comment?: string;
+  matchedListing?: boolean | null;
+}) => {
+  const { error } = await supabase.from('reservation_reviews').insert({
+    reservation_id: params.reservationId,
+    student_id: params.studentId,
+    agent_id: params.agentId,
+    rating: params.rating,
+    comment: params.comment?.trim() || null,
+    matched_listing: params.matchedListing ?? null,
+  });
+  if (error) throw error;
+};
+
+/** The BH Assistance's single reply to a review. */
+export const respondToReview = async (reviewId: string, response: string) => {
+  const { error } = await supabase
+    .from('reservation_reviews')
+    .update({ agent_response: response.trim(), responded_at: new Date().toISOString() })
+    .eq('id', reviewId);
+  if (error) throw error;
+};
+
+export const getAgentReviews = async (agentId: string) => {
+  const { data, error } = await supabase
+    .from('reservation_reviews')
+    .select('*, student:users!student_id(full_name, avatar_url)')
+    .eq('agent_id', agentId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+};

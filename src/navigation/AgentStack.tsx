@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { AgentTabs } from './AgentTabs';
 import { AgentAddListingScreen } from '../screens/agent/AgentAddListingScreen';
@@ -8,6 +8,7 @@ import { BoardingHouseMapScreen } from '../screens/agent/BoardingHouseMapScreen'
 import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen';
 import { AgentPaywallSettingsScreen } from '../screens/agent/AgentPaywallSettingsScreen';
 import { AgentBillingScreen } from '../screens/agent/AgentBillingScreen';
+import { AgentEarningsScreen } from '../screens/agent/AgentEarningsScreen';
 import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsScreen';
 import { AgentSupportChatScreen } from '../screens/agent/AgentSupportChatScreen';
 import { ManageBookingsScreen } from '../screens/admin/ManageBookingsScreen';
@@ -41,6 +42,7 @@ export const AgentStack = () => {
       <Stack.Screen name="AgentSupportChat" component={AgentSupportChatScreen} />
       <Stack.Screen name="AgentPaywallSettings" component={AgentPaywallSettingsScreen} />
       <Stack.Screen name="AgentBilling" component={AgentBillingScreen} />
+      <Stack.Screen name="AgentEarnings" component={AgentEarningsScreen} />
       {/* TODO: replace admin screens with agent-specific variants */}
       <Stack.Screen name="AgentMarketplace" component={AgentMarketplaceScreen} />
       <Stack.Screen name="AgentAdvertisements" component={AgentAdvertisementsScreen} />
