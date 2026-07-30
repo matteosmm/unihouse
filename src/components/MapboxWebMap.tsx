@@ -95,11 +95,16 @@ export const MapboxWebMap: React.FC<MapboxWebMapProps> = ({
 
   const resolvedCenter = center ?? DEFAULT_MAP_CENTER;
 
+  // Content-based keys so the HTML is only rebuilt when what it renders
+  // actually changes, not merely because the caller passed a fresh array.
+  const markersKey = JSON.stringify(markers);
+  const legendKey = JSON.stringify(legend ?? null);
+
   // `origin` and `routeProfile` are pushed in through injectJavaScript rather
   // than baked into the HTML, so acquiring a GPS fix (or switching profile)
   // updates the map in place instead of reloading it and losing the route.
   const html = useMemo(() => {
-    const markersJson = JSON.stringify(markers);
+    const markersJson = markersKey;
     const initialPin = mode === 'pick' && center ? JSON.stringify(center) : 'null';
 
     return `<!DOCTYPE html>
@@ -450,13 +455,18 @@ ${
     resolvedCenter.latitude,
     resolvedCenter.longitude,
     zoom,
-    markers,
-    center,
+    // Serialised, NOT the raw array/object references. `markers` is rebuilt by
+    // .map() on every load and `legend` is usually an inline literal, so
+    // depending on the references rebuilt this HTML on every render — which
+    // reloads the whole WebView. That destroyed any drawn route the instant
+    // onRoute fired and the parent re-rendered, and reset the 3D/satellite
+    // toggles. Comparing the serialised content keeps the map alive.
+    markersKey,
+    legendKey,
     routing,
     threeD,
     allow3D,
     allowSatellite,
-    legend,
   ]);
 
   // Push the traveller's position in without reloading the map.

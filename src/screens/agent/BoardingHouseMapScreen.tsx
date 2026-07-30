@@ -10,6 +10,13 @@ import { colors, spacing, typography } from '../../theme';
 import { MapboxWebMap, MapMarker, RouteInfo, RouteProfile } from '../../components/MapboxWebMap';
 import { hasValidCoords, captureCurrentLocation, Coordinates } from '../../services/locationService';
 
+/** Module-level so the reference is stable and never re-renders the map. */
+const MAP_LEGEND = [
+  { color: '#10B981', label: 'Available' },
+  { color: '#F59E0B', label: 'Booked / occupied' },
+  { color: '#2563EB', label: 'You' },
+];
+
 const PROFILES: { key: RouteProfile; label: string; icon: any }[] = [
   { key: 'driving', label: 'Drive', icon: 'car-outline' },
   { key: 'walking', label: 'Walk', icon: 'walk-outline' },
@@ -208,11 +215,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
             onRouteError={handleRouteError}
             allow3D
             allowSatellite
-            legend={[
-              { color: '#10B981', label: 'Available' },
-              { color: '#F59E0B', label: 'Booked / occupied' },
-              { color: '#2563EB', label: 'You' },
-            ]}
+            legend={MAP_LEGEND}
             style={{ flex: 1 }}
           />
 
