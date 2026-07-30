@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+﻿import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   RefreshControl,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -108,6 +109,12 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
     );
   };
 
+  const callLandlord = (phone: string) => {
+    Linking.openURL(`tel:${phone.replace(/\s/g, '')}`).catch(() =>
+      Alert.alert('Cannot call', `Dial ${phone} manually.`)
+    );
+  };
+
   const renderListing = ({ item }: { item: Listing }) => (
     <View style={styles.card}>
       <Image source={{ uri: item.images[0] }} style={styles.image} />
@@ -143,8 +150,36 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
             </View>
           ) : null}
         </View>
+
+        {/* Landlord contact â€” so availability can be confirmed before a
+            student is sent to the house. */}
+        {item.landlord_phone ? (
+          <TouchableOpacity
+            style={styles.landlordRow}
+            onPress={() => callLandlord(item.landlord_phone as string)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="call" size={13} color={colors.primary} />
+            <Text style={styles.landlordText}>{item.landlord_phone}</Text>
+            <Text style={styles.landlordHint}>Tap to call</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.landlordRow}>
+            <Ionicons name="alert-circle-outline" size={13} color={colors.warning} />
+            <Text style={styles.landlordMissing}>No landlord number saved</Text>
+          </View>
+        )}
       </View>
       <View style={styles.actions}>
+        {item.landlord_phone ? (
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: colors.primary }]}
+            onPress={() => callLandlord(item.landlord_phone as string)}
+            accessibilityLabel="Call landlord"
+          >
+            <Ionicons name="call" size={18} color={colors.white} />
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: item.available ? colors.warning : colors.success }]}
           onPress={() => toggleAvailability(item)}
@@ -398,6 +433,15 @@ const styles = StyleSheet.create({
     color: colors.darkGray,
     marginLeft: spacing.xs,
   },
+  landlordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: spacing.sm,
+  },
+  landlordText: { fontSize: typography.xs, fontWeight: typography.bold, color: colors.primaryDark },
+  landlordHint: { fontSize: 10, color: colors.gray, marginLeft: 'auto' },
+  landlordMissing: { fontSize: typography.xs, color: colors.warning, fontWeight: typography.semibold },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

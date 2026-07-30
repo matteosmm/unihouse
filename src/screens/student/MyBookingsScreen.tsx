@@ -26,9 +26,14 @@ interface Booking {
   payment_status: string;
   created_at: string;
   listings: {
+    // id and owner_id are needed to start a reservation from an unpaid
+    // booking; the reservation flow creates a row against the listing.
+    id: string;
+    owner_id: string;
     title: string;
     location: string;
     images: string[];
+    price: number;
   };
 }
 
@@ -61,9 +66,12 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         .select(`
           *,
           listings (
+            id,
+            owner_id,
             title,
             location,
-            images
+            images,
+            price
           )
         `)
         .eq('student_id', user?.id)
@@ -136,14 +144,13 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         : booking.total_price;
     const amountLabel = isPaid ? 'Total Amount' : 'Amount Due';
 
-    // The old Payment screen was only a wrapper that offered a single
-    // "Upload Payment Proof" button, so it is skipped entirely now.
+    // Unpaid bookings go through the Bila reservation flow now. Both older
+    // gateways are gone: the mobile-money method picker and the manual
+    // proof-upload. The student picks a reporting date, then pays the fee by
+    // mobile money and the location unlocks automatically.
     const openPayment = () =>
-      navigation.navigate('PaymentScreenshot', {
-        referenceType: 'booking',
-        referenceId: booking.id,
-        amount: amountToShow,
-        title: `Reservation Fee - ${booking.listings.title}`,
+      navigation.navigate('ReserveListing', {
+        listing: { ...booking.listings, id: booking.listings?.id ?? booking.listing_id },
       });
 
     return (
@@ -192,7 +199,7 @@ export const MyBookingsScreen = ({ navigation }: any) => {
           {booking.payment_status !== 'paid' && (
             <TouchableOpacity style={styles.payButton} onPress={openPayment}>
               <LinearGradient colors={gradients.primary} style={styles.payButtonGradient}>
-                <Text style={styles.payButtonText}>Upload payment proof</Text>
+                <Text style={styles.payButtonText}>Reserve &amp; pay by mobile money</Text>
                 <Ionicons name="arrow-forward" size={20} color={colors.white} />
               </LinearGradient>
             </TouchableOpacity>

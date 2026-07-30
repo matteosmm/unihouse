@@ -4,13 +4,11 @@ import { StudentTabs } from './StudentTabs';
 import { ListingDetailScreen } from '../screens/student/ListingDetailScreen';
 import { MarketplaceDetailScreen } from '../screens/student/MarketplaceDetailScreen';
 import { ChatScreen } from '../screens/student/ChatScreen';
-import { PaymentScreen } from '../screens/student/PaymentScreen';
 import { ReserveListingScreen } from '../screens/student/ReserveListingScreen';
 import { MyReservationsScreen } from '../screens/student/MyReservationsScreen';
 import { ReservationPaymentScreen } from '../screens/student/ReservationPaymentScreen';
 import { UnlockedListingScreen } from '../screens/student/UnlockedListingScreen';
 import { RateExperienceScreen } from '../screens/student/RateExperienceScreen';
-import { PaymentScreenshotScreen } from '../screens/student/PaymentScreenshotScreen';
 import { RequestMarketplaceAccessScreen } from '../screens/student/RequestMarketplaceAccessScreen';
 import { AddMarketplaceItemScreen } from '../screens/student/AddMarketplaceItemScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -49,13 +47,11 @@ export const StudentStack = () => {
       <Stack.Screen name="VideoCall" component={VideoCallScreen} />
       <Stack.Screen name="ActiveCall" component={ActiveCallScreen} />
       <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
       <Stack.Screen name="ReserveListing" component={ReserveListingScreen} />
       <Stack.Screen name="MyReservations" component={MyReservationsScreen} />
       <Stack.Screen name="ReservationPayment" component={ReservationPaymentScreen} />
       <Stack.Screen name="UnlockedListing" component={UnlockedListingScreen} />
       <Stack.Screen name="RateExperience" component={RateExperienceScreen} />
-      <Stack.Screen name="PaymentScreenshot" component={PaymentScreenshotScreen} />
       <Stack.Screen name="RequestMarketplaceAccess" component={RequestMarketplaceAccessScreen} />
       <Stack.Screen name="AddMarketplaceItem" component={AddMarketplaceItemScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />

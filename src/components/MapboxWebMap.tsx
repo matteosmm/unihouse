@@ -333,7 +333,8 @@ ${
 
   function buildMarkers(){
     markers.forEach(function(m){
-      var popup = new mapboxgl.Popup({ offset: 18 }).setHTML(popupHtml(m));
+      var popup = new mapboxgl.Popup({ offset: 18, closeOnClick: false })
+        .setHTML(popupHtml(m));
       popup.on('open', function(){
         var btn = document.querySelector('.mapboxgl-popup .go');
         if (btn) btn.addEventListener('click', function(){ routeTo(m); });
@@ -348,6 +349,13 @@ ${
       el.getElement().addEventListener('click', function(){
         send({ type:'markerPress', id: m.id, title: m.title });
       });
+
+      // A single pin is the subject of the screen, so open its details
+      // straight away rather than making the user hunt for a tap target.
+      // With several pins that would just stack overlapping cards.
+      if (markers.length === 1) {
+        el.togglePopup();
+      }
     });
   }
 
