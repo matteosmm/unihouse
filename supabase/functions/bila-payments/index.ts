@@ -141,6 +141,7 @@ serve(async (req: Request) => {
     const { action, raw } = await resolveAction(req);
 
     if (action === 'initiate') return await initiate(raw);
+    if (action === 'verify') return await verify(raw);
     if (action === 'webhook') return await webhook(req, raw);
 
     // A signed webhook may arrive with no action marker at all; anything
@@ -298,6 +299,89 @@ async function initiate(raw: string): Promise<Response> {
       })
       .eq('id', payment.id);
     return json({ error: reason }, 502);
+  }
+}
+
+// ------------------------------------------------------------
+// POST { action: 'verify', reservation_id }
+//
+// Asks Bila directly whether the collection succeeded, and settles it if so.
+//
+// The webhook is the fast path, but it is not the only truth: it can be
+// rejected (Supabase's Verify JWT setting bounces unauthenticated callers
+// with a 401), delayed, or lost. Bila always knows the real state, so the
+// app polls this as well. Without it a payment can be complete and paid for
+// on Bila's side while the reservation sits unpaid forever - which is
+// exactly what happened before this existed.
+//
+// Settlement runs through the same idempotent RPC as the webhook, so a
+// verify and a webhook arriving together cannot double-settle or double-pay.
+// ------------------------------------------------------------
+async function verify(raw: string): Promise<Response> {
+  const { reservation_id, reference: suppliedRef } = JSON.parse(raw || '{}');
+
+  if (!reservation_id && !suppliedRef) {
+    return json({ error: 'reservation_id or reference is required' }, 400);
+  }
+  if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
+
+  const db = admin();
+  let reference = suppliedRef;
+
+  if (!reference) {
+    const { data: payment } = await db
+      .from('reservation_payments')
+      .select('reference, status')
+      .eq('reservation_id', reservation_id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!payment) return json({ status: 'no_payment' });
+    if (payment.status === 'successful') return json({ status: 'successful', already: true });
+    reference = payment.reference;
+  }
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/collections/status/${encodeURIComponent(reference)}`, {
+      method: 'GET',
+      headers: { 'x-api-key': BILA_SECRET_KEY },
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return json({ error: body?.message ?? `Bila returned HTTP ${res.status}` }, 502);
+    }
+
+    const status: string = body?.data?.status ?? 'unknown';
+
+    if (status === 'successful') {
+      const { data, error } = await db.rpc('settle_reservation_payment', {
+        p_reference: reference,
+        p_provider_ref: body?.data?.id ?? null,
+        p_payload: body,
+      });
+      if (error) return json({ error: error.message }, 500);
+
+      await triggerPayout(db, data as string);
+      return json({ status: 'successful', settled: true, reservation_id: data });
+    }
+
+    if (status === 'failed') {
+      await db
+        .from('reservation_payments')
+        .update({
+          status: 'failed',
+          failure_reason: body?.message ?? 'declined',
+          provider_payload: body,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('reference', reference);
+    }
+
+    return json({ status, settled: false });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 502);
   }
 }
 

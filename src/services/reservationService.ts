@@ -203,6 +203,20 @@ export const getLatestPayment = async (reservationId: string) => {
  * one screen. Resolves false on timeout — the payment may still land later,
  * so the caller must not treat that as failure.
  */
+/**
+ * Ask the server to confirm the payment with Bila directly.
+ *
+ * The webhook is the fast path but not the only one — it can be rejected,
+ * delayed or lost. Bila always knows the true state, so this closes the gap.
+ */
+export const verifyPayment = async (reservationId: string) => {
+  const { data, error } = await supabase.functions.invoke('bila-payments', {
+    body: { action: 'verify', reservation_id: reservationId },
+  });
+  if (error) throw new Error(await describeFunctionError(error, 'Could not verify the payment'));
+  return data as { status: string; settled?: boolean };
+};
+
 export const waitForPayment = async (
   reservationId: string,
   opts: { timeoutMs?: number; intervalMs?: number; signal?: { cancelled: boolean } } = {}
@@ -210,6 +224,7 @@ export const waitForPayment = async (
   const timeoutMs = opts.timeoutMs ?? 120000;
   const intervalMs = opts.intervalMs ?? 3000;
   const deadline = Date.now() + timeoutMs;
+  let tick = 0;
 
   while (Date.now() < deadline) {
     if (opts.signal?.cancelled) return false;
@@ -225,6 +240,19 @@ export const waitForPayment = async (
     const payment = await getLatestPayment(reservationId);
     if (payment?.status === 'failed') {
       throw new Error(payment.failure_reason || 'The payment was declined.');
+    }
+
+    // Every few ticks, ask Bila rather than only waiting on the webhook.
+    // Bila settles these in under a minute, so a payment that has actually
+    // gone through is picked up here even when the callback never arrives.
+    tick += 1;
+    if (tick % 3 === 0) {
+      try {
+        const result = await verifyPayment(reservationId);
+        if (result?.status === 'successful') return true;
+      } catch {
+        // Verification is best-effort; keep polling the reservation.
+      }
     }
 
     await new Promise((r) => setTimeout(r, intervalMs));

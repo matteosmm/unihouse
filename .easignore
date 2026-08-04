@@ -22,3 +22,7 @@ supabase/
 
 # Local scratch
 *.log
+
+# Stray duplicate copy of the whole project (has its own .git).
+# Excluded so it cannot double the upload or shadow modules.
+unihouse/

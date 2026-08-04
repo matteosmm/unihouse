@@ -24,7 +24,9 @@
   ],
   "exclude": [
     "node_modules",
-    "supabase/functions/**"
+    "supabase/functions/**",
+    "**/supabase/functions/**",
+    "unihouse"
   ],
   "extends": "expo/tsconfig.base"
 }
