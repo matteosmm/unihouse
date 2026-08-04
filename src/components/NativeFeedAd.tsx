@@ -2,7 +2,28 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import { getAdUnitId } from '../config/admob';
+import { AdErrorBoundary } from './AdErrorBoundary';
 import { borderRadius, colors, spacing, typography } from '../theme';
+
+/**
+ * Resolve the ads SDK once, guarded. Requiring it during render meant a
+ * missing native module threw mid-render and unmounted the surrounding
+ * screen instead of just dropping the advert.
+ */
+let NativeAdView: any = null;
+let NativeAsset: any = null;
+let NativeAssetType: any = null;
+let NativeMediaView: any = null;
+
+try {
+  const adsModule = require('react-native-google-mobile-ads');
+  NativeAdView = adsModule?.NativeAdView ?? null;
+  NativeAsset = adsModule?.NativeAsset ?? null;
+  NativeAssetType = adsModule?.NativeAssetType ?? null;
+  NativeMediaView = adsModule?.NativeMediaView ?? null;
+} catch (error) {
+  console.warn('[AdMob] Ads SDK unavailable; native ads disabled.', error);
+}
 
 type NativeFeedAdProps = {
   showLabel?: boolean;
@@ -57,17 +78,14 @@ export const NativeFeedAd: React.FC<NativeFeedAdProps> = ({ showLabel = true }) 
     return null;
   }
 
-  const adsModule = require('react-native-google-mobile-ads') as any;
-  const NativeAdView = adsModule?.NativeAdView;
-  const NativeAsset = adsModule?.NativeAsset;
-  const NativeAssetType = adsModule?.NativeAssetType;
-  const NativeMediaView = adsModule?.NativeMediaView;
-
+  // Resolved at module load (see the top of this file) so a missing native
+  // module cannot throw mid-render and unmount the surrounding screen.
   if (!NativeAdView || !NativeAsset || !NativeAssetType || !NativeMediaView) {
     return null;
   }
 
   return (
+    <AdErrorBoundary>
     <View style={styles.container}>
       {showLabel ? <Text style={styles.label}>Sponsored</Text> : null}
       <NativeAdView nativeAd={nativeAd} style={styles.nativeCard}>
@@ -98,6 +116,7 @@ export const NativeFeedAd: React.FC<NativeFeedAdProps> = ({ showLabel = true }) 
         </View>
       </NativeAdView>
     </View>
+    </AdErrorBoundary>
   );
 };
 
