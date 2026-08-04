@@ -4,6 +4,7 @@ import { StudentTabs } from './StudentTabs';
 import { ListingDetailScreen } from '../screens/student/ListingDetailScreen';
 import { MarketplaceDetailScreen } from '../screens/student/MarketplaceDetailScreen';
 import { ChatScreen } from '../screens/student/ChatScreen';
+import { PaymentScreenshotScreen } from '../screens/student/PaymentScreenshotScreen';
 import { ReserveListingScreen } from '../screens/student/ReserveListingScreen';
 import { MyReservationsScreen } from '../screens/student/MyReservationsScreen';
 import { ReservationPaymentScreen } from '../screens/student/ReservationPaymentScreen';
@@ -47,6 +48,7 @@ export const StudentStack = () => {
       <Stack.Screen name="VideoCall" component={VideoCallScreen} />
       <Stack.Screen name="ActiveCall" component={ActiveCallScreen} />
       <Stack.Screen name="IncomingCall" component={IncomingCallScreen} />
+      <Stack.Screen name="PaymentScreenshot" component={PaymentScreenshotScreen} />
       <Stack.Screen name="ReserveListing" component={ReserveListingScreen} />
       <Stack.Screen name="MyReservations" component={MyReservationsScreen} />
       <Stack.Screen name="ReservationPayment" component={ReservationPaymentScreen} />

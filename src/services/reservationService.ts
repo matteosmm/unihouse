@@ -32,6 +32,8 @@ export interface UnlockedDetails {
   agent_id: string;
   agent_name: string;
   agent_phone: string | null;
+  /** Set once the student confirms entry; access closes at the end of that day. */
+  checked_in_at: string | null;
 }
 
 export interface AgentEarnings {
@@ -273,6 +275,20 @@ export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDet
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error('Details are not available yet.');
   return row as UnlockedDetails;
+};
+
+/**
+ * Confirm the student has entered the house.
+ *
+ * Closes the contact/location window at the end of today. Idempotent — the
+ * database keeps the first timestamp, so confirming twice cannot extend it.
+ */
+export const confirmCheckIn = async (reservationId: string): Promise<string> => {
+  const { data, error } = await supabase.rpc('confirm_check_in', {
+    p_reservation_id: reservationId,
+  });
+  if (error) throw error;
+  return data as string;
 };
 
 export const getAgentEarnings = async (agentId: string): Promise<AgentEarnings> => {

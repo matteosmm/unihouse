@@ -15,7 +15,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { colors, spacing, typography } from '../../theme';
 import { MapboxWebMap, MapMarker, RouteInfo, RouteProfile } from '../../components/MapboxWebMap';
 import { captureCurrentLocation, Coordinates } from '../../services/locationService';
-import { getUnlockedDetails, UnlockedDetails } from '../../services/reservationService';
+import {
+  getUnlockedDetails,
+  confirmCheckIn,
+  UnlockedDetails,
+} from '../../services/reservationService';
 
 /** Module-level: a fresh array here would reload the map on every render. */
 const MAP_LEGEND = [
@@ -76,6 +80,32 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
     if (!number) return;
     Linking.openURL(`tel:${number}`).catch(() =>
       Alert.alert('Cannot call', `Dial ${number} manually.`)
+    );
+  };
+
+  const confirmEntry = () => {
+    Alert.alert(
+      'Confirm you have moved in',
+      'The location and contact details stay available for the rest of today, then close. ' +
+        'Only confirm once you are actually at the house.',
+      [
+        { text: 'Not yet', style: 'cancel' },
+        {
+          text: "I've moved in",
+          onPress: async () => {
+            try {
+              await confirmCheckIn(reservation.id);
+              await load();
+              Alert.alert(
+                'Confirmed',
+                'Save any details you still need — they close at the end of today.'
+              );
+            } catch (e: any) {
+              Alert.alert('Could not confirm', e?.message ?? 'Please try again.');
+            }
+          },
+        },
+      ]
     );
   };
 
@@ -184,6 +214,20 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
         <Text style={[styles.contactLabel, { color: theme.textSecondary }]}>BH Assistance</Text>
         <Text style={[styles.contactName, { color: theme.text }]}>{details.agent_name}</Text>
 
+        {details.checked_in_at ? (
+          <View style={styles.closingRow}>
+            <Ionicons name="time-outline" size={14} color={colors.warning} />
+            <Text style={styles.closingText}>
+              Move-in confirmed. These details close at the end of today.
+            </Text>
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.movedInBtn} onPress={confirmEntry} activeOpacity={0.85}>
+            <Ionicons name="checkmark-circle-outline" size={15} color={colors.primary} />
+            <Text style={styles.movedInText}>I&rsquo;ve moved in</Text>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.actions}>
           <TouchableOpacity
             style={[styles.action, { backgroundColor: colors.primary }]}
@@ -246,6 +290,10 @@ const styles = StyleSheet.create({
   routeText: { fontSize: typography.sm, fontWeight: typography.bold },
   hint: { fontSize: typography.sm },
   divider: { height: 1, marginVertical: spacing.md },
+  closingRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  closingText: { flex: 1, fontSize: typography.xs, color: colors.warning, fontWeight: typography.semibold },
+  movedInBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  movedInText: { fontSize: typography.sm, fontWeight: typography.bold, color: colors.primary },
   contactLabel: { fontSize: typography.xs, fontWeight: typography.semibold },
   contactName: { fontSize: typography.base, fontWeight: typography.bold, marginTop: 2 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },

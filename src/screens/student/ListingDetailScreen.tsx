@@ -25,6 +25,7 @@ import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { resolvePaywallForBooking, ResolvedPaywallSettings } from '../../services/agentPaywallService';
+import { getReservationForListing } from '../../services/reservationService';
 import { checkChatExists, createChat, getOrCreateChat } from '../../services/chatService';
 
 const { width, height } = Dimensions.get('window');
@@ -46,6 +47,9 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
   const [chatLoading, setChatLoading] = useState(false);
   const [paywall, setPaywall] = useState<ResolvedPaywallSettings | null>(null);
   const [agent, setAgent] = useState<User | null>(null);
+  // Drives whether contact and calling are unlocked on this screen. The
+  // database enforces the same rule, so this only controls presentation.
+  const [hasPaidReservation, setHasPaidReservation] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const flatListRef = useRef<any>(null);
   const galleryFlatListRef = useRef<any>(null);
@@ -78,6 +82,19 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
         console.error('Failed to load agent for listing:', error);
       }
     };
+
+    const loadReservationState = async () => {
+      if (!user?.id) return;
+      try {
+        const reservation = await getReservationForListing(listing.id, user.id);
+        setHasPaidReservation(reservation?.status === 'paid');
+      } catch {
+        // Treat an unknown state as locked — the database decides regardless.
+        setHasPaidReservation(false);
+      }
+    };
+
+    void loadReservationState();
 
     loadAgent();
   }, [listing.owner_id]);
@@ -178,14 +195,9 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             {
               text: 'Pay Now',
               onPress: () => {
-                // Straight to proof upload; the old Payment screen was only
-                // a wrapper around this one button.
-                navigation.navigate('PaymentScreenshot', {
-                  referenceType: 'booking',
-                  referenceId: bookingData.id,
-                  amount: fee,
-                  title: `Reservation Fee - ${listing.title}`,
-                });
+                // The proof-upload screen is gone; payment is the Bila
+                // reservation flow now.
+                navigation.navigate('ReserveListing', { listing });
               },
             },
           ]
@@ -734,36 +746,37 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
               </View>
             )}
 
-            {/* Contact Information */}
-            {listing.phone_numbers && listing.phone_numbers.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact Information</Text>
-                {listing.phone_numbers.map((phone, index) => (
-                  <View key={index} style={[styles.contactCard, { backgroundColor: theme.surface }]}>
-                    <View style={styles.phoneInfo}>
-                      <Ionicons name="call" size={20} color={colors.primary} />
-                      <Text style={[styles.phoneNumber, { color: theme.text }]}>{phone}</Text>
-                    </View>
-                    <View style={styles.contactButtons}>
-                      <TouchableOpacity
-                        style={styles.contactButton}
-                        onPress={() => handleCall(phone)}
-                      >
-                        <Ionicons name="call" size={18} color={colors.white} />
-                        <Text style={styles.contactButtonText}>Call</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.contactButton, styles.whatsappButton]}
-                        onPress={() => handleWhatsApp(phone)}
-                      >
-                        <Ionicons name="logo-whatsapp" size={18} color={colors.white} />
-                        <Text style={styles.contactButtonText}>WhatsApp</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
+            {/* Contact details are the thing the reservation fee buys, so they
+                are not shown here. The database enforces this as well, via
+                get_unlocked_listing_details - hiding them in the UI alone would
+                still leave them readable straight from the REST API. */}
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact Information</Text>
+              <View style={[styles.contactCard, { backgroundColor: theme.surface, alignItems: 'center' }]}>
+                <Ionicons name="lock-closed" size={26} color={colors.gray} />
+                <Text
+                  style={[styles.phoneNumber, { color: theme.text, marginTop: 8, textAlign: 'center' }]}
+                >
+                  Unlocks when you reserve
+                </Text>
+                <Text
+                  style={[
+                    styles.description,
+                    { color: theme.textSecondary, textAlign: 'center', marginTop: 4 },
+                  ]}
+                >
+                  Reserving shows the exact spot on the map and lets you call or message the
+                  BH Assistance directly.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.contactButton, { marginTop: 12, paddingHorizontal: 20 }]}
+                  onPress={() => navigation.navigate('ReserveListing', { listing })}
+                >
+                  <Ionicons name="lock-open" size={16} color={colors.white} />
+                  <Text style={styles.contactButtonText}>Reserve to unlock</Text>
+                </TouchableOpacity>
               </View>
-            )}
+            </View>
 
             {/* Location */}
             <View style={styles.section}>
@@ -840,19 +853,38 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       {/* Footer with Price and Actions */}
       <View style={[styles.footer, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
         <View style={styles.footerContent}>
+          {/* Calling is part of what the fee unlocks, so these route to the
+              reservation flow until it is paid. Hiding the contact card while
+              leaving a call button here would defeat the point. */}
           <View style={styles.footerLeft}>
             <View style={styles.footerCallButtons}>
               <TouchableOpacity
                 style={[styles.footerCallBtn, { backgroundColor: theme.surface }]}
-                onPress={handleVoiceCallAgent}
+                onPress={() =>
+                  hasPaidReservation
+                    ? handleVoiceCallAgent()
+                    : navigation.navigate('ReserveListing', { listing })
+                }
               >
-                <Ionicons name="call" size={20} color={colors.primary} />
+                <Ionicons
+                  name={hasPaidReservation ? 'call' : 'lock-closed'}
+                  size={20}
+                  color={hasPaidReservation ? colors.primary : colors.gray}
+                />
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.footerCallBtn, { backgroundColor: theme.surface }]}
-                onPress={handleVideoCallAgent}
+                onPress={() =>
+                  hasPaidReservation
+                    ? handleVideoCallAgent()
+                    : navigation.navigate('ReserveListing', { listing })
+                }
               >
-                <Ionicons name="videocam" size={20} color={colors.primary} />
+                <Ionicons
+                  name={hasPaidReservation ? 'videocam' : 'lock-closed'}
+                  size={20}
+                  color={hasPaidReservation ? colors.primary : colors.gray}
+                />
               </TouchableOpacity>
             </View>
           </View>
