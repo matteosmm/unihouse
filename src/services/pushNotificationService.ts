@@ -706,7 +706,11 @@ export const handleNotificationResponse = async (
 
     const type = notificationType;
 
-    let role: 'student' | 'admin' | 'agent' | undefined;
+    // Which stack is mounted IS the role: RootNavigator picks it from
+    // users.role. MinisterMain was missing here, so a union leader tapping
+    // any notification fell through to the generic list instead of the
+    // screen it was about.
+    let role: 'student' | 'admin' | 'agent' | 'minister' | undefined;
     try {
       const rootState = navigation?.getRootState?.();
       const topRoute = rootState?.routes?.[rootState.index ?? 0];
@@ -714,6 +718,8 @@ export const handleNotificationResponse = async (
 
       if (topName === 'AdminMain') {
         role = 'admin';
+      } else if (topName === 'MinisterMain') {
+        role = 'minister';
       } else if (topName === 'AgentMain') {
         role = 'agent';
       } else if (topName === 'StudentMain') {
@@ -722,6 +728,11 @@ export const handleNotificationResponse = async (
     } catch (stateError) {
       console.error('Error resolving role from navigation state:', stateError);
     }
+
+    // Ministers do staff work but their stack registers only some of the
+    // admin screens. Route them where a screen exists and let everything
+    // else fall back to the notification list rather than a dead route.
+    const isStaff = role === 'admin' || role === 'minister';
 
     const safeNavigate = (routeName: string, params?: any) => {
       try {
@@ -851,10 +862,33 @@ export const handleNotificationResponse = async (
       case 'listing': {
         if (role === 'student') {
           safeNavigate('Listings');
-        } else if (role === 'admin') {
+        } else if (isStaff) {
+          // Both AdminStack and MinisterStack register ManageListings.
           safeNavigate('ManageListings');
         } else if (role === 'agent') {
           safeNavigate('AgentManageListings');
+        } else {
+          safeNavigate('Notifications');
+        }
+        break;
+      }
+      case 'complaint': {
+        // Only MinisterStack and AdminStack have these.
+        if (isStaff) {
+          const complaintId = payload.complaint_id as string | undefined;
+          if (complaintId) {
+            safeNavigate('ComplaintDetail', { complaintId });
+          } else {
+            safeNavigate('ManageComplaints');
+          }
+        } else {
+          safeNavigate('MyComplaints');
+        }
+        break;
+      }
+      case 'verification': {
+        if (isStaff) {
+          safeNavigate('ManageAgentVerifications');
         } else {
           safeNavigate('Notifications');
         }

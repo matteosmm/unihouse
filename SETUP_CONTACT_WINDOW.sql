@@ -103,6 +103,12 @@ GRANT EXECUTE ON FUNCTION public.confirm_check_in(UUID) TO authenticated;
 -- control. Without it a student could read them straight from the REST
 -- API before paying, or long after moving in.
 
+-- The earlier version returned six columns; this one adds checked_in_at.
+-- CREATE OR REPLACE can change a function's body but never its return type,
+-- so the old one has to go first:
+--   ERROR 42P13: cannot change return type of existing function
+DROP FUNCTION IF EXISTS public.get_unlocked_listing_details(UUID);
+
 CREATE OR REPLACE FUNCTION public.get_unlocked_listing_details(p_listing_id UUID)
 RETURNS TABLE (
   latitude        DOUBLE PRECISION,
