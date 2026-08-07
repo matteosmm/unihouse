@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, Dimensions, Animated, Easing, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, Image, Dimensions, Animated, Easing } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -191,19 +191,11 @@ export const SplashScreen = ({ onFinish }: SplashScreenProps) => {
 
   return (
     <Animated.View style={[styles.container, { opacity: fadeOut }]}>
-      {/* Background image with overlay */}
-      <ImageBackground
-        source={{ uri: 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800&q=80' }}
-        style={styles.backgroundImage}
-        blurRadius={3}
-      >
-        <LinearGradient
-          colors={['rgba(26, 26, 46, 0.92)', 'rgba(22, 33, 62, 0.88)', 'rgba(15, 52, 96, 0.85)', 'rgba(26, 26, 46, 0.95)']}
-          locations={[0, 0.3, 0.7, 1]}
-          style={styles.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        >
+      {/* Solid black backdrop.
+          This used to be a remote Unsplash photo behind a near-opaque gradient:
+          a network fetch on the very first frame of app launch, for an image
+          that was ~90% covered anyway and showed nothing at all offline. */}
+      <View style={styles.backdrop}>
         <StatusBar style="light" />
 
         {/* Floating housing icons */}
@@ -300,8 +292,7 @@ export const SplashScreen = ({ onFinish }: SplashScreenProps) => {
           </View>
           <Text style={styles.companyText}>QUANTUM DIGITAL LABS × ZENEXA DIGITAL LABS</Text>
         </Animated.View>
-        </LinearGradient>
-      </ImageBackground>
+      </View>
     </Animated.View>
   );
 };
@@ -309,14 +300,11 @@ export const SplashScreen = ({ onFinish }: SplashScreenProps) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#000000',
   },
-  backgroundImage: {
+  backdrop: {
     flex: 1,
-    width: '100%',
-    height: '100%',
-  },
-  gradient: {
-    flex: 1,
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -380,7 +368,9 @@ const styles = StyleSheet.create({
   logoContainer: {
     width: LOGO_SIZE,
     height: LOGO_SIZE,
-    borderRadius: 28,
+    // Full circle rather than a rounded square. Half the box size is what
+    // makes it round; anything less leaves visible corners.
+    borderRadius: LOGO_SIZE / 2,
     overflow: 'hidden',
     // Shadow for iOS
     shadowColor: '#4facfe',

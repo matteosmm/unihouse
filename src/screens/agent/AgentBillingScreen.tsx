@@ -559,9 +559,13 @@ export const AgentBillingScreen = () => {
               invoices.map((invoice) => (
                 <View key={invoice.id} style={styles.invoiceCard}>
                   <View style={styles.invoiceHeader}>
-                    <View>
-                      <Text style={styles.invoiceTitle}>{invoice.plan.toUpperCase()} plan</Text>
-                      <Text style={styles.invoiceSubtitle}>
+                    {/* flex:1 so a long period range wraps inside the card
+                        instead of pushing the status pill off the edge. */}
+                    <View style={styles.headerTextGroup}>
+                      <Text style={styles.invoiceTitle} numberOfLines={1}>
+                        {invoice.plan.toUpperCase()} plan
+                      </Text>
+                      <Text style={styles.invoiceSubtitle} numberOfLines={2}>
                         {formatDate(invoice.period_start)} – {formatDate(invoice.period_end)}
                       </Text>
                     </View>
@@ -619,11 +623,13 @@ export const AgentBillingScreen = () => {
               payments.map((payment) => (
                 <View key={payment.id} style={styles.paymentCard}>
                   <View style={styles.paymentHeader}>
-                    <View>
-                      <Text style={styles.paymentTitle}>
+                    <View style={styles.headerTextGroup}>
+                      <Text style={styles.paymentTitle} numberOfLines={1}>
                         {(payment.plan ?? planInput).toUpperCase()} plan
                       </Text>
-                      <Text style={styles.paymentSubtitle}>Submitted {formatDate(payment.submitted_at)}</Text>
+                      <Text style={styles.paymentSubtitle} numberOfLines={1}>
+                        Submitted {formatDate(payment.submitted_at)}
+                      </Text>
                     </View>
                     <View
                       style={[
@@ -670,13 +676,17 @@ export const AgentBillingScreen = () => {
               studentPayments.map((payment) => (
                 <View key={payment.booking_id} style={styles.studentPaymentCard}>
                   <View style={styles.studentPaymentHeader}>
-                    <View>
-                      <Text style={styles.studentPaymentTitle}>{payment.student_name ?? 'Student'}</Text>
-                      <Text style={styles.studentPaymentSubtitle}>
+                    <View style={styles.headerTextGroup}>
+                      <Text style={styles.studentPaymentTitle} numberOfLines={1}>
+                        {payment.student_name ?? 'Student'}
+                      </Text>
+                      <Text style={styles.studentPaymentSubtitle} numberOfLines={1}>
                         {payment.student_phone ?? 'No phone number provided'}
                       </Text>
                     </View>
-                    <Text style={styles.studentPaymentAmount}>{formatCurrency(payment.reservation_fee)}</Text>
+                    <Text style={styles.studentPaymentAmount} numberOfLines={1}>
+                      {formatCurrency(payment.reservation_fee)}
+                    </Text>
                   </View>
                   <View style={styles.studentPaymentRow}>
                     <Text style={styles.studentPaymentLabel}>Listing</Text>
@@ -781,7 +791,7 @@ export const AgentBillingScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={styles.headerTextGroup}>
                 <Text style={styles.modalTitle}>Submit payment proof</Text>
                 <Text style={styles.modalSubtitle}>
                   {selectedInvoice
@@ -961,6 +971,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   headerTextGroup: {
+    // Shared by the screen header and every card header: the text side takes
+    // the free space so the badge or button beside it is never pushed out.
+    flex: 1,
     gap: spacing.xs,
   },
   headerTitle: {
@@ -1144,6 +1157,8 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     alignSelf: 'flex-start',
+    // Never let the label be squeezed to nothing by a long title beside it.
+    flexShrink: 0,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: 999,

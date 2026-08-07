@@ -17,6 +17,7 @@ import { colors, spacing, typography } from '../../theme';
 import {
   initiatePayment,
   waitForPayment,
+  verifyPayment,
   formatKwacha,
   MobileNetwork,
 } from '../../services/reservationService';
@@ -27,7 +28,7 @@ const NETWORKS: { id: MobileNetwork; label: string }[] = [
   { id: 'zamtel', label: 'Zamtel Kwacha' },
 ];
 
-type Phase = 'form' | 'awaiting' | 'done';
+type Phase = 'form' | 'awaiting' | 'stalled' | 'done';
 
 export const ReservationPaymentScreen = ({ route, navigation }: any) => {
   const { listing, reservation } = route.params;
@@ -37,6 +38,8 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
   const [msisdn, setMsisdn] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
   const [note, setNote] = useState<string | null>(null);
+  const [sandbox, setSandbox] = useState(false);
+  const [checkingAgain, setCheckingAgain] = useState(false);
 
   // Lets the polling loop stop if the screen goes away mid-wait.
   const cancelRef = useRef({ cancelled: false });
@@ -61,6 +64,20 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         network,
       });
 
+      setSandbox(Boolean(res.sandbox));
+
+      if (res.sandbox) {
+        // Sandbox accepts the request and reports 'pending', but no prompt is
+        // ever sent and no webhook ever fires. Waiting two minutes for it is
+        // pointless, so say so immediately rather than spinning.
+        setPhase('stalled');
+        setNote(
+          'Test mode is on, so no prompt was sent to your phone. ' +
+            'This payment cannot complete until live payments are switched on.'
+        );
+        return;
+      }
+
       if (res.status === 'otp-required') {
         setNote('Enter the OTP sent to your phone, then approve the payment.');
       } else if (res.status === 'pay-offline') {
@@ -78,16 +95,35 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         return;
       }
 
-      // Timed out. The payment may still land, so this is not a failure.
-      setPhase('form');
-      Alert.alert(
-        'Still waiting',
-        'We have not seen the payment yet. If you approved it, it may take a moment — ' +
-          'check My Reservations shortly. You have not been charged twice.'
-      );
+      // Timed out. The payment may still land, so this is not a failure - and
+      // dropping back to a blank form left the student with nothing to do but
+      // pay again. Offer to re-check instead.
+      setNote(null);
+      setPhase('stalled');
     } catch (e: any) {
       setPhase('form');
       Alert.alert('Payment failed', e?.message ?? 'Please try again.');
+    }
+  };
+
+  const checkAgain = async () => {
+    setCheckingAgain(true);
+    try {
+      const result = await verifyPayment(reservation.id);
+      if (result?.status === 'successful') {
+        setPhase('done');
+        return;
+      }
+      Alert.alert(
+        'Not yet',
+        result?.sandbox
+          ? 'Test mode is on, so this payment can never complete. Live payments need to be switched on.'
+          : 'The payment still has not come through. If you approved it, give it another moment.'
+      );
+    } catch (e: any) {
+      Alert.alert('Could not check', e?.message ?? 'Please try again.');
+    } finally {
+      setCheckingAgain(false);
     }
   };
 
@@ -110,6 +146,55 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
             activeOpacity={0.9}
           >
             <Text style={styles.ctaText}>Show me the location</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'stalled') {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+        <View style={styles.centred}>
+          <Ionicons
+            name={sandbox ? 'construct-outline' : 'time-outline'}
+            size={56}
+            color={sandbox ? colors.warning : colors.primary}
+          />
+          <Text style={[styles.successTitle, { color: theme.text, marginTop: spacing.lg }]}>
+            {sandbox ? 'Test mode' : 'Still waiting'}
+          </Text>
+          <Text style={[styles.successBody, { color: theme.textSecondary }]}>
+            {note ??
+              'We have not seen the payment yet. If you approved it on your phone, it may take a ' +
+                'moment to come through. You have not been charged twice.'}
+          </Text>
+
+          {!sandbox && (
+            <TouchableOpacity
+              style={[styles.cta, checkingAgain && { opacity: 0.6 }]}
+              onPress={checkAgain}
+              disabled={checkingAgain}
+              activeOpacity={0.9}
+            >
+              <Text style={styles.ctaText}>
+                {checkingAgain ? 'Checking…' : 'Check again'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={styles.secondaryCta}
+            onPress={() => {
+              setNote(null);
+              setPhase('form');
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.secondaryCtaText, { color: theme.textSecondary }]}>
+              Back to payment details
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -271,6 +356,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ctaText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  secondaryCta: { paddingVertical: spacing.md, marginTop: spacing.sm },
+  secondaryCtaText: { fontSize: typography.sm, fontWeight: typography.semibold },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   successCircle: {
     width: 88,

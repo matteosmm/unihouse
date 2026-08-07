@@ -48,6 +48,25 @@ const BILA_WEBHOOK_SECRET = Deno.env.get('BILA_WEBHOOK_SECRET') ?? '';
 // "country must be one of the following values: zm, ng".
 const BILA_COUNTRY = 'zm';
 
+/**
+ * Whether we are talking to the sandbox.
+ *
+ * This matters enormously to the caller and is invisible from the outside:
+ * sandbox ACCEPTS a collection and answers 'pending', but never prompts a real
+ * handset and never fires a real webhook. The app then sits on a spinner until
+ * it times out, with nothing to show for it. Reporting this back lets the
+ * screen say so instead of pretending a prompt is on its way.
+ */
+const IS_SANDBOX = BILA_BASE_URL.includes('sandbox');
+
+/**
+ * Cap on the outbound call to Bila.
+ *
+ * Without it a stalled provider holds the request open until the platform
+ * kills it, and the app shows an indefinite spinner with no error.
+ */
+const BILA_TIMEOUT_MS = 30000;
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -140,6 +159,8 @@ serve(async (req: Request) => {
   try {
     const { action, raw } = await resolveAction(req);
 
+    if (action === 'config') return config();
+    if (action === 'wallets') return await wallets();
     if (action === 'initiate') return await initiate(raw);
     if (action === 'verify') return await verify(raw);
     if (action === 'webhook') return await webhook(req, raw);
@@ -157,6 +178,109 @@ serve(async (req: Request) => {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
 });
+
+// ------------------------------------------------------------
+// POST { action: 'config' }
+//
+// Answers "am I on test or live?" - which is otherwise unanswerable, because
+// Supabase never lets a secret's value be read back, not in the dashboard and
+// not through the CLI. Sandbox and live behave identically from the app's side
+// right up until the handset never rings, so this has to come from the server.
+//
+// Reports only SHAPE, never a value: which environment the URL points at, and
+// whether the key is a test or live one from its prefix. No part of any secret
+// is returned.
+// ------------------------------------------------------------
+function config(): Response {
+  const keyType = !BILA_SECRET_KEY
+    ? 'missing'
+    : BILA_SECRET_KEY.startsWith('sk_live_')
+      ? 'live'
+      : BILA_SECRET_KEY.startsWith('sk_test_')
+        ? 'test'
+        : BILA_SECRET_KEY.startsWith('pk_')
+          ? 'publishable-key-WRONG'
+          : 'unrecognised';
+
+  // A live key against the sandbox URL (or the reverse) fails auth on every
+  // call, so the mismatch matters as much as either value on its own.
+  const environment = IS_SANDBOX ? 'sandbox' : 'live';
+  const matched = (environment === 'live') === (keyType === 'live');
+
+  return json({
+    environment,
+    base_url: BILA_BASE_URL,
+    key_type: keyType,
+    key_matches_environment: keyType === 'missing' ? false : matched,
+    wallet_configured: Boolean(BILA_WALLET_ID),
+    webhook_secret_configured: Boolean(BILA_WEBHOOK_SECRET),
+    bila_env_var: Deno.env.get('BILA_ENV') ?? '(unset - defaults to sandbox)',
+  });
+}
+
+// ------------------------------------------------------------
+// POST { action: 'wallets' }
+//
+// Lists the wallets the CONFIGURED key can see, and says whether the wallet id
+// we actually send is among them.
+//
+// NOTE ON THE ENDPOINT
+//   Bila's dashboard calls these "wallets", but the API resource is
+//   /bila/accounts - there is no /bila/wallets, and asking for one returns
+//   "Cannot GET /api/v1/bila/wallets". The collection payload still names the
+//   field walletId, and it wants the account's UUID.
+//
+// Wallets are per-environment: a sandbox id does not exist on live, and Bila
+// rejects the collection with "wallet not found" before the handset is ever
+// contacted. Reading the id off the dashboard is not proof either - it may be
+// showing a different environment than the key belongs to. Asking with the
+// real key is the only authoritative answer.
+// ------------------------------------------------------------
+async function wallets(): Promise<Response> {
+  if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/accounts`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: { 'x-api-key': BILA_SECRET_KEY },
+    });
+
+    const body = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      // Report the raw shape so an unexpected endpoint or payload is visible
+      // rather than being swallowed.
+      return json({ error: body?.message ?? `Bila returned HTTP ${res.status}`, raw: body }, 502);
+    }
+
+    // Paginated: { data: { data: [...], meta: {...} } }
+    const list = Array.isArray(body?.data?.data)
+      ? body.data.data
+      : Array.isArray(body?.data)
+        ? body.data
+        : [];
+
+    const accounts = list.map((account: any) => ({
+      id: account?.id,
+      type: account?.type ?? null,
+      status: account?.status ?? null,
+      currency: account?.currency ?? null,
+      available_balance: account?.availableBalance ?? null,
+    }));
+
+    return json({
+      environment: IS_SANDBOX ? 'sandbox' : 'live',
+      configured_wallet_id: BILA_WALLET_ID || null,
+      configured_wallet_is_valid: accounts.some((a: any) => a.id === BILA_WALLET_ID),
+      available_wallets: accounts,
+      // Kept so an unfamiliar response shape can still be read off.
+      raw: accounts.length === 0 ? body : undefined,
+    });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 502);
+  }
+}
 
 // ------------------------------------------------------------
 // POST /bila-payments/initiate
@@ -225,6 +349,7 @@ async function initiate(raw: string): Promise<Response> {
   try {
     const res = await fetch(`${BILA_BASE_URL}/bila/collections/mobile-money`, {
       method: 'POST',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
       headers: {
         'x-api-key': BILA_SECRET_KEY,
         'Content-Type': 'application/json',
@@ -270,7 +395,7 @@ async function initiate(raw: string): Promise<Response> {
         p_payload: body,
       });
       await triggerPayout(db, reservation.id);
-      return json({ status: 'successful', reference, payment_id: payment.id });
+      return json({ status: 'successful', reference, payment_id: payment.id, sandbox: IS_SANDBOX });
     }
 
     await db
@@ -283,6 +408,10 @@ async function initiate(raw: string): Promise<Response> {
       reference,
       payment_id: payment.id,
       amount_kwacha: amount_ngwee / 100,
+      // The app cannot otherwise tell a sandbox no-op from a live prompt that
+      // is genuinely on its way to the handset.
+      sandbox: IS_SANDBOX,
+      provider_status: bilaStatus,
       message:
         bilaStatus === 'otp-required'
           ? 'Enter the OTP sent to your phone.'
@@ -345,6 +474,7 @@ async function verify(raw: string): Promise<Response> {
   try {
     const res = await fetch(`${BILA_BASE_URL}/bila/collections/status/${encodeURIComponent(reference)}`, {
       method: 'GET',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
       headers: { 'x-api-key': BILA_SECRET_KEY },
     });
 
@@ -379,7 +509,7 @@ async function verify(raw: string): Promise<Response> {
         .eq('reference', reference);
     }
 
-    return json({ status, settled: false });
+    return json({ status, settled: false, sandbox: IS_SANDBOX });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 502);
   }

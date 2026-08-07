@@ -93,20 +93,18 @@ export const AgentManageUploadsScreen = ({ navigation }: any) => {
 
       if (status === 'available') {
         // Reappears in student listings — let students know it's open again.
-        try {
-          await notifyStudentsOfNewListing(
-            {
-              listing_id: listing.id,
-              title: listing.title,
-              location: listing.location,
-              type: listing.type,
-              price: listing.price,
-            },
-            user!.id
-          );
-        } catch (e) {
-          console.warn('notify students failed', e);
-        }
+        // Not awaited: the status change is already saved, and the broadcast
+        // fans out across every student.
+        void notifyStudentsOfNewListing(
+          {
+            listing_id: listing.id,
+            title: listing.title,
+            location: listing.location,
+            type: listing.type,
+            price: listing.price,
+          },
+          user!.id
+        ).catch((e) => console.warn('notify students failed', e));
       } else if (user?.id) {
         // Confirmation popup to the agent that the house is now off the market.
         void sendPushNotification(

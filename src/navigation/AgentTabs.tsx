@@ -11,6 +11,7 @@ import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsS
 import { AgentChatsScreen } from '../screens/agent/AgentChatsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useTheme } from '../context/ThemeContext';
+import { useFabOffset } from '../hooks/useTabBarClearance';
 import { colors, spacing, borderRadius, shadows } from '../theme';
 
 const Tab = createBottomTabNavigator();
@@ -73,10 +74,10 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
  */
 const MapFab = () => {
   const navigation = useNavigation() as any;
-  const insets = useSafeAreaInsets();
 
-  // Clear the tab bar: its own bottom padding + container height + a gap.
-  const bottom = (insets.bottom > 0 ? insets.bottom : spacing.md) + 65 + spacing.md;
+  // Lowest button in the floating stack. Screens that add their own FAB use
+  // useFabOffset(1) so the two never land on top of each other.
+  const bottom = useFabOffset(0);
 
   return (
     <TouchableOpacity

@@ -186,22 +186,22 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
 
       if (error) throw error;
 
-      // Fire new listing notifications to students (ignore failures)
-      try {
-        if (insertedListing && user?.id) {
-          await notifyStudentsOfNewListing(
-            {
-              listing_id: insertedListing.id,
-              title,
-              location,
-              type,
-              price: parseFloat(price),
-            },
-            user.id,
-          );
-        }
-      } catch (notifyError) {
-        console.error('Error notifying students of new listing (agent):', notifyError);
+      // Announce it to students, but do NOT hold the screen on it. The listing
+      // is saved by this point; the broadcast is a fan-out across the whole
+      // student body and awaiting it left the uploader on a spinner for it.
+      if (insertedListing && user?.id) {
+        void notifyStudentsOfNewListing(
+          {
+            listing_id: insertedListing.id,
+            title,
+            location,
+            type,
+            price: parseFloat(price),
+          },
+          user.id,
+        ).catch((notifyError) =>
+          console.error('Error notifying students of new listing (agent):', notifyError)
+        );
       }
 
       Alert.alert('Success', 'Listing created successfully!');

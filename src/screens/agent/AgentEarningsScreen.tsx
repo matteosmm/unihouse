@@ -163,7 +163,7 @@ export const AgentEarningsScreen = ({ navigation }: any) => {
             {/* Total */}
             <View style={[styles.hero, { backgroundColor: colors.primary }]}>
               <Text style={styles.heroLabel}>Total earned</Text>
-              <Text style={styles.heroValue}>
+              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                 {formatKwacha(earnings?.total_earned_ngwee ?? 0)}
               </Text>
               <Text style={styles.heroSub}>
@@ -175,14 +175,24 @@ export const AgentEarningsScreen = ({ navigation }: any) => {
             <View style={styles.splitRow}>
               <View style={[styles.splitCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-                <Text style={[styles.splitValue, { color: theme.text }]}>
+                <Text
+                  style={[styles.splitValue, { color: theme.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {formatKwacha(earnings?.settled_ngwee ?? 0)}
                 </Text>
                 <Text style={[styles.splitLabel, { color: theme.textSecondary }]}>Paid out</Text>
               </View>
               <View style={[styles.splitCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Ionicons name="time" size={18} color={colors.warning} />
-                <Text style={[styles.splitValue, { color: theme.text }]}>
+                <Text
+                  style={[styles.splitValue, { color: theme.text }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
                   {formatKwacha(earnings?.pending_ngwee ?? 0)}
                 </Text>
                 <Text style={[styles.splitLabel, { color: theme.textSecondary }]}>On the way</Text>
@@ -297,7 +307,7 @@ export const AgentEarningsScreen = ({ navigation }: any) => {
                       <Text style={[styles.payoutAmount, { color: theme.text }]}>
                         {formatKwacha(p.amount_ngwee)}
                       </Text>
-                      <Text style={[styles.payoutMeta, { color: theme.textSecondary }]}>
+                      <Text style={[styles.payoutMeta, { color: theme.textSecondary }]} numberOfLines={1}>
                         {new Date(p.created_at).toLocaleDateString()} · {p.msisdn}
                       </Text>
                       {p.status === 'failed' && !!p.failure_reason && (
@@ -348,6 +358,9 @@ const styles = StyleSheet.create({
   },
   warnCard: {
     flexDirection: 'row',
+    // Without this the row defaults to 'stretch', so the icon floats against a
+    // two-line paragraph instead of sitting on its first line.
+    alignItems: 'flex-start',
     gap: 8,
     borderRadius: 14,
     padding: spacing.md,

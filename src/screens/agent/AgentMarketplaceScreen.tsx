@@ -20,6 +20,7 @@ import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 
 const FALLBACK_IMAGE = require('../../../assets/icon.png');
@@ -36,6 +37,11 @@ const categories: { id: MarketplaceItem['category'] | null; name: string; icon: 
 export const AgentMarketplaceScreen = () => {
   const navigation = useNavigation();
   const { user } = useAuth();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
+  // Sits above the map FAB that AgentTabs renders on every agent tab.
+  const fabBottom = useFabOffset(1);
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -255,7 +261,7 @@ export const AgentMarketplaceScreen = () => {
             keyExtractor={(item) => item.id}
             numColumns={1}
             renderItem={renderItem}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
             showsVerticalScrollIndicator={false}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={listEmptyComponent}
@@ -269,7 +275,7 @@ export const AgentMarketplaceScreen = () => {
       </View>
 
       <TouchableOpacity
-        style={[styles.fab, !canUpload && styles.fabDisabled]}
+        style={[styles.fab, { bottom: fabBottom }, !canUpload && styles.fabDisabled]}
         activeOpacity={0.85}
         onPress={handleAddItem}
       >
@@ -312,6 +318,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    // A fixed circle must never be squashed into an oval by the text beside it.
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.25)',
@@ -481,8 +489,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: spacing.xl,
-    bottom: spacing['2xl'],
+    right: spacing.lg,
     width: 56,
     height: 56,
     borderRadius: 28,

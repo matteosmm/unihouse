@@ -11,6 +11,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from '../config/supabase';
 import { handleIncomingCallNotification } from './incomingCallService';
+import { ensureNotificationChannels, presentLocalNotification } from './notificationPresenter';
 
 const resolveExpoProjectId = () => {
   return (
@@ -65,40 +66,9 @@ const initializeFirebase = async () => {
  * Set up Android notification channel for high priority notifications
  */
 const setupAndroidChannel = async () => {
-  if (Platform.OS !== 'android') return;
-
-  try {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'UniHouse Notifications',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#42A5F5',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: false,
-    });
-
-    await Notifications.setNotificationChannelAsync('messages', {
-      name: 'Messages',
-      description: 'Chat messages and calls',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 500, 200, 500],
-      lightColor: '#FF0000',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: true,
-    });
-
-    console.log('[FCM] Android notification channels created');
-  } catch (error) {
-    console.warn('[FCM] Failed to create notification channels:', error);
-  }
+  // Channels are defined once in notificationPresenter so pushes and local
+  // notifications cannot drift onto differently-configured channels.
+  await ensureNotificationChannels();
 };
 
 /**
@@ -277,14 +247,13 @@ export const setupFirebaseMessageHandlers = (navigation: any) => {
         console.log('[FCM] Foreground message:', remoteMessage);
         
         // Show local notification for foreground messages
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: remoteMessage.notification?.title || 'UniHouse',
-            body: remoteMessage.notification?.body || '',
-            data: remoteMessage.data || {},
-            sound: 'default',
-          },
-          trigger: null, // Show immediately
+        const payload = remoteMessage.data || {};
+        await presentLocalNotification({
+          title: remoteMessage.notification?.title || 'UniHouse',
+          body: remoteMessage.notification?.body || '',
+          data: payload,
+          type: payload.type ?? null,
+          dedupeKey: payload.notification_id ? `notif:${payload.notification_id}` : null,
         });
       });
 
@@ -530,14 +499,11 @@ export const showLocalNotification = async (
   body: string,
   data?: any
 ): Promise<void> => {
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title,
-      body,
-      data: data || {},
-      sound: 'default',
-    },
-    trigger: null,
+  await presentLocalNotification({
+    title,
+    body,
+    data: data || {},
+    type: data?.type ?? null,
   });
 };
 

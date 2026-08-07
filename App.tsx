@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreenNative from 'expo-splash-screen';
 import { handleNotificationResponse } from './src/services/pushNotificationService';
+import { markPresentedKeys } from './src/services/notificationPresenter';
 import { handleIncomingCallNotification } from './src/services/incomingCallService';
 import { navigationRef } from './src/navigation/navigationRef';
 import { SplashScreen } from './src/screens/SplashScreen';
@@ -155,7 +156,18 @@ const AppContent = () => {
       const content = notification?.request?.content;
       const data = content?.data as any;
       console.log('[APP] Foreground notification received, type:', data?.type);
-      
+
+      // The OS has shown this one. Record it so neither the realtime listener
+      // nor the next sign-in catch-up raises a duplicate for the same row.
+      const deliveredKeys: string[] = [];
+      if (data?.notification_id) deliveredKeys.push(`notif:${data.notification_id}`);
+      if (data?.message_id) {
+        deliveredKeys.push(data.chat_id ? `msg:${data.message_id}` : `support:${data.message_id}`);
+      }
+      if (deliveredKeys.length > 0) {
+        void markPresentedKeys(deliveredKeys);
+      }
+
       // Show in-app toast for all foreground notifications
       if (content?.title || content?.body) {
         setToastNotification({

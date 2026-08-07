@@ -16,45 +16,7 @@ Notifications.setNotificationHandler({
 
 import { isExpoGo } from '../utils/expoEnv';
 import { PUSH_DELIVERY_MODE, PUSH_HEALTH_TTL_MS } from '../config/push';
-
-const maybeSetAndroidNotificationChannel = async () => {
-  if (Platform.OS !== 'android') return;
-
-  try {
-    // Create high-priority channel for important notifications
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'UniHouse Notifications',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#42A5F5',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: false,
-    });
-
-    // Create urgent channel for messages and calls
-    await Notifications.setNotificationChannelAsync('urgent', {
-      name: 'Messages & Calls',
-      description: 'Urgent notifications for messages and calls',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 500, 200, 500],
-      lightColor: '#FF0000',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: true, // Can bypass Do Not Disturb
-    });
-
-    console.log('[PUSH] Android notification channels created');
-  } catch (error) {
-    console.warn('Failed to set Android notification channel', error);
-  }
-};
+import { channelIdForType, ensureNotificationChannels } from './notificationPresenter';
 
 /**
  * Check if token is an Expo push token
@@ -141,14 +103,17 @@ export const registerForPushNotifications = async (
   existingToken?: string | null
 ): Promise<string | null> => {
   try {
+    // Always set Android channels first, and before any early return: LOCAL
+    // notifications (the logged-out catch-up, realtime, foreground pushes)
+    // need them even where remote push is unavailable - simulators, Expo Go,
+    // or a device that declines permission.
+    await ensureNotificationChannels();
+
     // Check if device is physical (push notifications don't work on simulator)
     if (!Device.isDevice) {
       console.log('Push notifications only work on physical devices');
       return null;
     }
-
-    // Always set Android channels so heads-up popups work reliably.
-    await maybeSetAndroidNotificationChannel();
 
     // Expo Go limitation (SDK 53+): remote push is not supported on Android.
     // We still keep local notifications + realtime notifications.
@@ -494,12 +459,10 @@ const sendViaExpoPushAPI = async (
   const MAX_RETRIES = 2;
 
   // Route urgent types (messages/calls) to the high-priority 'urgent' channel so
-  // they pop up as heads-up banners and can bypass Do Not Disturb.
+  // they pop up as heads-up banners and can bypass Do Not Disturb. Everything
+  // else goes to 'default', which is also MAX importance - so every type pops.
   const type = (data && (data.type as string)) || '';
-  const channelId =
-    type === 'message' || type === 'chat' || type === 'call' || type === 'incoming_call'
-      ? 'urgent'
-      : 'default';
+  const channelId = channelIdForType(type);
 
   // Build message with enhanced settings for reliable closed-app delivery.
   const message = {
@@ -605,23 +568,213 @@ const sendViaExpoPushAPI = async (
 };
 
 /**
- * Send push notification to multiple users
+ * Expo accepts up to 100 messages per request, and they do not have to be
+ * identical - each entry carries its own token and data payload.
+ */
+const EXPO_PUSH_BATCH_SIZE = 100;
+
+/** Cap on the size of a single `.in(...)` filter, to keep the URL sane. */
+const TOKEN_LOOKUP_CHUNK = 200;
+
+const chunk = <T,>(items: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+};
+
+/**
+ * Resolve push tokens for many users at once.
+ *
+ * The per-user path (`getUserPushTokenBestEffort`) costs up to three round
+ * trips EACH, which is ruinous for a broadcast. This does the same job for the
+ * whole audience in a couple of queries.
+ */
+const getPushTokensForUsers = async (userIds: string[]): Promise<Map<string, string>> => {
+  const tokens = new Map<string, string>();
+
+  for (const group of chunk(userIds, TOKEN_LOOKUP_CHUNK)) {
+    try {
+      const { data } = await supabase
+        .from('user_push_tokens')
+        .select('user_id, push_token, last_used_at')
+        .in('user_id', group)
+        .eq('active', true)
+        .order('last_used_at', { ascending: false });
+
+      // Ordered newest-first, so the first token seen per user is the freshest.
+      (data || []).forEach((row: any) => {
+        if (row.push_token && !tokens.has(row.user_id)) {
+          tokens.set(row.user_id, row.push_token);
+        }
+      });
+    } catch (error) {
+      console.warn('[PUSH] Bulk token lookup failed for a chunk', error);
+    }
+  }
+
+  // Older deployments only ever wrote users.push_token.
+  const missing = userIds.filter((userId) => !tokens.has(userId));
+
+  for (const group of chunk(missing, TOKEN_LOOKUP_CHUNK)) {
+    try {
+      const { data } = await supabase.from('users').select('id, push_token').in('id', group);
+
+      (data || []).forEach((row: any) => {
+        if (row.push_token) {
+          tokens.set(row.id, row.push_token);
+        }
+      });
+    } catch (error) {
+      console.warn('[PUSH] Bulk fallback token lookup failed for a chunk', error);
+    }
+  }
+
+  return tokens;
+};
+
+export interface BulkPushMessage {
+  userId: string;
+  title: string;
+  body: string;
+  data?: any;
+}
+
+/**
+ * Deliver many push notifications in as few requests as possible.
+ *
+ * Sending a broadcast one recipient at a time meant roughly five sequential
+ * round trips per person (three token lookups, the Expo call, a log insert),
+ * with 2-second sleeps on any retry. For an audience of a few hundred that is
+ * minutes of work - and it ran while the uploader sat on a spinner.
+ *
+ * Messages may differ per recipient, so callers can still give each person
+ * their own `notification_id` for tap-routing and de-duplication.
+ */
+export const sendPushNotificationsBatch = async (
+  messages: BulkPushMessage[]
+): Promise<number> => {
+  const userIds = Array.from(new Set(messages.map((message) => message.userId).filter(Boolean)));
+  if (userIds.length === 0) return 0;
+
+  const tokens = await getPushTokensForUsers(userIds);
+
+  // Legacy raw FCM tokens cannot be delivered client-side; they are replaced
+  // with an Expo token the next time that user opens the app.
+  const deliverable = messages.filter((message) => {
+    const token = tokens.get(message.userId);
+    return Boolean(token && looksLikeExpoPushToken(token));
+  });
+
+  if (deliverable.length === 0) {
+    console.log('[PUSH] Bulk send: no deliverable Expo tokens in this audience');
+    return 0;
+  }
+
+  let successCount = 0;
+
+  for (const batch of chunk(deliverable, EXPO_PUSH_BATCH_SIZE)) {
+    const payloads = batch.map((message) => {
+      const channelId = channelIdForType((message.data?.type as string) || '');
+
+      return {
+        to: tokens.get(message.userId) as string,
+        sound: 'default',
+        title: message.title,
+        body: message.body,
+        data: message.data || {},
+        priority: 'high',
+        channelId,
+        android: {
+          channelId,
+          priority: 'high',
+          sound: 'default',
+          vibrate: [0, 250, 250, 250],
+        },
+        ios: {
+          sound: 'default',
+          _displayInForeground: true,
+        },
+        ttl: 3600,
+      };
+    });
+
+    try {
+      const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-encoding': 'gzip, deflate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payloads),
+      });
+
+      const result = await response.json();
+      const tickets = Array.isArray(result?.data) ? result.data : [];
+
+      const logs: any[] = [];
+      const deadTokens: string[] = [];
+
+      batch.forEach((message, index) => {
+        const token = tokens.get(message.userId) as string;
+        const ticket = tickets[index];
+        const isSuccess = ticket?.status === 'ok';
+        const errorMessage = ticket?.message || ticket?.details?.error || null;
+
+        if (isSuccess) successCount += 1;
+        if (ticket?.details?.error === 'DeviceNotRegistered') deadTokens.push(token);
+
+        logs.push({
+          user_id: message.userId,
+          push_token: token,
+          title: message.title,
+          body: message.body,
+          data: message.data || {},
+          status: isSuccess ? 'sent' : 'failed',
+          error_message: errorMessage,
+          receipt_id: ticket?.id || null,
+        });
+      });
+
+      // A dead token silently blocks EVERY future notification to that user,
+      // so retire it here exactly as the single-send path does.
+      if (deadTokens.length > 0) {
+        try {
+          await supabase
+            .from('user_push_tokens')
+            .update({ active: false })
+            .in('push_token', deadTokens);
+        } catch (cleanupError) {
+          console.warn('[PUSH] Could not deactivate dead tokens', cleanupError);
+        }
+      }
+
+      try {
+        await supabase.from('push_notification_logs').insert(logs);
+      } catch {
+        console.warn('[PUSH] Failed to log batch (non-fatal)');
+      }
+    } catch (error) {
+      console.error('[PUSH] Bulk send failed for a batch', error);
+    }
+  }
+
+  console.log(`[PUSH] Bulk send: ${successCount}/${deliverable.length} delivered`);
+  return successCount;
+};
+
+/**
+ * Send the same push notification to multiple users.
  */
 export const sendBulkPushNotifications = async (
   userIds: string[],
   title: string,
   body: string,
   data?: any
-): Promise<number> => {
-  let successCount = 0;
-
-  for (const userId of userIds) {
-    const success = await sendPushNotification(userId, title, body, data);
-    if (success) successCount++;
-  }
-
-  return successCount;
-};
+): Promise<number> =>
+  sendPushNotificationsBatch(userIds.map((userId) => ({ userId, title, body, data })));
 
 /**
  * Create notification and send push

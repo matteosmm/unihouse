@@ -338,75 +338,31 @@ export const handleChatCall = async (
 ): Promise<boolean> => {
   console.log('[CALL] handleChatCall called:', { chatId, callerId, receiverId, callType });
 
-  // Generate call ID first - needed for both database and notification
-  const callId = `call_${callerId}_${receiverId}_${Date.now()}`;
-
   // Log the call attempt (non-blocking)
   logCallAttempt(chatId, callerId, receiverId, callType).catch(() => {});
 
-  // If navigation is provided, use the in-app call screen
-  if (navigation) {
-    // Create call session in database FIRST - so receiver can detect via realtime
-    try {
-      const { error } = await supabase.from('call_sessions').insert({
-        id: callId,
-        caller_id: callerId,
-        caller_name: callerName,
-        receiver_id: receiverId,
-        receiver_name: receiverName,
-        call_type: callType,
-        status: 'ringing',
-        channel_id: callId,
-        chat_id: chatId || null,
-        started_at: new Date().toISOString(),
-      });
-      
-      if (error) {
-        console.warn('[CALL] Failed to create call session:', error);
-        // Continue anyway - we'll still try push notification
-      } else {
-        console.log('[CALL] Call session created successfully:', callId);
-      }
-    } catch (error) {
-      console.warn('[CALL] Failed to create call session:', error);
-    }
-    
-    // Send notification to receiver AFTER creating session - include all necessary data
-    sendCallNotification(
-      receiverId, 
-      callerName, 
-      callType, 
-      callId,
-      callerId,
-      chatId || undefined
-    ).then(sent => {
-      console.log('[CALL] Push notification sent:', sent);
-    }).catch(err => {
-      console.warn('[CALL] Push notification error:', err);
-    });
-    
-    // Navigate to the in-app call screen
-    navigation.navigate('ActiveCall', {
-      callId,
-      channelId: callId,
-      chatId,
-      userId: callerId,
-      userName: callerName,
-      receiverId,
-      receiverName,
-      receiverPhone,
-      isVideoCall: callType === 'video',
-      isCaller: true,
-    });
-    return true;
+  // Calls are placed through the handset dialler (voice) or WhatsApp
+  // (video). The in-app call screens draw mute/camera controls but carry
+  // no media transport - no WebRTC, no SDK - so a call routed through
+  // them rings, shows "connected", and streams nothing. Handing off to an
+  // app that actually carries audio is a call that connects; going
+  // in-app is one that only looks like it does. Restoring in-app calling
+  // means adding a media provider (Agora, Daily, LiveKit) and rewiring
+  // these screens to it.
+  if (!receiverPhone || receiverPhone.trim() === '') {
+    Alert.alert(
+      'No Phone Number',
+      `${receiverName} hasn't published a contact number yet. You can ask for it in the chat.`,
+      [{ text: 'OK' }]
+    );
+    return false;
   }
 
-  // Fallback to WhatsApp if no navigation (shouldn't happen)
-  if (receiverPhone && receiverPhone.trim() !== '') {
-    return await initiateWhatsAppCall(receiverPhone, callType);
+  if (callType === 'video') {
+    return await initiateWhatsAppCall(receiverPhone, 'video');
   }
 
-  return false;
+  return await initiatePhoneCall(receiverPhone);
 };
 
 /**

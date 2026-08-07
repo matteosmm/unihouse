@@ -19,9 +19,13 @@ import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
 import { colors, gradients, spacing, typography, shadows } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 export const AgentManageListingsScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -277,7 +281,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
           data={listings}
           keyExtractor={(item) => item.id}
           renderItem={renderListing}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>

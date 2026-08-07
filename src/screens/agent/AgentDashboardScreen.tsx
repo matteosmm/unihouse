@@ -17,6 +17,7 @@ import { colors, typography, spacing, gradients, shadows } from '../../theme';
 import { useTheme } from '../../context/ThemeContext';
 import { AdBanner } from '../../components/AdBanner';
 import { Skeleton } from '../../components/Skeleton';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 interface BookingSummary {
   id: string;
@@ -68,6 +69,9 @@ const DEFAULT_QUICK_ACTION_GRADIENTS = [
 export const AgentDashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme } = useTheme();
+  // The floating tab bar is absolutely positioned and ~65px + the bottom
+  // inset tall, so a fixed 48px of padding left the last card under it.
+  const tabBarClearance = useTabBarClearance();
   const [stats, setStats] = useState<AgentStats>({
     totalListings: 0,
     activeListings: 0,
@@ -204,8 +208,23 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
         <View style={[styles.statIcon, isPremium && styles.premiumStatIcon]}>
           <Ionicons name={icon} size={24} color={isPremium ? PREMIUM_ACCENT : colors.white} />
         </View>
-        <Text style={[styles.statValue, isPremium && styles.premiumStatValue]}>{value}</Text>
-        <Text style={[styles.statTitle, isPremium && styles.premiumStatTitle]}>{title}</Text>
+        {/* Earnings can run to "K1,234,567.00" in a half-width card. Shrinking
+            it to fit keeps every card one line tall; wrapping made the grid
+            ragged and pushed the label out of the card. */}
+        <Text
+          style={[styles.statValue, isPremium && styles.premiumStatValue]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {value}
+        </Text>
+        <Text
+          style={[styles.statTitle, isPremium && styles.premiumStatTitle]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
       </LinearGradient>
     </View>
   );
@@ -411,7 +430,11 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
           style={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={[styles.scrollContent, hasPremiumAccess && styles.premiumScrollContent]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            hasPremiumAccess && styles.premiumScrollContent,
+            { paddingBottom: tabBarClearance },
+          ]}
         >
           {premiumRenewalCard}
           {banner && (
@@ -770,6 +793,10 @@ const styles = StyleSheet.create({
   statGradient: {
     borderRadius: 16,
     padding: spacing.lg,
+    // Fixes the grid to a uniform card height so the two columns line up
+    // whatever the length of the value or label.
+    minHeight: 150,
+    justifyContent: 'flex-start',
     shadowColor: colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,

@@ -19,3 +19,23 @@ export const useTabBarClearance = (extra: number = spacing.lg): number => {
   const barBottom = insets.bottom > 0 ? insets.bottom : spacing.md;
   return TAB_BAR_HEIGHT + barBottom + extra;
 };
+
+/** Diameter of a floating action button. */
+const FAB_SIZE = 56;
+
+/**
+ * `bottom` offset for a floating action button on a tab screen.
+ *
+ * Screens positioned their own FAB at a flat `bottom: 48`, which put it on top
+ * of the tab bar AND on top of the map FAB that AgentTabs renders on every
+ * agent tab - two buttons in the same place, over the navigation. Stacking
+ * them from one shared calculation keeps them clear of the bar and of each
+ * other on any device.
+ *
+ * @param stackIndex 0 is the lowest button, 1 sits above it, and so on.
+ */
+export const useFabOffset = (stackIndex: number = 0): number => {
+  const insets = useSafeAreaInsets();
+  const barBottom = insets.bottom > 0 ? insets.bottom : spacing.md;
+  return TAB_BAR_HEIGHT + barBottom + spacing.md + stackIndex * (FAB_SIZE + spacing.sm);
+};

@@ -119,7 +119,48 @@ export interface InitiateResult {
   payment_id: string;
   amount_kwacha?: number;
   message?: string;
+  /**
+   * True when the edge function is pointed at Bila's sandbox.
+   *
+   * Sandbox ACCEPTS the collection and answers 'pending', but never prompts a
+   * real handset and never fires a real webhook - so the payment can never
+   * complete. Indistinguishable from a genuine "waiting for approval" unless
+   * the server says so, which is why it is reported here.
+   */
+  sandbox?: boolean;
+  provider_status?: string;
 }
+
+/**
+ * How long to wait on an edge function before giving up.
+ *
+ * `supabase.functions.invoke` has no timeout of its own: if the function
+ * stalls - a hung call to the payment provider, a cold start that never
+ * finishes - the promise simply never settles and the user watches a spinner
+ * with no error and no way out.
+ */
+const FUNCTION_TIMEOUT_MS = 40000;
+
+const invokeWithTimeout = async (
+  slug: string,
+  body: Record<string, unknown>,
+  timeoutMs: number = FUNCTION_TIMEOUT_MS
+) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The payment service did not respond. Check your connection and try again.')),
+      timeoutMs
+    );
+  });
+
+  try {
+    return await Promise.race([supabase.functions.invoke(slug, { body }), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
 
 /**
  * Pull the real reason out of a Supabase Functions error.
@@ -169,20 +210,28 @@ export const initiatePayment = async (params: {
   // Bare function slug plus an `action` in the body. Supabase function slugs
   // cannot contain "/", so routing on the path made the deploy step easy to
   // get wrong; the action travels in the payload instead.
-  const { data, error } = await supabase.functions.invoke('bila-payments', {
-    body: {
-      action: 'initiate',
-      reservation_id: params.reservationId,
-      msisdn: params.msisdn,
-      network: params.network,
-    },
+  const { data, error } = await invokeWithTimeout('bila-payments', {
+    action: 'initiate',
+    reservation_id: params.reservationId,
+    msisdn: params.msisdn,
+    network: params.network,
   });
 
   if (error) {
     throw new Error(await describeFunctionError(error, 'Could not start the payment'));
   }
   if ((data as any)?.error) throw new Error((data as any).error);
-  return data as InitiateResult;
+
+  const result = data as InitiateResult;
+
+  if (result?.sandbox) {
+    console.warn(
+      '[PAY] bila-payments is running against the SANDBOX. No prompt will reach the handset ' +
+        'and no webhook will fire. Set BILA_ENV=live (and a live sk_live_ key) in Supabase secrets.'
+    );
+  }
+
+  return result;
 };
 
 /** Latest attempt for a reservation, for showing progress or a failure reason. */
@@ -212,11 +261,12 @@ export const getLatestPayment = async (reservationId: string) => {
  * delayed or lost. Bila always knows the true state, so this closes the gap.
  */
 export const verifyPayment = async (reservationId: string) => {
-  const { data, error } = await supabase.functions.invoke('bila-payments', {
-    body: { action: 'verify', reservation_id: reservationId },
+  const { data, error } = await invokeWithTimeout('bila-payments', {
+    action: 'verify',
+    reservation_id: reservationId,
   });
   if (error) throw new Error(await describeFunctionError(error, 'Could not verify the payment'));
-  return data as { status: string; settled?: boolean };
+  return data as { status: string; settled?: boolean; sandbox?: boolean };
 };
 
 export const waitForPayment = async (

@@ -1,5 +1,6 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
+import { LoadScreen } from '../screens/auth/LoadScreen';
 import { IntroScreen } from '../screens/auth/IntroScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
@@ -12,11 +13,12 @@ const Stack = createStackNavigator();
 export const AuthStack = () => {
   return (
     <Stack.Navigator
-      initialRouteName="Intro"
+      initialRouteName="Load"
       screenOptions={{
         headerShown: false,
       }}
     >
+      <Stack.Screen name="Load" component={LoadScreen} />
       <Stack.Screen name="Intro" component={IntroScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Register" component={RegisterScreen} />

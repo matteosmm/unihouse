@@ -20,6 +20,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
+import { initiatePhoneCall, initiateWhatsAppCall } from '../../services/callService';
 import { Listing, User } from '../../types';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
@@ -238,52 +239,41 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
-  const handleVideoCallAgent = () => {
+  const handleVideoCallAgent = async () => {
     if (!user || !agent) {
       Alert.alert('Error', 'Unable to start call. Please try again.');
       return;
     }
     
     const phoneNumber = agent?.phone || (listing.phone_numbers && listing.phone_numbers[0]);
-    const callId = `call_${user.id}_${agent.id}_${Date.now()}`;
-    
-    // Navigate to built-in video call screen
-    navigation.navigate('VideoCall', {
-      callId,
-      channelId: callId,
-      chatId: null,
-      userId: user.id,
-      userName: user.full_name,
-      receiverId: agent.id,
-      receiverName: agent.full_name,
-      receiverPhone: phoneNumber,
-      isVideoCall: true,
-      isCaller: true,
-    });
+    if (!phoneNumber) {
+      Alert.alert('No number available', 'This BH Assistance has not published a contact number.');
+      return;
+    }
+
+    // Video goes through WhatsApp. The in-app call screen has no media
+    // transport - it asks for audio permission and draws mute/camera
+    // buttons, but nothing is streamed between the devices, so a call
+    // placed through it connects nobody. Real audio and video need a
+    // provider (Agora, Daily, Zego). Until one is wired in, handing off
+    // is a call that actually connects rather than one that looks like it.
+    await initiateWhatsAppCall(phoneNumber, 'video');
   };
 
-  const handleVoiceCallAgent = () => {
+  const handleVoiceCallAgent = async () => {
     if (!user || !agent) {
       Alert.alert('Error', 'Unable to start call. Please try again.');
       return;
     }
     
     const phoneNumber = agent?.phone || (listing.phone_numbers && listing.phone_numbers[0]);
-    const callId = `call_${user.id}_${agent.id}_${Date.now()}`;
-    
-    // Navigate to built-in voice call screen
-    navigation.navigate('VideoCall', {
-      callId,
-      channelId: callId,
-      chatId: null,
-      userId: user.id,
-      userName: user.full_name,
-      receiverId: agent.id,
-      receiverName: agent.full_name,
-      receiverPhone: phoneNumber,
-      isVideoCall: false,
-      isCaller: true,
-    });
+    if (!phoneNumber) {
+      Alert.alert('No number available', 'This BH Assistance has not published a contact number.');
+      return;
+    }
+
+    // Voice uses the handset dialler, which always works.
+    await initiatePhoneCall(phoneNumber);
   };
 
   const renderImageGallery = () => {
@@ -888,12 +878,35 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
               </TouchableOpacity>
             </View>
           </View>
-          <TouchableOpacity 
-            style={[styles.messageBtn, { borderColor: colors.primary }]}
-            onPress={handleContactAgent}
+          {/* Messaging is gated with calling: an open chat is a direct line to
+              the assistance, so leaving it unlocked would let a student arrange
+              everything without ever paying the fee. */}
+          <TouchableOpacity
+            style={[
+              styles.messageBtn,
+              { borderColor: hasPaidReservation ? colors.primary : theme.border },
+            ]}
+            onPress={() =>
+              hasPaidReservation
+                ? handleContactAgent()
+                : navigation.navigate('ReserveListing', { listing })
+            }
             disabled={chatLoading}
           >
-            <Text style={[styles.messageBtnText, { color: colors.primary }]}>
+            {!hasPaidReservation && (
+              <Ionicons
+                name="lock-closed"
+                size={13}
+                color={colors.gray}
+                style={{ marginRight: 4 }}
+              />
+            )}
+            <Text
+              style={[
+                styles.messageBtnText,
+                { color: hasPaidReservation ? colors.primary : colors.gray },
+              ]}
+            >
               {chatLoading ? 'Loading...' : 'Message'}
             </Text>
           </TouchableOpacity>
@@ -1322,6 +1335,7 @@ const styles = StyleSheet.create({
   },
   messageBtn: {
     flex: 1,
+    flexDirection: 'row',
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
     borderRadius: 8,

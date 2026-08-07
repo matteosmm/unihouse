@@ -17,6 +17,7 @@ import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
 import { colors, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { supabase } from '../../config/supabase';
 
 interface AgentChatsScreenProps {
@@ -31,6 +32,9 @@ interface LastMessageStatus {
 
 export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
   const { user } = useAuth();
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -264,7 +268,10 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         data={chats}
         renderItem={renderChatItem}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={showEmpty ? styles.emptyList : styles.listContent}
+        contentContainerStyle={[
+          showEmpty ? styles.emptyList : styles.listContent,
+          { paddingBottom: tabBarClearance },
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
