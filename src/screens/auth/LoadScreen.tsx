@@ -17,11 +17,13 @@ import { useNavigation } from '@react-navigation/native';
 /**
  * Branded landing screen, shown once before the sign in / sign up chooser.
  *
- * The artwork is 16:9 but phones are taller, so it is drawn with `contain` on
- * black rather than `cover`: cropping would eat the tagline at the bottom and
- * the logo at the top, which is the whole point of the image. The black
- * letterbox is deliberate - it matches the native splash colour, so the launch
- * sequence reads as one continuous black backdrop rather than three screens.
+ * Two layers. Underneath, the tall-building photograph fills the screen edge
+ * to edge under a heavy scrim, so it reads as dark texture rather than a
+ * second photo competing with the brand art. On top, the branded artwork is
+ * drawn with `contain`: cropping it would eat the wordmark at the top and the
+ * tagline at the bottom, which is the whole point of that image. Its aspect is
+ * taller than the artwork's, so the building fills the bands the artwork
+ * cannot reach - that is what the backdrop is for.
  *
  * Every animation here uses only opacity and transform, so all of it runs on
  * the native driver and stays smooth while the JS thread is still busy
@@ -29,7 +31,7 @@ import { useNavigation } from '@react-navigation/native';
  */
 
 /** How long the loading sweep runs before the call to action is revealed. */
-const LOADING_MS = 1800;
+const LOADING_MS = 900;
 
 const TRACK_WIDTH = 150;
 const SHEEN_WIDTH = 64;
@@ -148,6 +150,19 @@ export const LoadScreen = () => {
     <View style={styles.container}>
       <StatusBar style="light" />
 
+      {/* Backdrop: the building fills the screen, scrimmed down so the brand
+          art in front of it stays the thing you look at. */}
+      <Animated.Image
+        source={require('../../../assets/intro-background.jpg')}
+        style={[styles.backdrop, { transform: [{ scale: artScale }] }]}
+        resizeMode="cover"
+        accessible={false}
+      />
+      <LinearGradient
+        colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.72)', 'rgba(0,0,0,0.9)']}
+        style={StyleSheet.absoluteFill}
+      />
+
       <Animated.Image
         source={require('../../../assets/load_screen.png')}
         style={[
@@ -211,6 +226,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
   },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
   art: {
     ...StyleSheet.absoluteFillObject,
     width: '100%',
@@ -246,19 +266,25 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.65)',
     fontWeight: '600',
   },
-  // Transparent by design: the artwork shows through, and the border plus a
-  // faint white wash keep it legible over both the light and dark parts of it.
+  // Solid, not translucent. The bottom of the artwork is pale concrete, so a
+  // white-on-glass button disappeared into it - the filled brand colour reads
+  // against every part of the image behind it.
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 16,
-    paddingHorizontal: 44,
+    paddingVertical: 17,
+    paddingHorizontal: 52,
     borderRadius: 999,
+    backgroundColor: '#1A3C34',
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.6)',
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255,255,255,0.85)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
   },
   ctaText: {
     color: '#FFFFFF',

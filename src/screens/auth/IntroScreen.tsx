@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+﻿import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,20 +12,28 @@ import {
   Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography } from '../../theme';
 
 const { height } = Dimensions.get('window');
 
-/** Height of the curved white sheet that overlaps the hero image. */
-const SHEET_HEIGHT = Math.max(320, height * 0.42);
+/**
+ * Height of the curved white sheet that overlaps the hero image. Kept to just
+ * over a third of the screen so the building photograph behind it stays the
+ * dominant thing on the screen rather than a strip above a white panel.
+ */
+const SHEET_HEIGHT = Math.max(300, height * 0.36);
 
 export const IntroScreen = () => {
   const navigation = useNavigation() as any;
 
   // One driver per stage keeps the choreography readable: the sheet rises,
   // then the badge pops, then the copy and buttons fade up in sequence.
-  const sheetY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
+  // Started well past the sheet's own height: the sheet grows to fit its
+  // content, so offsetting by exactly SHEET_HEIGHT would leave a sliver of
+  // white showing before the animation runs.
+  const sheetY = useRef(new Animated.Value(SHEET_HEIGHT + 200)).current;
   const badgeScale = useRef(new Animated.Value(0.4)).current;
   const badgeOpacity = useRef(new Animated.Value(0)).current;
   const copyY = useRef(new Animated.Value(24)).current;
@@ -101,7 +109,11 @@ export const IntroScreen = () => {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* Hero */}
+      {/* Hero. `cover` on a full-screen wrap, so the photograph fills the
+          screen on any aspect ratio instead of letterboxing. The scrim is kept
+          light - just enough to hold the status bar icons and to darken the
+          sky where the sheet meets it - because dimming it further was hiding
+          the building this screen is built around. */}
       <Animated.View style={[styles.heroWrap, { transform: [{ scale: heroScale }] }]}>
         <ImageBackground
           source={require('../../../assets/intro-background.jpg')}
@@ -109,7 +121,7 @@ export const IntroScreen = () => {
           resizeMode="cover"
         >
           <LinearGradient
-            colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0.15)', 'rgba(0,0,0,0.35)']}
+            colors={['rgba(0,0,0,0.32)', 'rgba(0,0,0,0.02)', 'rgba(0,0,0,0.18)']}
             style={StyleSheet.absoluteFill}
           />
         </ImageBackground>
@@ -149,22 +161,28 @@ export const IntroScreen = () => {
             { opacity: buttonsOpacity, transform: [{ translateY: buttonsY }] },
           ]}
         >
+          {/* Get Started is the primary path: most people arriving here have
+              no account yet. Returning users still get a full-width button of
+              their own rather than a buried text link. */}
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => navigation.navigate('Login')}
+            onPress={() => navigation.navigate('Register')}
             activeOpacity={0.88}
             accessibilityRole="button"
+            accessibilityLabel="Get started"
           >
-            <Text style={styles.primaryText}>Login</Text>
+            <Text style={styles.primaryText}>Get Started</Text>
+            <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.secondaryBtn}
-            onPress={() => navigation.navigate('Register')}
+            onPress={() => navigation.navigate('Login')}
             activeOpacity={0.88}
             accessibilityRole="button"
+            accessibilityLabel="Log in to an existing account"
           >
-            <Text style={styles.secondaryText}>Sign Up</Text>
+            <Text style={styles.secondaryText}>I already have an account</Text>
           </TouchableOpacity>
         </Animated.View>
       </Animated.View>
@@ -186,7 +204,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopLeftRadius: 150,
     borderTopRightRadius: 150,
-    paddingTop: 96,
+    paddingTop: 84,
     paddingBottom: spacing['2xl'],
     paddingHorizontal: spacing['2xl'],
     alignItems: 'center',
@@ -249,8 +267,16 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: colors.primary,
     borderRadius: 999,
-    paddingVertical: 16,
+    paddingVertical: 17,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: colors.primaryDark,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
   },
   primaryText: {
     color: colors.white,
