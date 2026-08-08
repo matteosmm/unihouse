@@ -206,7 +206,28 @@ export const RequestMarketplaceAccessScreen = ({ navigation }: any) => {
             </View>
             <Text style={styles.successTitle}>Access Active</Text>
 
-            {access.grantedByAdmin ? (
+            {access.inFreeTrial ? (
+              <>
+                <Text style={styles.body}>
+                  Your first three weeks are free. Post as many items as you like — there is
+                  nothing to pay until{' '}
+                  {access.freeTrialEndsAt
+                    ? new Date(access.freeTrialEndsAt).toLocaleDateString()
+                    : 'it ends'}
+                  .
+                </Text>
+                <View style={styles.daysPill}>
+                  <Ionicons name="gift-outline" size={16} color={colors.primary} />
+                  <Text style={styles.daysText}>
+                    {access.freeDaysRemaining === 0
+                      ? 'Last day free'
+                      : `${access.freeDaysRemaining} free day${
+                          access.freeDaysRemaining === 1 ? '' : 's'
+                        } left`}
+                  </Text>
+                </View>
+              </>
+            ) : access.grantedByAdmin ? (
               <Text style={styles.body}>
                 An admin granted you marketplace access. There is nothing to pay.
               </Text>
@@ -236,7 +257,9 @@ export const RequestMarketplaceAccessScreen = ({ navigation }: any) => {
             {!access.grantedByAdmin && price && (
               // Renewing early tops up rather than resetting - the settle
               // function extends from whichever is later, now or the current
-              // period end - so this is safe to offer at any point.
+              // period end - so this is safe to offer at any point. Offered
+              // during the free window too, for anyone who would rather buy
+              // ahead than be interrupted when it ends.
               <TouchableOpacity
                 style={styles.renewLink}
                 onPress={() => {
@@ -245,7 +268,8 @@ export const RequestMarketplaceAccessScreen = ({ navigation }: any) => {
                 }}
               >
                 <Text style={styles.renewText}>
-                  Add another {price.periodDays} days for {formatKwacha(price.priceNgwee)}
+                  {access.inFreeTrial ? 'Buy' : 'Add'} another {price.periodDays} days for{' '}
+                  {formatKwacha(price.priceNgwee)}
                 </Text>
               </TouchableOpacity>
             )}

@@ -26,6 +26,12 @@ export interface MarketplaceAccess {
   daysRemaining: number;
   /** True when an admin granted access outright - no expiry, nothing to pay. */
   grantedByAdmin: boolean;
+  /** Inside the first three weeks after sign-up, when selling is free. */
+  inFreeTrial: boolean;
+  /** When the free period ends. Null if it could not be determined. */
+  freeTrialEndsAt: string | null;
+  /** Days left of the free period, 0 once it has passed. */
+  freeDaysRemaining: number;
 }
 
 export interface MarketplacePrice {
@@ -77,9 +83,32 @@ const daysBetween = (endIso: string): number => {
  */
 export const getMarketplaceAccess = async (userId: string): Promise<MarketplaceAccess> => {
   try {
+    // Reconciles the flag both ways: opens selling for accounts inside their
+    // first three weeks, closes it for lapsed ones.
     await supabase.rpc('expire_marketplace_subscriptions');
   } catch {
-    // Not deployed yet, or no permission. The read below is still correct.
+    // Not deployed yet, or no permission. The reads below are still correct.
+  }
+
+  // One authoritative answer for the trial, because the precedence between a
+  // free window, a paid week and an admin grant is easy to get subtly wrong
+  // if each screen assembles it from parts.
+  let freeTrialEndsAt: string | null = null;
+  let inFreeTrial = false;
+  let rpcCanUpload: boolean | null = null;
+
+  try {
+    const { data, error } = await supabase.rpc('get_marketplace_access');
+    if (!error) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) {
+        freeTrialEndsAt = row.free_trial_ends_at ?? null;
+        inFreeTrial = Boolean(row.in_free_trial);
+        rpcCanUpload = Boolean(row.can_upload);
+      }
+    }
+  } catch {
+    // Older database: fall back to the flag alone, below.
   }
 
   const [{ data: profile }, { data: sub }] = await Promise.all([
@@ -91,7 +120,7 @@ export const getMarketplaceAccess = async (userId: string): Promise<MarketplaceA
       .maybeSingle(),
   ]);
 
-  const canUpload = Boolean(profile?.can_upload_marketplace);
+  const canUpload = rpcCanUpload ?? Boolean(profile?.can_upload_marketplace);
   const subscription = (sub as MarketplaceSubscription | null) ?? null;
 
   return {
@@ -101,9 +130,13 @@ export const getMarketplaceAccess = async (userId: string): Promise<MarketplaceA
       subscription?.status === 'active' && subscription.current_period_end
         ? daysBetween(subscription.current_period_end)
         : 0,
-    // Access with no subscription row behind it can only have come from an
-    // admin setting the flag by hand. Charging that person would be wrong.
-    grantedByAdmin: canUpload && !subscription,
+    // Access with no subscription row behind it, and not explained by the free
+    // window, can only have come from an admin setting the flag by hand.
+    // Charging that person would be wrong.
+    grantedByAdmin: canUpload && !subscription && !inFreeTrial,
+    inFreeTrial,
+    freeTrialEndsAt,
+    freeDaysRemaining: freeTrialEndsAt ? daysBetween(freeTrialEndsAt) : 0,
   };
 };
 

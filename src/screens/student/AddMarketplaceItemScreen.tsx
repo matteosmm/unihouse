@@ -88,17 +88,18 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
       return;
     }
 
-    // Students pay K5 a week for upload access. The marketplace screen hides
-    // the add button without it, but this screen is reachable by other routes,
-    // so the check is repeated where it actually matters. Re-read rather than
-    // trusting the cached profile: a subscription can lapse mid-session, and
-    // getMarketplaceAccess sweeps expiry before answering.
+    // Selling is free for the first three weeks after sign-up, then K5 a week.
+    // The marketplace screen hides the add button once neither applies, but
+    // this screen is reachable by other routes, so the check is repeated where
+    // it actually matters. Re-read rather than trusting the cached profile:
+    // both the free window and a paid week can lapse mid-session, and
+    // getMarketplaceAccess reconciles before answering.
     if (user?.role === 'student' && user?.id) {
       const access = await getMarketplaceAccess(user.id);
       if (!access.canUpload) {
         Alert.alert(
           'Marketplace access needed',
-          'Selling on the marketplace costs K5 a week. Buy a week to start posting.',
+          'Your free three weeks have ended. Selling costs K5 a week from here.',
           [
             { text: 'Not now', style: 'cancel' },
             {
@@ -166,10 +167,11 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
       return;
     }
 
-    // No per-upload fee any more. The K5 is a weekly subscription bought once
-    // on the access screen and checked above, so charging again here would bill
-    // the same access twice - and the old per-upload flow collected it through
-    // the manual payment-screenshot gateway, which is gone.
+    // No per-upload fee. Access is either free (first three weeks) or a weekly
+    // subscription bought once on the access screen, both checked above -
+    // charging again here would bill the same access twice, and the old
+    // per-upload flow collected it through the manual payment-screenshot
+    // gateway, which is gone.
     void proceedWithFreeUpload();
   };
 
@@ -201,10 +203,10 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
           images: uploadedImageUrls,
           seller_id: user?.id,
           sold: false,
-          // Live immediately. The seller has already paid for the week, and
-          // that payment is confirmed by Bila, not by a person - asking an
-          // admin to re-confirm it afterwards left paid listings invisible
-          // until someone happened to open the queue.
+          // Live immediately. Access was already established above - either the
+          // free window or a week Bila confirmed - so a second human
+          // confirmation only left items invisible until someone happened to
+          // open the approval queue.
           pending_approval: false,
           payment_required: false,
           payment_status: 'verified',
