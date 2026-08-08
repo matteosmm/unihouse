@@ -50,7 +50,25 @@ const DEFAULT_HEADER_HEIGHT = 56;
  * `keyboardOffset` goes on the SCREEN container, not the input bar, so the
  * message list shrinks with it and the last message stays visible.
  */
-export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) => {
+interface ChatKeyboardOptions {
+  /**
+   * Set when an ancestor already reserves the bottom safe-area inset - the
+   * agent and admin screen layouts wrap everything in
+   * `SafeAreaView edges={['top','bottom']}`.
+   *
+   * Two things change. The input bar must not add the inset itself, or the gap
+   * above the gesture bar is drawn twice. And the keyboard offset must have the
+   * inset taken off, because the container the padding lands in is already that
+   * much shorter than the window the keyboard height was measured against.
+   */
+  insetHandledByParent?: boolean;
+}
+
+export const useChatKeyboard = (
+  headerHeight: number = DEFAULT_HEADER_HEIGHT,
+  options: ChatKeyboardOptions = {}
+) => {
+  const { insetHandledByParent = false } = options;
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
@@ -58,6 +76,10 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
   // The window height with the keyboard down. Captured before each open, so a
   // rotation between opens cannot leave a stale baseline behind.
   const restHeight = useRef(Dimensions.get('window').height);
+  // Read inside the listeners. A ref rather than a dependency, so the
+  // subscriptions are set up once instead of being torn down and rebuilt on
+  // every show and hide.
+  const visibleRef = useRef(false);
 
   useEffect(() => {
     // iOS gets the "will" events so the bar moves in step with the keyboard;
@@ -66,6 +88,7 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
     const showSub = Keyboard.addListener(showEvent, (event: any) => {
+      visibleRef.current = true;
       setKeyboardVisible(true);
 
       if (Platform.OS === 'ios') return; // KeyboardAvoidingView handles iOS.
@@ -77,15 +100,19 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
       // If the OS already gave back most of the keyboard's height by resizing,
       // adding our own padding would push the bar up twice. Only make up the
       // shortfall.
-      const shortfall = Math.max(0, keyboardHeight - shrunkBy);
-
-      // Under edge-to-edge the keyboard height includes the gesture bar, which
-      // the layout already reserves. Subtracting it avoids a visible strip of
-      // empty space between the keyboard and the input bar.
-      setKeyboardOffset(shortfall > 0 ? Math.max(0, shortfall - insets.bottom) : 0);
+      //
+      // The full shortfall, with nothing subtracted for the gesture bar. The
+      // keyboard is drawn OVER the gesture bar, so endCoordinates.height
+      // already spans it - taking insets.bottom off again left the input bar
+      // short by the height of the navigation bar, which is precisely the
+      // "still covered by the keyboard" symptom. The bar's own bottom padding
+      // collapses to zero at the same moment (see inputBottomPadding), so the
+      // gesture inset is never counted twice.
+      setKeyboardOffset(Math.max(0, keyboardHeight - shrunkBy));
     });
 
     const hideSub = Keyboard.addListener(hideEvent, () => {
+      visibleRef.current = false;
       setKeyboardVisible(false);
       setKeyboardOffset(0);
       // Re-baseline while the keyboard is definitely down.
@@ -95,7 +122,7 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
     const dimSub = Dimensions.addEventListener('change', ({ window }) => {
       // Rotation or a split-screen resize. Only trust it as a new baseline
       // while the keyboard is down.
-      if (!keyboardVisible) restHeight.current = window.height;
+      if (!visibleRef.current) restHeight.current = window.height;
     });
 
     return () => {
@@ -103,8 +130,7 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
       hideSub.remove();
       dimSub.remove();
     };
-    // insets.bottom is read inside the listener; re-subscribe if it changes.
-  }, [insets.bottom, keyboardVisible]);
+  }, []);
 
   return {
     /** Pass straight to KeyboardAvoidingView. */
@@ -114,9 +140,11 @@ export const useChatKeyboard = (headerHeight: number = DEFAULT_HEADER_HEIGHT) =>
      * Extra bottom padding for the SCREEN container on Android, covering
      * whatever the OS did not resize away. Always 0 on iOS.
      */
-    keyboardOffset,
+    keyboardOffset: insetHandledByParent
+      ? Math.max(0, keyboardOffset - insets.bottom)
+      : keyboardOffset,
     /** Add to the input bar's own bottom padding. Collapses when the keyboard is up. */
-    inputBottomPadding: keyboardVisible ? 0 : insets.bottom,
+    inputBottomPadding: insetHandledByParent || keyboardVisible ? 0 : insets.bottom,
     keyboardVisible,
     insets,
   };

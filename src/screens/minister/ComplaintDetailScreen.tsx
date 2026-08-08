@@ -50,7 +50,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
     keyboardVerticalOffset: kbOffset,
     keyboardOffset,
     inputBottomPadding,
-  } = useChatKeyboard();
+  } = useChatKeyboard(undefined, { insetHandledByParent: true });
 
   const isStaff = user?.role === 'admin' || user?.role === 'minister';
 

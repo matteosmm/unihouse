@@ -34,7 +34,7 @@ export const AgentSupportChatScreen = ({ navigation }: any) => {
     keyboardVerticalOffset: kbOffset,
     keyboardOffset,
     inputBottomPadding,
-  } = useChatKeyboard();
+  } = useChatKeyboard(undefined, { insetHandledByParent: true });
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
