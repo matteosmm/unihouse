@@ -116,6 +116,79 @@ export const listAgents = async (): Promise<User[]> => {
   return (data ?? []) as User[];
 };
 
+/**
+ * List every union leader (minister) account.
+ */
+export const listMinisters = async (): Promise<User[]> => {
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('role', 'minister')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []) as User[];
+};
+
+export interface StaffProfileUpdate {
+  fullName?: string;
+  phone?: string | null;
+  university?: string;
+  isActive?: boolean;
+}
+
+/**
+ * Correct a union leader's (or BH Assistance's) profile.
+ *
+ * Email is deliberately not editable here: it is the login identity and lives
+ * in auth.users, which the client cannot touch. Changing it means the person
+ * updating their own account, or an admin recreating it.
+ */
+export const updateStaffProfile = async (
+  userId: string,
+  updates: StaffProfileUpdate
+): Promise<void> => {
+  const patch: Record<string, any> = {};
+
+  if (updates.fullName !== undefined) patch.full_name = updates.fullName.trim();
+  if (updates.phone !== undefined) patch.phone = updates.phone?.trim() || null;
+  if (updates.university !== undefined) patch.university = updates.university.trim();
+  if (updates.isActive !== undefined) patch.is_active = updates.isActive;
+
+  if (Object.keys(patch).length === 0) return;
+
+  const { error } = await supabase.from('users').update(patch).eq('id', userId);
+  if (error) throw error;
+};
+
+/**
+ * Permanently delete a union leader or BH Assistance account.
+ *
+ * Goes through the `admin_delete_staff_account` RPC rather than a plain
+ * DELETE, because removing the auth.users row needs privileges the client does
+ * not have. The function re-checks that the caller is an admin server-side, so
+ * this cannot be driven from a tampered client.
+ *
+ * Their listings are reassigned to the deleting admin, not destroyed - see
+ * SETUP_UNION_LEADER_MANAGEMENT.sql.
+ */
+export const deleteStaffAccount = async (userId: string): Promise<void> => {
+  const { error } = await supabase.rpc('admin_delete_staff_account', {
+    p_user_id: userId,
+  });
+
+  if (error) {
+    // PGRST202 = the function is not deployed on this project yet. Say so
+    // plainly instead of surfacing PostgREST's schema-cache wording.
+    if (error.code === 'PGRST202') {
+      throw new Error(
+        'Account deletion is not set up on this project yet. Run SETUP_UNION_LEADER_MANAGEMENT.sql in the Supabase SQL editor.'
+      );
+    }
+    throw new Error(error.message);
+  }
+};
+
 export interface AgentDetails {
   agent: User;
   listings: any[];

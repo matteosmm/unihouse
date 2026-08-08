@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { AdminTabs } from './AdminTabs';
 import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
@@ -24,6 +24,7 @@ import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
 import { AddAgentScreen } from '../screens/minister/AddAgentScreen';
 import { AdminListingsMapScreen } from '../screens/admin/AdminListingsMapScreen';
+import { ManageUnionLeadersScreen } from '../screens/admin/ManageUnionLeadersScreen';
 import { ManageAgentsScreen } from '../screens/minister/ManageAgentsScreen';
 import { AgentDetailScreen } from '../screens/minister/AgentDetailScreen';
 import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
@@ -59,6 +60,7 @@ export const AdminStack = () => {
         component={AddAgentScreen}
         initialParams={{ lockedRole: 'minister' }}
       />
+      <Stack.Screen name="ManageUnionLeaders" component={ManageUnionLeadersScreen} />
       <Stack.Screen name="AdminListingsMap" component={AdminListingsMapScreen} />
       <Stack.Screen name="ManageAgents" component={ManageAgentsScreen} />
       <Stack.Screen name="AgentDetail" component={AgentDetailScreen} />

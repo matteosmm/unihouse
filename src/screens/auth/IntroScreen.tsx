@@ -12,7 +12,6 @@ import {
   Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography } from '../../theme';
 
@@ -161,28 +160,25 @@ export const IntroScreen = () => {
             { opacity: buttonsOpacity, transform: [{ translateY: buttonsY }] },
           ]}
         >
-          {/* Get Started is the primary path: most people arriving here have
-              no account yet. Returning users still get a full-width button of
-              their own rather than a buried text link. */}
+          {/* Get Started lives on the load screen, one step back. By the time
+              someone is here they have already tapped it, so this screen is
+              purely the sign in / sign up fork. */}
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => navigation.navigate('Register')}
+            onPress={() => navigation.navigate('Login')}
             activeOpacity={0.88}
             accessibilityRole="button"
-            accessibilityLabel="Get started"
           >
-            <Text style={styles.primaryText}>Get Started</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.white} />
+            <Text style={styles.primaryText}>Login</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.secondaryBtn}
-            onPress={() => navigation.navigate('Login')}
+            onPress={() => navigation.navigate('Register')}
             activeOpacity={0.88}
             accessibilityRole="button"
-            accessibilityLabel="Log in to an existing account"
           >
-            <Text style={styles.secondaryText}>I already have an account</Text>
+            <Text style={styles.secondaryText}>Sign Up</Text>
           </TouchableOpacity>
         </Animated.View>
       </Animated.View>
@@ -268,10 +264,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderRadius: 999,
     paddingVertical: 17,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
     shadowColor: colors.primaryDark,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,

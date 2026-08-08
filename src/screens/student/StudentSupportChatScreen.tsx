@@ -25,12 +25,15 @@ import {
 import { colors, gradients, spacing, typography } from '../../theme';
 import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 
-export const StudentSupportChatScreen = ({ navigation }: any) => {
+export const StudentSupportChatScreen = ({ navigation, route }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const { behavior: kbBehavior, keyboardVerticalOffset: kbOffset, inputBottomPadding } = useChatKeyboard();
   const [messages, setMessages] = useState<SupportMessage[]>([]);
-  const [inputText, setInputText] = useState('');
+  // Callers can hand the student an opening line - the listing screen uses it
+  // so support sees which boarding house is being asked about without the
+  // student having to describe it.
+  const [inputText, setInputText] = useState<string>(route?.params?.prefill ?? '');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const flatListRef = useRef<any>(null);

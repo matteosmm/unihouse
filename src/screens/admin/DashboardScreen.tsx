@@ -343,6 +343,13 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('AddMinister'),
       },
       {
+        key: 'manage-ministers',
+        title: 'Manage Union Leaders',
+        icon: 'ribbon-outline' as const,
+        color: '#B45309',
+        onPress: () => navigation.navigate('ManageUnionLeaders'),
+      },
+      {
         key: 'manage-agents',
         title: 'Manage BH Assistance',
         icon: 'people-circle' as const,

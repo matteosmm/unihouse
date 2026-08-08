@@ -220,8 +220,26 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
+  /**
+   * Support route for students who have not paid. Every admin and union leader
+   * shares one support inbox, so whoever is free answers - the student is not
+   * left waiting on one person. The listing title is handed over as an opening
+   * line so support knows what is being asked about.
+   */
+  const handleMessageAdmin = () => {
+    navigation.navigate('StudentSupportChat', {
+      prefill: `Hi, I have a question about "${listing.title}".`,
+    });
+  };
+
   const handleContactAgent = async () => {
     if (!user || !listing) return;
+    // Second gate. The button already hides this path when unpaid, but a
+    // deep link or a stale screen must not slip past it.
+    if (!hasPaidReservation) {
+      handleMessageAdmin();
+      return;
+    }
     setChatLoading(true);
     try {
       const chat = await getOrCreateChat({ listingId: listing.id, buyerId: user.id, sellerId: listing.owner_id });
@@ -880,34 +898,35 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           </View>
           {/* Messaging is gated with calling: an open chat is a direct line to
               the assistance, so leaving it unlocked would let a student arrange
-              everything without ever paying the fee. */}
+              everything without ever paying the fee.
+
+              Unpaid students are not left with a dead button - the same tap
+              opens support instead, where any admin or union leader can pick
+              the conversation up. Questions about a listing still get answered;
+              they just do not go straight to the assistance. */}
           <TouchableOpacity
             style={[
               styles.messageBtn,
               { borderColor: hasPaidReservation ? colors.primary : theme.border },
             ]}
             onPress={() =>
-              hasPaidReservation
-                ? handleContactAgent()
-                : navigation.navigate('ReserveListing', { listing })
+              hasPaidReservation ? handleContactAgent() : handleMessageAdmin()
             }
             disabled={chatLoading}
           >
-            {!hasPaidReservation && (
-              <Ionicons
-                name="lock-closed"
-                size={13}
-                color={colors.gray}
-                style={{ marginRight: 4 }}
-              />
-            )}
+            <Ionicons
+              name={hasPaidReservation ? 'chatbubble-outline' : 'shield-checkmark-outline'}
+              size={14}
+              color={hasPaidReservation ? colors.primary : theme.textSecondary}
+              style={{ marginRight: 5 }}
+            />
             <Text
               style={[
                 styles.messageBtnText,
-                { color: hasPaidReservation ? colors.primary : colors.gray },
+                { color: hasPaidReservation ? colors.primary : theme.textSecondary },
               ]}
             >
-              {chatLoading ? 'Loading...' : 'Message'}
+              {chatLoading ? 'Loading...' : hasPaidReservation ? 'Message' : 'Message Admin'}
             </Text>
           </TouchableOpacity>
           {/* Reservation flow: pay the fee, unlock the pin and contact. */}
