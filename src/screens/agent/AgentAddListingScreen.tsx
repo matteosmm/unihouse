@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,6 @@ import {
   Alert,
   Image,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +24,8 @@ import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
-import { MapboxWebMap } from '../../components/MapboxWebMap';
+import { reverseGeocode } from '../../services/geocodingService';
+import { LocationPickerModal } from '../../components/LocationPickerModal';
 
 export const AgentAddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -47,6 +47,9 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const [uploadingImages, setUploadingImages] = useState(false);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+  // Reverse-geocoded from the pin. Advisory - the coordinates are what routing
+  // uses - but it is what makes a wrong pin obvious to the person placing it.
+  const [pinnedAddress, setPinnedAddress] = useState<string | null>(null);
   const [capturingLocation, setCapturingLocation] = useState(false);
   const [mapVisible, setMapVisible] = useState(false);
 
@@ -63,6 +66,10 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
       }
       setLatitude(loc.latitude);
       setLongitude(loc.longitude);
+      // Same confirmation the picker gives: an address makes a GPS fix taken
+      // from the wrong side of the road obvious.
+      const place = await reverseGeocode(loc.latitude, loc.longitude);
+      setPinnedAddress(place?.address ?? loc.address ?? null);
     } finally {
       setCapturingLocation(false);
     }
@@ -180,6 +187,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           landlord_phone: landlordPhone.trim() || null,
           latitude,
           longitude,
+          pinned_address: pinnedAddress,
         })
         .select('id')
         .single();
@@ -339,7 +347,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
 
         <Input
           label="Landlord's Phone Line"
-          placeholder="+260 XXX XXXXXX — used to confirm bookings"
+          placeholder="+260 XXX XXXXXX â€” used to confirm bookings"
           value={landlordPhone}
           onChangeText={setLandlordPhone}
           keyboardType="phone-pad"
@@ -375,15 +383,17 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           {hasValidCoords(latitude, longitude) ? (
             <View style={styles.coordsRow}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-              <Text style={styles.coordsText}>
-                Pinned: {latitude?.toFixed(5)}, {longitude?.toFixed(5)}
+              <Text style={styles.coordsText} numberOfLines={2}>
+                {pinnedAddress
+                  ? pinnedAddress
+                  : `Pinned: ${latitude?.toFixed(5)}, ${longitude?.toFixed(5)}`}
               </Text>
             </View>
           ) : (
             <View style={styles.coordsRow}>
               <Ionicons name="alert-circle" size={16} color={colors.error} />
               <Text style={styles.coordsRequired}>
-                Location required — pin the house before saving
+                Location required â€” pin the house before saving
               </Text>
             </View>
           )}
@@ -434,32 +444,17 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         />
       </ScrollView>
 
-      {/* Map picker modal */}
-      <Modal visible={mapVisible} animationType="slide" onRequestClose={() => setMapVisible(false)}>
-        <View style={styles.mapModal}>
-          <View style={styles.mapModalHeader}>
-            <TouchableOpacity onPress={() => setMapVisible(false)}>
-              <Ionicons name="close" size={26} color={colors.black} />
-            </TouchableOpacity>
-            <Text style={styles.mapModalTitle}>Pin the boarding house</Text>
-            <TouchableOpacity onPress={() => setMapVisible(false)}>
-              <Text style={styles.mapDone}>Done</Text>
-            </TouchableOpacity>
-          </View>
-          <MapboxWebMap
-            mode="pick"
-            center={
-              hasValidCoords(latitude, longitude)
-                ? { latitude: latitude as number, longitude: longitude as number }
-                : undefined
-            }
-            onPick={(c) => {
-              setLatitude(c.latitude);
-              setLongitude(c.longitude);
-            }}
-          />
-        </View>
-      </Modal>
+      {/* Search, pin, and see the address the pin resolves to. */}
+      <LocationPickerModal
+        visible={mapVisible}
+        onClose={() => setMapVisible(false)}
+        initial={{ latitude, longitude }}
+        onConfirm={(picked) => {
+          setLatitude(picked.latitude);
+          setLongitude(picked.longitude);
+          setPinnedAddress(picked.address);
+        }}
+      />
     </AgentScreenLayout>
   );
 };
@@ -646,30 +641,7 @@ const styles = StyleSheet.create({
     color: colors.error,
     fontWeight: typography.semibold,
   },
-  mapModal: {
-    flex: 1,
-    backgroundColor: colors.white,
-  },
-  mapModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing['2xl'],
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderGray,
-  },
-  mapModalTitle: {
-    fontSize: typography.base,
-    fontWeight: typography.bold,
-    color: colors.black,
-  },
-  mapDone: {
-    fontSize: typography.base,
-    fontWeight: typography.bold,
-    color: colors.primary,
-  },
+
 });
 
 

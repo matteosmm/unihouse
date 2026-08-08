@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+﻿import React, { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { MAPBOX_PUBLIC_TOKEN, DEFAULT_MAP_CENTER } from '../config/mapbox';
@@ -46,12 +46,20 @@ interface MapboxWebMapProps {
    * Mapbox Directions API. Requires `origin` to be set.
    */
   routing?: boolean;
-  /** The traveller's position — start point for routing. */
+  /** The traveller's position â€” start point for routing. */
   origin?: { latitude: number; longitude: number } | null;
   routeProfile?: RouteProfile;
   onRoute?: (info: RouteInfo) => void;
   onRouteError?: (message: string) => void;
   onMarkerPress?: (marker: { id?: string; title?: string }) => void;
+  /**
+   * Move the camera (and, in pick mode, the pin) without reloading the map.
+   *
+   * Use this rather than changing `center` for anything that updates while the
+   * map is on screen: `center` is baked into the HTML, so changing it rebuilds
+   * the WebView.
+   */
+  focus?: { latitude: number; longitude: number; zoom?: number } | null;
   /**
    * Start in 3D: pitched camera, extruded buildings and terrain relief.
    * A toggle control is shown whenever `allow3D` is true.
@@ -66,7 +74,7 @@ interface MapboxWebMapProps {
 }
 
 /**
- * Mapbox GL JS rendered inside a WebView. Uses the public pk token — no native
+ * Mapbox GL JS rendered inside a WebView. Uses the public pk token â€” no native
  * Mapbox SDK required, so it works in any build and needs no secret token.
  *
  * Routing is performed inside the WebView against the Mapbox Directions API so
@@ -89,6 +97,7 @@ export const MapboxWebMap: React.FC<MapboxWebMapProps> = ({
   allow3D = false,
   allowSatellite = false,
   legend,
+  focus,
   style,
 }) => {
   const webRef = useRef<any>(null);
@@ -115,7 +124,14 @@ export const MapboxWebMap: React.FC<MapboxWebMapProps> = ({
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
 <style>
-  html, body, #map { margin:0; padding:0; height:100%; width:100%; }
+  /* height:100% on its own collapses in some Android WebViews when the parent
+     has no explicit height, which is what left the canvas letterboxed inside
+     its container. Pinning to the viewport makes the map fill the WebView
+     whatever the host lays it out as. */
+  html, body { margin:0; padding:0; height:100%; width:100%; overflow:hidden;
+    background:#E8F0EE; }
+  #map { position:absolute; top:0; right:0; bottom:0; left:0; }
+  .mapboxgl-ctrl-bottom-right .mapboxgl-ctrl { margin:0 8px 8px 0; }
   .hint { position:absolute; top:10px; left:50%; transform:translateX(-50%);
     background:rgba(26,60,52,0.92); color:#fff; padding:6px 12px; border-radius:20px;
     font-family:sans-serif; font-size:12px; z-index:2; }
@@ -179,6 +195,11 @@ ${
   var STREETS = 'mapbox://styles/mapbox/streets-v12';
   var SAT = 'mapbox://styles/mapbox/satellite-streets-v12';
 
+  // Asymmetric on purpose: the 3D/satellite buttons sit top-left, the compass
+  // and geolocate top-right, the scale bar and attribution bottom-right. A
+  // single uniform padding tucked pins underneath them.
+  var FIT_PADDING = { top: 70, right: 60, bottom: 70, left: 60 };
+
   var map = new mapboxgl.Map({
     container: 'map',
     style: STREETS,
@@ -186,9 +207,41 @@ ${
     zoom: ${zoom},
     pitch: is3D ? 60 : 0,
     bearing: is3D ? -20 : 0,
-    antialias: true
+    antialias: true,
+    // streets-v12 keeps serving detail past 18; the default cap of 22 is fine
+    // but the tile source stops at 16 for some layers, so overzoom fills in.
+    maxZoom: 21,
+    maxPitch: 85,
+    // Renders at the device's real pixel density. Without this the map is
+    // drawn at 1x and looks soft on every modern phone - the single biggest
+    // difference to how much detail is legible.
+    pixelRatio: window.devicePixelRatio || 1,
+    attributionControl: false
   });
+
   map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-right');
+  // A scale bar is the only thing on the map that lets someone judge whether a
+  // pin is 20 metres or 200 metres off.
+  map.addControl(new mapboxgl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'bottom-right');
+  map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right');
+
+  // High-accuracy GPS with the accuracy circle drawn, so the reading's own
+  // uncertainty is visible rather than implied by a dot.
+  map.addControl(new mapboxgl.GeolocateControl({
+    positionOptions: { enableHighAccuracy: true },
+    trackUserLocation: true,
+    showUserHeading: true,
+    showAccuracyCircle: true
+  }), 'top-right');
+
+  // A WebView is resized by the keyboard, by rotation and by the modal it sits
+  // in. Mapbox only reads its container size on creation, so without this the
+  // canvas keeps the old dimensions and the map is letterboxed or clipped.
+  if (window.ResizeObserver) {
+    new ResizeObserver(function(){ map.resize(); }).observe(document.getElementById('map'));
+  }
+  window.addEventListener('resize', function(){ map.resize(); });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ map.resize(); }, 250); });
 
   function send(msg){
     if (window.ReactNativeWebView) {
@@ -212,6 +265,17 @@ ${
         paint:{ 'sky-type':'atmosphere', 'sky-atmosphere-sun-intensity':12 }
       });
     }
+
+    // Aerial haze on the far ground. Without it a pitched view reads as a flat
+    // tilted photograph; with it the horizon recedes and relief is legible.
+    map.setFog({
+      range: [0.8, 8],
+      color: '#DDE5E2',
+      'horizon-blend': 0.06,
+      'high-color': '#B8D0E8',
+      'space-color': '#0F2A24',
+      'star-intensity': 0
+    });
 
     // Extruded buildings only exist on the vector streets basemap.
     if (!satellite && !map.getLayer('3d-buildings')) {
@@ -282,7 +346,7 @@ ${
     });
     var b = new mapboxgl.LngLatBounds();
     geometry.coordinates.forEach(function(c){ b.extend(c); });
-    map.fitBounds(b, { padding: 70, maxZoom: 16 });
+    map.fitBounds(b, { padding: FIT_PADDING, maxZoom: 16 });
   }
 
   function routeTo(dest){
@@ -371,13 +435,13 @@ ${
     } else if (markers.length > 1) {
       var b = new mapboxgl.LngLatBounds();
       markers.forEach(function(m){ b.extend([m.longitude, m.latitude]); });
-      map.fitBounds(b, { padding: 60, maxZoom: 15 });
+      map.fitBounds(b, { padding: FIT_PADDING, maxZoom: 16 });
     }
 
     if (pendingRoute) { var p = pendingRoute; pendingRoute = null; routeTo(p); }
   });
 
-  // Switching basemap wipes custom sources/layers — rebuild them afterwards.
+  // Switching basemap wipes custom sources/layers â€” rebuild them afterwards.
   map.on('style.load', function(){
     if (!mapLoaded) return;
     if (is3D) add3DLayers();
@@ -406,6 +470,19 @@ ${
   };
   window.__setProfile = function(p){ profile = p; };
   window.__clearRoute = function(){ if (mapLoaded) clearRoute(); };
+
+  /**
+   * Move the camera and the pin without rebuilding the page.
+   *
+   * Baking the centre into the HTML means changing it reloads the whole
+   * WebView - which in pick mode would happen on every single tap, throwing
+   * away the 3D/satellite state and flashing a blank map between taps.
+   */
+  window.__focus = function(lat, lng, z){
+    if (!mapLoaded) return;
+    map.flyTo({ center:[lng, lat], zoom: z || Math.max(map.getZoom(), 16), duration: 700 });
+    if (mode === 'pick') setPin(lng, lat);
+  };
   window.__routeToId = function(id){
     var m = markers.filter(function(x){ return x.id === id; })[0];
     if (!m) return;
@@ -413,26 +490,23 @@ ${
   };
 
   var picker = null;
+
+  /** Create or move the draggable pin. Silent - callers decide what to report. */
+  function setPin(lng, lat){
+    if (picker) { picker.setLngLat([lng, lat]); return; }
+    picker = new mapboxgl.Marker({ color: '#EF4444', draggable: true })
+      .setLngLat([lng, lat]).addTo(map);
+    picker.on('dragend', function(){
+      var ll = picker.getLngLat();
+      send({ type: 'pick', latitude: ll.lat, longitude: ll.lng });
+    });
+  }
+
   if (mode === 'pick') {
-    if (pin) {
-      picker = new mapboxgl.Marker({ color: '#EF4444', draggable: true })
-        .setLngLat([pin.longitude, pin.latitude]).addTo(map);
-      picker.on('dragend', function(){
-        var ll = picker.getLngLat();
-        send({ type: 'pick', latitude: ll.lat, longitude: ll.lng });
-      });
-    }
+    if (pin) setPin(pin.longitude, pin.latitude);
+
     map.on('click', function(e){
-      if (picker) {
-        picker.setLngLat(e.lngLat);
-      } else {
-        picker = new mapboxgl.Marker({ color: '#EF4444', draggable: true })
-          .setLngLat(e.lngLat).addTo(map);
-        picker.on('dragend', function(){
-          var ll = picker.getLngLat();
-          send({ type: 'pick', latitude: ll.lat, longitude: ll.lng });
-        });
-      }
+      setPin(e.lngLat.lng, e.lngLat.lat);
       send({ type: 'pick', latitude: e.lngLat.lat, longitude: e.lngLat.lng });
     });
   }
@@ -465,7 +539,7 @@ ${
     zoom,
     // Serialised, NOT the raw array/object references. `markers` is rebuilt by
     // .map() on every load and `legend` is usually an inline literal, so
-    // depending on the references rebuilt this HTML on every render — which
+    // depending on the references rebuilt this HTML on every render â€” which
     // reloads the whole WebView. That destroyed any drawn route the instant
     // onRoute fired and the parent re-rendered, and reset the 3D/satellite
     // toggles. Comparing the serialised content keeps the map alive.
@@ -491,6 +565,15 @@ ${
       `window.__setProfile && window.__setProfile('${routeProfile}'); true;`
     );
   }, [routeProfile]);
+
+  // Camera moves go through injectJavaScript for the same reason origin does:
+  // rebuilding the HTML would reload the WebView and lose the map's state.
+  useEffect(() => {
+    if (!webRef.current || !focus) return;
+    webRef.current.injectJavaScript(
+      `window.__focus && window.__focus(${focus.latitude}, ${focus.longitude}, ${focus.zoom ?? 0}); true;`
+    );
+  }, [focus?.latitude, focus?.longitude, focus?.zoom]);
 
   return (
     <View style={[styles.container, style]}>

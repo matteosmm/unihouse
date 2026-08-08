@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Alert,
   Image,
-  Modal,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,7 +19,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
-import { MapboxWebMap } from '../../components/MapboxWebMap';
+import { reverseGeocode } from '../../services/geocodingService';
+import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
@@ -78,6 +78,9 @@ export const AddListingScreen = ({ navigation }: any) => {
   const [uploadingImages, setUploadingImages] = useState(false);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+  // Reverse-geocoded from the pin. Advisory - the coordinates are what routing
+  // uses - but it is what makes a wrong pin obvious to the person placing it.
+  const [pinnedAddress, setPinnedAddress] = useState<string | null>(null);
   const [capturingLocation, setCapturingLocation] = useState(false);
   const [mapVisible, setMapVisible] = useState(false);
 
@@ -94,6 +97,10 @@ export const AddListingScreen = ({ navigation }: any) => {
       }
       setLatitude(loc.latitude);
       setLongitude(loc.longitude);
+      // Same confirmation the picker gives: an address makes a GPS fix taken
+      // from the wrong side of the road obvious.
+      const place = await reverseGeocode(loc.latitude, loc.longitude);
+      setPinnedAddress(place?.address ?? loc.address ?? null);
     } finally {
       setCapturingLocation(false);
     }
@@ -174,6 +181,7 @@ export const AddListingScreen = ({ navigation }: any) => {
           university_proximity: university,
           latitude,
           longitude,
+          pinned_address: pinnedAddress,
         })
         .select('id')
         .single();
@@ -420,8 +428,10 @@ export const AddListingScreen = ({ navigation }: any) => {
           {hasValidCoords(latitude, longitude) ? (
             <View style={styles.coordsRow}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-              <Text style={[styles.coordsText, { color: theme.text }]}>
-                Pinned: {latitude?.toFixed(5)}, {longitude?.toFixed(5)}
+              <Text style={[styles.coordsText, { color: theme.text }]} numberOfLines={2}>
+                {pinnedAddress
+                  ? pinnedAddress
+                  : `Pinned: ${latitude?.toFixed(5)}, ${longitude?.toFixed(5)}`}
               </Text>
             </View>
           ) : (
@@ -484,32 +494,17 @@ export const AddListingScreen = ({ navigation }: any) => {
         />
       </ScrollView>
 
-      {/* Map picker */}
-      <Modal visible={mapVisible} animationType="slide" onRequestClose={() => setMapVisible(false)}>
-        <View style={styles.mapModal}>
-          <View style={styles.mapModalHeader}>
-            <TouchableOpacity onPress={() => setMapVisible(false)}>
-              <Ionicons name="close" size={26} color={colors.black} />
-            </TouchableOpacity>
-            <Text style={styles.mapModalTitle}>Pin the boarding house</Text>
-            <TouchableOpacity onPress={() => setMapVisible(false)}>
-              <Text style={styles.mapDone}>Done</Text>
-            </TouchableOpacity>
-          </View>
-          <MapboxWebMap
-            mode="pick"
-            center={
-              hasValidCoords(latitude, longitude)
-                ? { latitude: latitude as number, longitude: longitude as number }
-                : undefined
-            }
-            onPick={(c) => {
-              setLatitude(c.latitude);
-              setLongitude(c.longitude);
-            }}
-          />
-        </View>
-      </Modal>
+      {/* Search, pin, and see the address the pin resolves to. */}
+      <LocationPickerModal
+        visible={mapVisible}
+        onClose={() => setMapVisible(false)}
+        initial={{ latitude, longitude }}
+        onConfirm={(picked) => {
+          setLatitude(picked.latitude);
+          setLongitude(picked.longitude);
+          setPinnedAddress(picked.address);
+        }}
+      />
     </AdminScreenLayout>
   );
 };
@@ -530,19 +525,7 @@ const styles = StyleSheet.create({
   coordsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
   coordsText: { fontSize: typography.sm, fontWeight: typography.semibold },
   coordsRequired: { fontSize: typography.sm, color: colors.error, fontWeight: typography.semibold },
-  mapModal: { flex: 1, backgroundColor: colors.white },
-  mapModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing['2xl'],
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderGray,
-  },
-  mapModalTitle: { fontSize: typography.base, fontWeight: typography.bold, color: colors.black },
-  mapDone: { fontSize: typography.base, fontWeight: typography.bold, color: colors.primary },
+
   container: {
     flex: 1,
     backgroundColor: colors.white,

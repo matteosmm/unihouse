@@ -1,4 +1,4 @@
-export type UserRole = 'student' | 'admin' | 'agent' | 'minister';
+﻿export type UserRole = 'student' | 'admin' | 'agent' | 'minister';
 
 export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export type ComplaintCategory =
@@ -180,6 +180,8 @@ export interface Listing {
   university_proximity: string;
   latitude?: number | null;
   longitude?: number | null;
+  /** Reverse-geocoded address for the pin. Display only - routing uses the coords. */
+  pinned_address?: string | null;
   landlord_phone?: string | null;
   occupancy_status?: 'available' | 'booked' | 'occupied';
   occupied_until?: string | null;

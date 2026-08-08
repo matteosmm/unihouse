@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -98,9 +98,9 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
               ? `${l.available_rooms} of ${l.total_rooms} rooms free`
               : undefined,
           address:
-            [l.location, l.type ? String(l.type).replace('_', ' ') : null]
+            [l.pinned_address || l.location, l.type ? String(l.type).replace('_', ' ') : null]
               .filter(Boolean)
-              .join(' · ') || undefined,
+              .join(' Â· ') || undefined,
           note: overdue
             ? 'Occupancy deadline passed'
             : ownerNames.get(l.owner_id)
@@ -220,7 +220,7 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
               <View style={styles.footerRow}>
                 <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={[styles.footerHint, { color: theme.textSecondary }]}>
-                  Finding your location…
+                  Finding your locationâ€¦
                 </Text>
               </View>
             ) : !origin ? (

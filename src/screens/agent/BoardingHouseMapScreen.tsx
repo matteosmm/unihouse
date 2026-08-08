@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -63,7 +63,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
       const rows = data ?? [];
       const pinned = rows.filter((l: any) => hasValidCoords(l.latitude, l.longitude));
       // Houses saved before pinning was required have no coordinates and
-      // cannot appear on a map — say so rather than letting them vanish.
+      // cannot appear on a map â€” say so rather than letting them vanish.
       setUnpinned(rows.length - pinned.length);
 
       const pts: MapMarker[] = pinned
@@ -87,11 +87,11 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
                 : l.available_rooms != null
                 ? `${l.available_rooms} room(s) free`
                 : undefined,
-            address: [l.location, l.type ? String(l.type).replace('_', ' ') : null]
+            address: [l.pinned_address || l.location, l.type ? String(l.type).replace('_', ' ') : null]
               .filter(Boolean)
-              .join(' · ') || undefined,
+              .join(' Â· ') || undefined,
             note: overdue
-              ? 'Occupancy deadline passed — refresh it'
+              ? 'Occupancy deadline passed â€” refresh it'
               : l.occupied_until && status !== 'available'
               ? `Free after ${new Date(l.occupied_until).toLocaleDateString()}`
               : undefined,
@@ -223,7 +223,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
             {locating ? (
               <View style={styles.footerRow}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.footerHint}>Finding your location…</Text>
+                <Text style={styles.footerHint}>Finding your locationâ€¦</Text>
               </View>
             ) : !origin ? (
               <TouchableOpacity style={styles.footerRow} onPress={retryLocation}>

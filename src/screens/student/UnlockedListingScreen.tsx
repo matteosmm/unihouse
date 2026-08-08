@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -98,7 +98,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
               await load();
               Alert.alert(
                 'Confirmed',
-                'Save any details you still need — they close at the end of today.'
+                'Save any details you still need â€” they close at the end of today.'
               );
             } catch (e: any) {
               Alert.alert('Could not confirm', e?.message ?? 'Please try again.');
@@ -116,7 +116,9 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
           latitude: details.latitude,
           longitude: details.longitude,
           title: listing.title,
-          address: listing.location,
+          // The geocoded address is the precise one; location is whatever the
+        // uploader typed, so it is only the fallback.
+        address: listing.pinned_address || listing.location,
           color: '#10B981',
         },
       ]
@@ -200,7 +202,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
           <View style={styles.routeRow}>
             <Ionicons name="navigate" size={16} color={colors.primary} />
             <Text style={[styles.routeText, { color: theme.text }]}>
-              {fmtDistance(routeInfo.distance)} · {fmtDuration(routeInfo.duration)}
+              {fmtDistance(routeInfo.distance)} Â· {fmtDuration(routeInfo.duration)}
             </Text>
           </View>
         ) : (
