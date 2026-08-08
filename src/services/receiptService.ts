@@ -1,7 +1,39 @@
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 import { Alert, Platform } from 'react-native';
 import { supabase } from '../config/supabase';
+
+/**
+ * Resolve the print/share modules ONCE, at module load, inside a try/catch.
+ *
+ * These are native modules. A static `import * as Print from 'expo-print'`
+ * throws at evaluation time on any binary that does not contain them - and
+ * because ReceiptScreen is imported by all four navigators, that evaluation
+ * happens at app start, not when the receipt is opened. An OTA update carrying
+ * this file to an older build would therefore not degrade, it would refuse to
+ * launch.
+ *
+ * Guarded like this, an older build shows the receipt on screen and reports
+ * that saving needs an update, which is the correct outcome. Same pattern the
+ * ads SDK already uses in this repo, for the same reason.
+ */
+let Print: typeof import('expo-print') | null = null;
+let Sharing: typeof import('expo-sharing') | null = null;
+
+try {
+  Print = require('expo-print');
+  Sharing = require('expo-sharing');
+} catch (error) {
+  console.warn('[receipt] Printing is unavailable in this build.', error);
+}
+
+/** Whether this binary can turn a receipt into a PDF. */
+export const canPrintReceipts = (): boolean => Boolean(Print);
+
+const needsNewBuild = () =>
+  Alert.alert(
+    'Update needed',
+    'Saving and printing receipts needs the latest version of the app. ' +
+      'The receipt details are all on screen in the meantime.'
+  );
 
 /**
  * Payment receipts.
@@ -237,6 +269,10 @@ export const buildReceiptHtml = (r: PaymentReceipt): string => {
 
 /** Open the OS print dialog (which offers "Save as PDF" on both platforms). */
 export const printReceipt = async (r: PaymentReceipt): Promise<void> => {
+  if (!Print) {
+    needsNewBuild();
+    return;
+  }
   try {
     await Print.printAsync({ html: buildReceiptHtml(r) });
   } catch (error: any) {
@@ -255,6 +291,10 @@ export const printReceipt = async (r: PaymentReceipt): Promise<void> => {
  * configured at all but every device can share a file.
  */
 export const shareReceipt = async (r: PaymentReceipt): Promise<void> => {
+  if (!Print || !Sharing) {
+    needsNewBuild();
+    return;
+  }
   try {
     const { uri } = await Print.printToFileAsync({
       html: buildReceiptHtml(r),
