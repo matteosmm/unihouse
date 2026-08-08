@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Listing } from '../../types';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { SpacesEditorModal } from '../../components/SpacesEditorModal';
@@ -91,7 +92,7 @@ export const ManageListingsScreen = ({ navigation }: any) => {
 
   const renderListing = ({ item }: { item: Listing }) => (
     <View style={[styles.listingCard, { backgroundColor: theme.card }]}>
-      <Image source={{ uri: item.images[0] }} style={styles.listingImage} />
+      <RemoteImage uri={firstImage(item.images)} style={styles.listingImage} fallbackIcon="home-outline" />
       <View style={styles.listingInfo}>
         <Text style={[styles.listingTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[styles.listingLocation, { color: theme.textSecondary }]}>{item.location}</Text>

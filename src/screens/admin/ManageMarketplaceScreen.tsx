@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { LoadingState } from '../../components/LoadingState';
@@ -105,7 +106,7 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
 
   const renderItem = ({ item }: { item: MarketplaceItem }) => (
     <View style={[styles.itemCard, { backgroundColor: theme.card }]}>
-      <Image source={{ uri: item.images[0] }} style={styles.itemImage} />
+      <RemoteImage uri={firstImage(item.images, 'marketplace')} style={styles.itemImage} fallbackIcon="cube-outline" />
       <View style={styles.itemInfo}>
         <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[styles.itemCategory, { color: theme.textSecondary }]}>{item.category}</Text>

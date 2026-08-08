@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { View, Text, Image, StyleSheet, TouchableOpacity, Pressable, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { RemoteImage, firstImage } from './RemoteImage';
 import { colors, typography, spacing, borderRadius, shadows } from '../theme';
 import { Listing, MarketplaceItem } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -130,10 +131,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({
         onPress={onPress}
       >
         <View style={styles.imageContainer}>
-          <Image
-            source={{ uri: listing.images[0] || 'https://via.placeholder.com/400x250' }}
+          <RemoteImage
+            uri={firstImage(listing.images)}
             style={[styles.image, styles.immersiveImage, compact && styles.imageCompact]}
             resizeMode="cover"
+            fallbackIcon="home-outline"
           />
 
           {/* Availability tick, top-left */}
@@ -188,7 +190,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </View>
 
           <Text style={[styles.immersiveMetaLine, { color: theme.textSecondary }]} numberOfLines={1}>
-            {propertyType} · near {proximity}
+            {propertyType} Â· near {proximity}
           </Text>
         </View>
       </Pressable>
@@ -207,10 +209,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({
       activeOpacity={0.9}
     >
       <View style={styles.imageContainer}>
-        <Image
-          source={{ uri: listing.images[0] || 'https://via.placeholder.com/400x250' }}
+        <RemoteImage
+          uri={firstImage(listing.images)}
           style={[styles.image, compact && styles.imageCompact]}
           resizeMode="cover"
+          fallbackIcon="home-outline"
         />
 
         {/* Availability tick, top-left */}
@@ -234,7 +237,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           <Text style={[styles.roomsPillText, { color: spaces.color }]}>{spaces.label}</Text>
         </View>
 
-        {/* Favourite, bottom-right — clear of the price pill */}
+        {/* Favourite, bottom-right â€” clear of the price pill */}
         {showFavorite && user && (
           <TouchableOpacity
             style={styles.favoriteButton}
@@ -278,11 +281,9 @@ interface MarketplaceCardProps {
 
 export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress, isListView = false }) => {
   const { theme } = useTheme();
-  const [imageError, setImageError] = useState(false);
-
-  const imageUri = imageError 
-    ? 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image' 
-    : (item.images[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image');
+  // RemoteImage owns the failure state and draws its own placeholder, so the
+  // old imageError flag and the via.placeholder.com round trip both go.
+  const imageUri = firstImage(item.images, 'marketplace');
   
   if (isListView) {
     return (
@@ -292,11 +293,11 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
         activeOpacity={0.9}
       >
         <View style={styles.marketImageContainerList}>
-          <Image
-            source={{ uri: imageUri }}
+          <RemoteImage
+            uri={imageUri}
             style={styles.marketImageList}
             resizeMode="cover"
-            onError={() => setImageError(true)}
+            fallbackIcon="cube-outline"
           />
           {item.sold && (
             <View style={styles.soldOverlay}>
@@ -329,11 +330,11 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
       activeOpacity={0.9}
     >
       <View style={styles.marketImageContainer}>
-        <Image
-          source={{ uri: imageUri }}
+        <RemoteImage
+          uri={imageUri}
           style={styles.marketImage}
           resizeMode="cover"
-          onError={() => setImageError(true)}
+          fallbackIcon="cube-outline"
         />
         {item.sold && (
           <View style={styles.soldOverlay}>

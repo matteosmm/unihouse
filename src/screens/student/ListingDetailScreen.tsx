@@ -24,6 +24,7 @@ import { initiatePhoneCall, initiateWhatsAppCall } from '../../services/callServ
 import { Listing, User } from '../../types';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
+import { RemoteImage } from '../../components/RemoteImage';
 import { Input } from '../../components/Input';
 import { resolvePaywallForBooking, ResolvedPaywallSettings } from '../../services/agentPaywallService';
 import { getReservationForListing, getReservationFee } from '../../services/reservationService';
@@ -60,7 +61,11 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
   const galleryFlatListRef = useRef<any>(null);
 
   // Safe images array
-  const images = listing?.images && listing.images.length > 0 ? listing.images : ['https://via.placeholder.com/400x300?text=No+Image'];
+  // Empty rather than a remote 'No Image' graphic: RemoteImage draws a local
+  // placeholder, so a listing with no photos does not need working internet in
+  // order to show that it has no photos.
+  const images: string[] =
+    listing?.images && listing.images.length > 0 ? listing.images : [''];
 
   const scrollToImage = (index: number) => {
     const safeIndex = Math.min(index, images.length - 1);
@@ -357,10 +362,11 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             }}
             renderItem={({ item }) => (
               <View style={styles.fullImageContainer}>
-                <Image 
-                  source={{ uri: item }} 
-                  style={styles.fullImage} 
-                  resizeMode="contain" 
+                <RemoteImage
+                  uri={item}
+                  style={styles.fullImage}
+                  resizeMode="contain"
+                  fallbackIcon="home-outline"
                 />
               </View>
             )}
@@ -407,7 +413,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                     currentImageIndex === index && styles.galleryThumbActive
                   ]}
                 >
-                  <Image source={{ uri: img }} style={styles.galleryThumbImage} />
+                  <RemoteImage uri={img} style={styles.galleryThumbImage} showSpinner={false} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -431,7 +437,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.propertyPreview}>
-              <Image source={{ uri: images[0] }} style={styles.previewImage} />
+              <RemoteImage uri={images[0]} style={styles.previewImage} fallbackIcon="home-outline" />
               <View style={styles.previewInfo}>
                 <Text style={[styles.previewTitle, { color: theme.text }]}>{listing.title}</Text>
                 <Text style={styles.previewPrice}>K{listing.price}/month</Text>
@@ -556,7 +562,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           }}
           renderItem={({ item }) => (
             <TouchableOpacity onPress={() => setShowGallery(true)}>
-              <Image source={{ uri: item }} style={styles.carouselImage} />
+              <RemoteImage uri={item} style={styles.carouselImage} fallbackIcon="home-outline" />
             </TouchableOpacity>
           )}
           keyExtractor={(_, index) => index.toString()}
@@ -629,7 +635,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                   currentImageIndex === index && styles.thumbnailActive
                 ]}
               >
-                <Image source={{ uri: img }} style={styles.thumbnailImage} />
+                <RemoteImage uri={img} style={styles.thumbnailImage} showSpinner={false} />
               </TouchableOpacity>
             ))}
             {images.length > 4 && (
@@ -826,7 +832,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                     setShowGallery(true);
                   }}
                 >
-                  <Image source={{ uri: img }} style={styles.galleryImage} />
+                  <RemoteImage uri={img} style={styles.galleryImage} fallbackIcon="home-outline" />
                 </TouchableOpacity>
               ))}
             </View>

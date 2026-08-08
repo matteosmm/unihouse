@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, spacing, typography } from '../../theme';
 import { Skeleton } from '../../components/Skeleton';
 import { getMyReservations, formatKwacha } from '../../services/reservationService';
@@ -92,9 +93,11 @@ export const MyReservationsScreen = ({ navigation }: any) => {
         activeOpacity={actionable ? 0.85 : 1}
         disabled={!actionable}
       >
-        <Image
-          source={{ uri: listing.images?.[0] || 'https://via.placeholder.com/200' }}
+        <RemoteImage
+          uri={firstImage(listing.images)}
+          fallbackIcon="home-outline"
           style={styles.thumb}
+          showSpinner={false}
         />
 
         <View style={styles.info}>

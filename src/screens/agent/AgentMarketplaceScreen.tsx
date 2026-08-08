@@ -18,6 +18,7 @@ import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
@@ -122,7 +123,7 @@ export const AgentMarketplaceScreen = () => {
         activeOpacity={0.9}
         onPress={() => navigation.navigate('AgentMarketplaceDetail', { itemId: item.id })}
       >
-        <Image source={item.images?.[0] ? { uri: item.images[0] } : FALLBACK_IMAGE} style={styles.cardImage} />
+        <RemoteImage uri={firstImage(item.images, 'marketplace')} style={styles.cardImage} fallbackIcon="cube-outline" />
         <View style={styles.cardInfo}>
           <View style={styles.cardTitleRow}>
             <Text style={styles.cardTitle} numberOfLines={2}>

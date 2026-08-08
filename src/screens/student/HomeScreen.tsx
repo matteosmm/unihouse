@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
 import { Skeleton } from '../../components/Skeleton';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
@@ -98,16 +99,14 @@ const HomeListingCard = React.memo(
         activeOpacity={0.9}
       >
         <View style={styles.cardImageContainerHorizontal}>
-          <Image
-            source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
+          {/* RemoteImage carries the Android downsampling that used to be
+              spelled out here, and additionally handles an empty images array,
+              a bare storage path, and a request that simply fails. */}
+          <RemoteImage
+            uri={firstImage(item.images)}
             style={styles.cardImage}
             resizeMode="cover"
-            // Android decodes remote images at full resolution by default. These
-            // cards are 320pt wide; a 3000px photo behind one costs ~36MB of
-            // bitmap. "resize" makes Fresco downsample at decode time, which is
-            // the difference between scrolling and an out-of-memory kill.
-            resizeMethod="resize"
-            fadeDuration={0}
+            fallbackIcon="home-outline"
           />
 
           {/* Availability tick, top-left */}
@@ -552,11 +551,12 @@ export const HomeScreen = ({ navigation }: any) => {
               {notices.map((notice) => (
                 <TouchableOpacity key={notice.id} style={[styles.noticeCard, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.card]} onPress={() => handleNoticePress(notice)} activeOpacity={0.9}>
                   {notice.image_url && (
-                    <Image
-                      source={{ uri: notice.image_url }}
+                    <RemoteImage
+                      uri={notice.image_url}
+                      bucket="notices"
                       style={styles.noticeImage}
                       resizeMode="cover"
-                      resizeMethod="resize"
+                      showSpinner={false}
                     />
                   )}
                   <View style={styles.noticeContent}>
@@ -582,11 +582,11 @@ export const HomeScreen = ({ navigation }: any) => {
             ) : (
               homeAds.map((ad) => (
                 <TouchableOpacity key={ad.id} style={[styles.adCard, shadows.lg]} onPress={() => handleAdPress(ad)} activeOpacity={0.95}>
-                  <Image
-                    source={{ uri: ad.media_url }}
+                  <RemoteImage
+                    uri={ad.media_url}
+                    bucket="advertisements"
                     style={styles.adImage}
                     resizeMode="cover"
-                    resizeMethod="resize"
                   />
                   <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.adOverlay}>
                     <Text style={styles.adTitle} numberOfLines={2}>{ad.title}</Text>

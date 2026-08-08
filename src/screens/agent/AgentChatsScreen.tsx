@@ -15,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, spacing, typography } from '../../theme';
 import { LoadingState } from '../../components/LoadingState';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
@@ -197,14 +198,12 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         onPress={() => navigation.navigate('Chat', { chatId: item.id })}
       >
         <View style={styles.chatAvatar}>
-          {item.marketplace_item?.images?.[0] ? (
-            <Image
-              source={{ uri: item.marketplace_item.images[0] }}
-              style={styles.avatarImage}
-            />
-          ) : (
-            <Ionicons name="image" size={28} color={colors.primary} />
-          )}
+          <RemoteImage
+            uri={firstImage(item.marketplace_item?.images, 'marketplace')}
+            style={styles.avatarImage}
+            fallbackIcon="cube-outline"
+            showSpinner={false}
+          />
         </View>
 
         <View style={styles.chatContent}>

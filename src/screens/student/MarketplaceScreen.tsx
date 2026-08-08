@@ -21,6 +21,7 @@ import { supabase } from '../../config/supabase';
 import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { LoadingState } from '../../components/LoadingState';
 import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
@@ -161,7 +162,9 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   // Render product card for GRID view
   const renderProductCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
     const isNew = isNewItem(item.created_at);
-    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+    // Resolved once; RemoteImage draws its own placeholder when it is null,
+    // so there is no third-party round trip for the no-image case.
+    const imageUri = firstImage(item.images, 'marketplace');
 
     return (
       <TouchableOpacity
@@ -176,10 +179,11 @@ export const MarketplaceScreen = ({ navigation }: any) => {
               <Text style={styles.newBadgeText}>NEW</Text>
             </View>
           )}
-          <Image
-            source={{ uri: imageUri }}
+          <RemoteImage
+            uri={imageUri}
             style={styles.productImage}
             resizeMode="cover"
+            fallbackIcon="cube-outline"
           />
           {item.sold && (
             <View style={styles.soldOverlay}>
@@ -205,7 +209,9 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   // Render product card for LIST view
   const renderProductListCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
     const isNew = isNewItem(item.created_at);
-    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+    // Resolved once; RemoteImage draws its own placeholder when it is null,
+    // so there is no third-party round trip for the no-image case.
+    const imageUri = firstImage(item.images, 'marketplace');
 
     return (
       <TouchableOpacity
@@ -220,10 +226,11 @@ export const MarketplaceScreen = ({ navigation }: any) => {
               <Text style={styles.newBadgeText}>NEW</Text>
             </View>
           )}
-          <Image
-            source={{ uri: imageUri }}
+          <RemoteImage
+            uri={imageUri}
             style={styles.productImageList}
             resizeMode="cover"
+            fallbackIcon="cube-outline"
           />
           {item.sold && (
             <View style={styles.soldOverlay}>

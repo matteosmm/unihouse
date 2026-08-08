@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
 import { SpacesEditorModal } from '../../components/SpacesEditorModal';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, gradients, spacing, typography, shadows } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
@@ -123,7 +124,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
 
   const renderListing = ({ item }: { item: Listing }) => (
     <View style={styles.card}>
-      <Image source={{ uri: item.images[0] }} style={styles.image} />
+      <RemoteImage uri={firstImage(item.images)} style={styles.image} fallbackIcon="home-outline" />
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>
           {item.title}

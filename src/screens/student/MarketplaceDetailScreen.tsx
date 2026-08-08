@@ -17,12 +17,13 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem, User } from '../../types';
 import { StarRating } from '../../components/StarRating';
+import { RemoteImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
 import { useFocusEffect } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
 
-const fallbackImage = 'https://via.placeholder.com/400x300/cccccc/666666?text=No+Image';
+
 
 export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   const { itemId } = route.params;
@@ -32,7 +33,7 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   const [seller, setSeller] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [imageErrors, setImageErrors] = useState<Set<number>>(new Set());
+
   const [sellerReviews, setSellerReviews] = useState<any[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
 
@@ -217,22 +218,16 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
             setCurrentImageIndex(index);
           }}
         >
-          {item.images.map((image, index) => {
-            const hasError = imageErrors.has(index);
-
-            return (
-              <Image
-                key={index}
-                source={{ uri: hasError ? fallbackImage : image }}
-                style={styles.image}
-                resizeMode="cover"
-                onError={() => {
-                  console.warn(`Failed to load image ${index}: ${image}`);
-                  setImageErrors((prev) => new Set(prev).add(index));
-                }}
-              />
-            );
-          })}
+          {item.images.map((image, index) => (
+            <RemoteImage
+              key={index}
+              uri={image}
+              bucket="marketplace"
+              style={styles.image}
+              resizeMode="cover"
+              fallbackIcon="cube-outline"
+            />
+          ))}
         </ScrollView>
 
         {/* Image Indicator */}
