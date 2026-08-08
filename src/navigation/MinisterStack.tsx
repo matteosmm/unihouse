@@ -15,6 +15,8 @@ import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
 import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVerificationsScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
 import { ReceiptScreen } from '../screens/ReceiptScreen';
+import { AdminUnansweredScreen } from '../screens/admin/AdminUnansweredScreen';
+import { ChatScreen } from '../screens/student/ChatScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
@@ -40,6 +42,10 @@ export const MinisterStack = () => {
       <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
       <Stack.Screen name="Receipt" component={ReceiptScreen} />
+      <Stack.Screen name="AdminUnanswered" component={AdminUnansweredScreen} />
+      {/* Staff need a real chat screen to message an assistance; it was only
+          ever registered on the student and assistance stacks. */}
+      <Stack.Screen name="Chat" component={ChatScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />

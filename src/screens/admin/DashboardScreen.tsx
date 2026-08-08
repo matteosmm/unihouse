@@ -364,6 +364,13 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('AdminListingsMap'),
       },
       {
+        key: 'unanswered',
+        title: 'Awaiting a Reply',
+        icon: 'alarm' as const,
+        color: '#DC2626',
+        onPress: () => navigation.navigate('AdminUnanswered'),
+      },
+      {
         key: 'complaints',
         title: 'Complaints',
         icon: 'chatbox-ellipses' as const,

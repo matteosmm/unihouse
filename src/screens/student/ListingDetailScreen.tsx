@@ -926,7 +926,13 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                 { color: hasPaidReservation ? colors.primary : theme.textSecondary },
               ]}
             >
-              {chatLoading ? 'Loading...' : hasPaidReservation ? 'Message' : 'Message Admin'}
+              {/* Naming who the tap reaches. "Message" said nothing about
+                  which of the two very different conversations it opened. */}
+              {chatLoading
+                ? 'Opening…'
+                : hasPaidReservation
+                ? `Message ${agent?.full_name?.split(' ')[0] ?? 'BH Assistance'}`
+                : 'Message Admin'}
             </Text>
           </TouchableOpacity>
           {/* Reservation flow: pay the fee, unlock the pin and contact. */}

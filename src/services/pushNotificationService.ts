@@ -927,6 +927,16 @@ export const handleNotificationResponse = async (
       return;
     }
 
+    // A paid student who has heard nothing from their assistance.
+    if ((payload.type || data.type) === 'agent_unresponsive') {
+      if (isStaff) {
+        safeNavigate('AdminUnanswered');
+      } else if (role === 'agent') {
+        safeNavigate('AgentChats');
+      }
+      return;
+    }
+
     switch (type) {
       case 'incoming_call':
       case 'call': {

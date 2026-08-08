@@ -78,6 +78,17 @@ export const NotificationScreen = ({ navigation }: any) => {
       return;
     }
 
+    // A paid student who has heard nothing from their assistance. Staff get
+    // taken to the list they can act on; the assistance gets their own chats.
+    if (data.type === 'agent_unresponsive') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('AdminUnanswered');
+      } else if (role === 'agent') {
+        safeNavigate('AgentChats');
+      }
+      return;
+    }
+
     switch (type) {
       case 'message': {
         const chatId = (data.chat_id || data.chatId) as string | undefined;
