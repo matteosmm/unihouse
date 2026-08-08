@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
 import { colors, spacing, typography } from '../../theme';
+import { LoadingState } from '../../components/LoadingState';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { supabase } from '../../config/supabase';
@@ -275,13 +276,20 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
-        ListEmptyComponent={showEmpty ? renderEmptyState : null}
+        ListEmptyComponent={
+          loading ? (
+            <LoadingState shape="list" count={7} style={styles.loadingSkeleton} />
+          ) : showEmpty ? (
+            renderEmptyState
+          ) : null
+        }
       />
     </AgentScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
   },

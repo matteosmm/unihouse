@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
+import { LoadingState } from '../../components/LoadingState';
 import { colors, typography, spacing, gradients } from '../../theme';
 
 interface Booking {
@@ -284,7 +285,11 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {activeTab === 'bookings' ? (
+        {/* The first fetch drew nothing at all here - an empty screen the user
+            could not tell from "you have no bookings". */}
+        {loading ? (
+          <LoadingState shape="list" count={4} style={styles.loadingSkeleton} />
+        ) : activeTab === 'bookings' ? (
           <>
             {bookings.length === 0 ? (
               <View style={styles.emptyState}>
@@ -321,6 +326,7 @@ export const MyBookingsScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,

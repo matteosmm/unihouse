@@ -21,6 +21,7 @@ import { supabase } from '../../config/supabase';
 import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
+import { LoadingState } from '../../components/LoadingState';
 import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
@@ -372,7 +373,13 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
         }
         ListEmptyComponent={
-          !loading ? (
+          // Placeholders while the first fetch runs, then the empty message.
+          // Returning null during loading left a blank screen that was
+          // indistinguishable from "nothing here" - the user could not tell
+          // whether to wait or to leave.
+          loading ? (
+            <LoadingState shape={viewMode === 'grid' ? 'grid' : 'list'} count={6} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="cart-outline" size={64} color={theme.textSecondary} />
               <Text style={[styles.emptyText, { color: theme.text }]}>No items available</Text>
@@ -380,7 +387,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
                 Check back later for new listings
               </Text>
             </View>
-          ) : null
+          )
         }
         ListFooterComponent={
           <View style={styles.adBannerContainer}>

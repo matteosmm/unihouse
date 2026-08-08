@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { LoadingState } from '../../components/LoadingState';
 import { colors, spacing, typography } from '../../theme';
 import { MapboxWebMap, MapMarker, RouteInfo, RouteProfile } from '../../components/MapboxWebMap';
 import { captureCurrentLocation, Coordinates } from '../../services/locationService';
@@ -125,11 +126,12 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
     : [];
 
   if (loading) {
+    // Named, because this one is genuinely worth waiting for and the wait can
+    // run to a couple of seconds - it is the moment the student finds out
+    // where the house they just paid for actually is.
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <View style={styles.centred}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <LoadingState shape="spinner" message="Unlocking the location…" />
       </SafeAreaView>
     );
   }

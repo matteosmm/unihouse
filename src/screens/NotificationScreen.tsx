@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { LoadingState } from '../components/LoadingState';
 import { useNotifications } from '../context/NotificationContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing, gradients } from '../theme';
@@ -263,13 +264,10 @@ export const NotificationScreen = ({ navigation }: any) => {
     filter === 'all' ? true : !n.read
   );
 
-  if (loading) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
+  // No early return for loading. Replacing the whole screen with a centred
+  // spinner threw away the header and filter chips, so the chrome vanished and
+  // then snapped back when the data landed. The skeleton goes inside the list
+  // instead, below, and everything around it stays put.
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -325,7 +323,9 @@ export const NotificationScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {filteredNotifications.length === 0 ? (
+        {loading && filteredNotifications.length === 0 ? (
+          <LoadingState shape="list" count={7} style={styles.loadingList} />
+        ) : filteredNotifications.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons
               name="notifications-outline"
@@ -525,6 +525,7 @@ const styles = StyleSheet.create({
   notificationTime: {
     fontSize: typography.xs,
   },
+  loadingList: { paddingHorizontal: 0, paddingTop: 4 },
   emptyState: {
     flex: 1,
     alignItems: 'center',

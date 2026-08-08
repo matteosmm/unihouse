@@ -26,6 +26,7 @@ import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
 import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
 import { reverseGeocode } from '../../services/geocodingService';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
+import { BlockingLoader } from '../../components/LoadingState';
 
 export const AgentAddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -455,6 +456,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           setPinnedAddress(picked.address);
         }}
       />
+      <BlockingLoader visible={uploadingImages} message="Uploading photos…" />
     </AgentScreenLayout>
   );
 };

@@ -21,6 +21,7 @@ import { supabase } from '../../config/supabase';
 import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
 import { reverseGeocode } from '../../services/geocodingService';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
+import { BlockingLoader } from '../../components/LoadingState';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
@@ -505,6 +506,7 @@ export const AddListingScreen = ({ navigation }: any) => {
           setPinnedAddress(picked.address);
         }}
       />
+      <BlockingLoader visible={uploadingImages} message="Uploading photos…" />
     </AdminScreenLayout>
   );
 };

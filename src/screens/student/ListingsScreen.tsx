@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { ListingCard } from '../../components/Card';
 import { AdBanner } from '../../components/AdBanner';
 import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { useTheme } from '../../context/ThemeContext';
+import { LoadingState } from '../../components/LoadingState';
 import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
@@ -204,10 +205,9 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
       {/* Results */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading listings...</Text>
-        </View>
+        // Card placeholders rather than a centred spinner: the results land in
+        // the same shape, so nothing jumps when they arrive.
+        <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
       ) : (
         <FlatList
           data={listingFeed}
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   universityPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, gap: spacing.xs },
   universityPillActive: {},
   universityPillText: { fontSize: typography.sm, fontWeight: typography.medium },
-  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
   listContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   listingItem: { marginBottom: spacing.md },

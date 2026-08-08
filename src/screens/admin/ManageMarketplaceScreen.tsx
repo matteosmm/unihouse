@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { supabase } from '../../config/supabase';
 import { MarketplaceItem } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { LoadingState } from '../../components/LoadingState';
 
 export const ManageMarketplaceScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -191,12 +192,14 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
           }} />
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="cart-outline" size={64} color={theme.textTertiary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No items found</Text>
             </View>
-          ) : null
+          )
         }
       />
     </AdminScreenLayout>
@@ -204,6 +207,7 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
