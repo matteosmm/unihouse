@@ -29,7 +29,12 @@ import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 export const AgentSupportChatScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
-  const { behavior: kbBehavior, keyboardVerticalOffset: kbOffset, inputBottomPadding } = useChatKeyboard();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -134,7 +139,10 @@ export const AgentSupportChatScreen = ({ navigation }: any) => {
   return (
     <AgentScreenLayout backgroundColor={theme.background}>
       <KeyboardAvoidingView
-        style={[styles.container, { backgroundColor: theme.background }]}
+        style={[
+          styles.container,
+          { backgroundColor: theme.background, paddingBottom: keyboardOffset },
+        ]}
         behavior={kbBehavior}
         keyboardVerticalOffset={kbOffset}
       >

@@ -48,6 +48,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
   const {
     behavior: kbBehavior,
     keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
     inputBottomPadding,
   } = useChatKeyboard();
 
@@ -154,7 +155,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
           against, and `behavior` on Android double-adjusted against the OS
           resize, leaving the reply bar behind the keyboard. */}
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={{ flex: 1, paddingBottom: keyboardOffset }}
         behavior={kbBehavior}
         keyboardVerticalOffset={kbOffset}
       >

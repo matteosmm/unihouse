@@ -66,6 +66,7 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
   const {
     behavior: kbBehavior,
     keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
     inputBottomPadding,
   } = useChatKeyboard();
 
@@ -547,7 +548,7 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { paddingBottom: keyboardOffset }]}
       behavior={kbBehavior}
       keyboardVerticalOffset={kbOffset}
     >

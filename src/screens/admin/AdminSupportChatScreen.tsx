@@ -30,7 +30,12 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
   const { conversationId } = route.params;
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
-  const { behavior: kbBehavior, keyboardVerticalOffset: kbOffset, inputBottomPadding } = useChatKeyboard();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -143,7 +148,7 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
   return (
     <AdminScreenLayout backgroundColor={theme.background}>
       <KeyboardAvoidingView
-        style={styles.container}
+        style={[styles.container, { paddingBottom: keyboardOffset }]}
         behavior={kbBehavior}
         keyboardVerticalOffset={kbOffset}
       >

@@ -28,7 +28,12 @@ import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 export const StudentSupportChatScreen = ({ navigation, route }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
-  const { behavior: kbBehavior, keyboardVerticalOffset: kbOffset, inputBottomPadding } = useChatKeyboard();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   // Callers can hand the student an opening line - the listing screen uses it
   // so support sees which boarding house is being asked about without the
@@ -138,7 +143,7 @@ export const StudentSupportChatScreen = ({ navigation, route }: any) => {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
+      style={[styles.container, { backgroundColor: theme.background, paddingBottom: keyboardOffset }]}
       behavior={kbBehavior}
       keyboardVerticalOffset={kbOffset}
     >
