@@ -305,56 +305,14 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
     maximumFractionDigits: 2,
   })}`;
 
-  const banner = (() => {
-    switch (subscriptionStatus) {
-      case 'trial':
-        return null; // Hide trial banner, keep counting in background
-      case 'past_due':
-        return {
-          backgroundColor: theme.badgeBackground,
-          textColor: theme.badgeText,
-          icon: 'alert',
-          message: 'Your subscription is past due. Settle payment to reactivate your agent tools.',
-        };
-      case 'inactive':
-        return {
-          backgroundColor: theme.card,
-          textColor: theme.text,
-          icon: 'information-circle',
-          message: 'Activate an agent plan to unlock listings, marketplace, and bookings tools.',
-        };
-      case 'active':
-      default:
-        if (renewalDaysLeft && renewalDaysLeft <= 3) {
-          return {
-            backgroundColor: '#FEF3C7',
-            textColor: '#92400E',
-            icon: 'warning',
-            message: 'Renewal is due soon. Submit proof of payment to avoid interruption.',
-          };
-        }
-        return null;
-    }
-  })();
-
-  const premiumRenewalCard = hasPremiumAccess && renewalDateText ? (
-    <View style={styles.premiumRenewalCard}>
-      <View style={styles.premiumRenewalRow}>
-        <Ionicons name="sparkles" size={18} color={PREMIUM_ACCENT} />
-        <Text style={styles.premiumRenewalTitle}>Premium Subscription Active</Text>
-      </View>
-      <Text style={styles.premiumRenewalText}>Your subscription will renew on</Text>
-      <Text style={styles.premiumRenewalDate}>{renewalDateText}</Text>
-      <TouchableOpacity
-        style={styles.premiumRenewalAction}
-        onPress={() => navigation.navigate('AgentBilling')}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.premiumRenewalActionText}>Manage</Text>
-        <Ionicons name="arrow-forward" size={16} color={PREMIUM_ACCENT} />
-      </TouchableOpacity>
-    </View>
-  ) : null;
+  // No subscription banner any more. There is nothing for an assistance to
+  // buy, settle or renew - the platform takes K10 out of each K250
+  // reservation, so a banner telling someone their plan is "past due" or
+  // asking them to "activate a plan" was describing a product that no longer
+  // exists. `subscriptionStatus` is kept only because the premium styling on
+  // this screen still reads it.
+  const banner = null;
+  const premiumRenewalCard = null;
 
   return (
     <SafeAreaView
@@ -436,33 +394,6 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
             { paddingBottom: tabBarClearance },
           ]}
         >
-          {premiumRenewalCard}
-          {banner && (
-            <View
-              style={[styles.statusBanner, { backgroundColor: banner.backgroundColor }]}
-            >
-              <View style={styles.statusBannerHeader}>
-                <View style={styles.statusBannerIcon}>
-                  <Ionicons
-                    name={banner.icon as any}
-                    size={20}
-                    color={banner.textColor}
-                  />
-                </View>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('AgentBilling')}
-                  style={styles.statusBannerLink}
-                >
-                  <Text style={[styles.statusBannerLinkText, { color: banner.textColor }]}>Manage Billing</Text>
-                  <Ionicons name="arrow-forward" size={16} color={banner.textColor} />
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.statusBannerText, { color: banner.textColor }]}>
-                {banner.message}
-              </Text>
-            </View>
-          )}
-
           <View style={[styles.statsContainer, hasPremiumAccess && styles.premiumStatsContainer]}>
             <StatCard
               title="Total Listings"
@@ -588,12 +519,14 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 disabled={isRestricted}
                 isPremium={hasPremiumAccess}
               />
+              {/* Was "Billing". There is nothing to bill - what an assistance
+                  actually wants here is what they have been paid. */}
               <QuickAction
-                title="Billing"
-                icon="card"
+                title="Earnings"
+                icon="wallet"
                 color={colors.primaryDark}
                 gradient={hasPremiumAccess ? PREMIUM_QUICK_ACTION_GRADIENTS[6] : gradients.midnight}
-                onPress={() => navigation.navigate('AgentBilling')}
+                onPress={() => navigation.navigate('AgentEarnings')}
                 isPremium={hasPremiumAccess}
               />
             </View>

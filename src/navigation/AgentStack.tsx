@@ -7,7 +7,6 @@ import { AgentManageUploadsScreen } from '../screens/agent/AgentManageUploadsScr
 import { BoardingHouseMapScreen } from '../screens/agent/BoardingHouseMapScreen';
 import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen';
 import { AgentPaywallSettingsScreen } from '../screens/agent/AgentPaywallSettingsScreen';
-import { AgentBillingScreen } from '../screens/agent/AgentBillingScreen';
 import { AgentEarningsScreen } from '../screens/agent/AgentEarningsScreen';
 import { AgentReviewsScreen } from '../screens/agent/AgentReviewsScreen';
 import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsScreen';
@@ -43,7 +42,6 @@ export const AgentStack = () => {
       <Stack.Screen name="AgentAddListing" component={AgentAddListingScreen} />
       <Stack.Screen name="AgentSupportChat" component={AgentSupportChatScreen} />
       <Stack.Screen name="AgentPaywallSettings" component={AgentPaywallSettingsScreen} />
-      <Stack.Screen name="AgentBilling" component={AgentBillingScreen} />
       <Stack.Screen name="AgentEarnings" component={AgentEarningsScreen} />
       <Stack.Screen name="AgentReviews" component={AgentReviewsScreen} />
       {/* TODO: replace admin screens with agent-specific variants */}

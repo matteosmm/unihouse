@@ -259,7 +259,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
             </Text>
             <TouchableOpacity
               style={styles.billingButton}
-              onPress={() => navigation.navigate('AgentBilling')}
+              onPress={() => navigation.navigate('AgentEarnings')}
               activeOpacity={0.85}
             >
               <Text style={styles.billingButtonText}>Go to Billing</Text>

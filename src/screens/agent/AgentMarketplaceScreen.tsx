@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import { AdBanner } from '../../components/AdBanner';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
 
 const FALLBACK_IMAGE = require('../../../assets/icon.png');
 
@@ -49,7 +49,6 @@ export const AgentMarketplaceScreen = () => {
   const [viewMode, setViewMode] = useState<'my' | 'all'>('my');
 
   const canUpload = useMemo(() => canAgentUpload(user), [user]);
-  const trialStatus = useMemo(() => getTrialStatusInfo(user), [user]);
 
   const fetchItems = useCallback(async () => {
     if (!user?.id) {
@@ -104,27 +103,10 @@ export const AgentMarketplaceScreen = () => {
 
   const handleAddItem = () => {
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Marketplace uploads are restricted for your account. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Marketplace uploads are restricted for your account. Contact support for assistance.'
+      );
       return;
     }
 

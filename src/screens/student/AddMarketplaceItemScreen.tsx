@@ -20,7 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { colors, gradients, spacing, typography } from '../../theme';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
 import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import {
   sanitizeTitle,
@@ -41,7 +41,6 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(false);
 
   const canUpload = canAgentUpload(user);
-  const trialStatus = getTrialStatusInfo(user);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -114,27 +113,10 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
 
     // Check if agent can upload (only applies to agents, students are not affected)
     if (user?.role === 'agent' && !canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload marketplace items. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload marketplace items. Contact support for assistance.'
+      );
       return;
     }
 

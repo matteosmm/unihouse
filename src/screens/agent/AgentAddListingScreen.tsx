@@ -22,7 +22,7 @@ import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
 import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
 import { reverseGeocode } from '../../services/geocodingService';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
@@ -77,7 +77,6 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   };
 
   const canUpload = canAgentUpload(user);
-  const trialStatus = getTrialStatusInfo(user);
 
   const pickImages = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -100,27 +99,10 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const handleSubmit = async () => {
     // Check if agent can upload
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload listings. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload listings. Contact support for assistance.'
+      );
       return;
     }
 

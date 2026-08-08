@@ -115,7 +115,7 @@ export const NotificationScreen = ({ navigation }: any) => {
         } else if (role === 'admin') {
           safeNavigate('ManageBookings');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         }
         break;
       }
@@ -131,7 +131,7 @@ export const NotificationScreen = ({ navigation }: any) => {
         } else if (role === 'admin') {
           safeNavigate('ManagePayments');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         }
         break;
       }

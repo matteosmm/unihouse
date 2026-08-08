@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
 import { getUserHomeAds, getApprovedHomeAds } from '../../services/homeAdService';
 import { HomeAd } from '../../types';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
 
 const CARD_HEIGHT = 260;
 
@@ -83,7 +83,6 @@ export const AgentAdvertisementsScreen = () => {
     () => canAgentUpload(user) && hasPremiumAdsAccess,
     [user, hasPremiumAdsAccess]
   );
-  const trialStatus = useMemo(() => getTrialStatusInfo(user), [user]);
 
   const fetchAds = useCallback(async () => {
     if (!user?.id) {
@@ -124,39 +123,10 @@ export const AgentAdvertisementsScreen = () => {
 
   const handleUploadPress = () => {
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else if (!hasPremiumAdsAccess && user?.agent_subscription_status !== 'trial') {
-        Alert.alert(
-          'Premium Plan Required',
-          'Upgrade to the 25 ZMW/week premium plan to upload advertisements.',
-          [
-            { text: 'Maybe later', style: 'cancel' },
-            {
-              text: 'Go to Billing',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload advertisements. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload advertisements. Contact support for assistance.'
+      );
       return;
     }
 
@@ -272,7 +242,7 @@ export const AgentAdvertisementsScreen = () => {
               </Text>
               <TouchableOpacity
                 style={styles.upgradeButton}
-                onPress={() => navigation.navigate('AgentBilling')}
+                onPress={() => navigation.navigate('AgentEarnings')}
               >
                 <Ionicons name="arrow-up-circle" size={18} color={colors.white} />
                 <Text style={styles.upgradeButtonText}>Upgrade Plan</Text>

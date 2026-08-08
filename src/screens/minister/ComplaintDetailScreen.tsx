@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+﻿import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { colors, typography, spacing } from '../../theme';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import {
   addComplaintResponse,
@@ -44,6 +45,11 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
   const { complaintId } = route.params;
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
 
   const isStaff = user?.role === 'admin' || user?.role === 'minister';
 
@@ -143,10 +149,14 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
         <View style={{ width: 24 }} />
       </View>
 
+      {/* Same handling as the chat screens. The hardcoded offset of 90 was
+          wrong on every device whose notch is not the one it was measured
+          against, and `behavior` on Android double-adjusted against the OS
+          resize, leaving the reply bar behind the keyboard. */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={90}
+        behavior={kbBehavior}
+        keyboardVerticalOffset={kbOffset}
       >
         <ScrollView contentContainerStyle={styles.content}>
           <View style={[styles.card, { backgroundColor: theme.card }]}>
@@ -157,7 +167,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
               </View>
             </View>
             <Text style={[styles.meta, { color: theme.textSecondary }]}>
-              {complaint.category} · {new Date(complaint.created_at).toLocaleString()}
+              {complaint.category} Â· {new Date(complaint.created_at).toLocaleString()}
             </Text>
             {isStaff && complaint.student && (
               <Text style={[styles.meta, { color: theme.textSecondary }]}>
@@ -225,7 +235,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
                 >
                   <Text style={[styles.bubbleSender, { color: mine ? 'rgba(255,255,255,0.85)' : theme.textSecondary }]}>
                     {r.sender?.full_name ?? 'User'}
-                    {r.sender?.role && r.sender.role !== 'student' ? ' · Staff' : ''}
+                    {r.sender?.role && r.sender.role !== 'student' ? ' Â· Staff' : ''}
                   </Text>
                   <Text style={[styles.bubbleText, { color: mine ? colors.white : theme.text }]}>
                     {r.message}
@@ -236,7 +246,19 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
           )}
         </ScrollView>
 
-        <View style={[styles.replyBar, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+        <View
+          style={[
+            styles.replyBar,
+            {
+              backgroundColor: theme.card,
+              borderTopColor: theme.border,
+              // Clears the gesture bar when the keyboard is down, and drops to
+              // zero when it is up - otherwise there is a visible gap between
+              // the keyboard and the reply bar.
+              paddingBottom: styles.replyBar.paddingBottom + inputBottomPadding,
+            },
+          ]}
+        >
           <TextInput
             style={[styles.replyInput, { color: theme.text, backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA' }]}
             placeholder="Type a reply..."

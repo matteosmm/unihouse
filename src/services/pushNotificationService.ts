@@ -999,7 +999,7 @@ export const handleNotificationResponse = async (
         } else if (role === 'admin') {
           safeNavigate('ManageBookings');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         } else {
           safeNavigate('Notifications');
         }
@@ -1017,7 +1017,7 @@ export const handleNotificationResponse = async (
         } else if (role === 'admin') {
           safeNavigate('ManagePayments');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         } else {
           safeNavigate('Notifications');
         }
