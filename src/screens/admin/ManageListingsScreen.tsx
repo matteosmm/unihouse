@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,11 +14,17 @@ import { StatusBar } from 'expo-status-bar';
 import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Listing } from '../../types';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { SpacesEditorModal } from '../../components/SpacesEditorModal';
+import { spacesLabel } from '../../components/Card';
+import { LoadingState } from '../../components/LoadingState';
 
 export const ManageListingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [spacesFor, setSpacesForListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -86,17 +92,29 @@ export const ManageListingsScreen = ({ navigation }: any) => {
 
   const renderListing = ({ item }: { item: Listing }) => (
     <View style={[styles.listingCard, { backgroundColor: theme.card }]}>
-      <Image source={{ uri: item.images[0] }} style={styles.listingImage} />
+      <RemoteImage uri={firstImage(item.images)} style={styles.listingImage} fallbackIcon="home-outline" />
       <View style={styles.listingInfo}>
         <Text style={[styles.listingTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[styles.listingLocation, { color: theme.textSecondary }]}>{item.location}</Text>
         <Text style={styles.listingPrice}>K{item.price}/month</Text>
         <View style={styles.statusBadge}>
           <View style={[styles.statusDot, { backgroundColor: item.available ? colors.success : colors.error }]} />
-          <Text style={[styles.statusText, { color: theme.textSecondary }]}>{item.available ? 'Available' : 'Unavailable'}</Text>
+          <Text style={[styles.statusText, { color: theme.textSecondary }]}>
+            {spacesLabel(item).label}
+          </Text>
         </View>
       </View>
       <View style={styles.actions}>
+        {/* Admins can correct the count on ANY listing. Before this, a stale
+            listing could only be fixed by the assistance who posted it,
+            however long that took. */}
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: colors.primaryDark }]}
+          onPress={() => setSpacesForListing(item)}
+          accessibilityLabel="Update spaces left"
+        >
+          <Ionicons name="bed" size={18} color="#FFFFFF" />
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: item.available ? colors.warning : colors.success }]}
           onPress={() => toggleAvailability(item)}
@@ -114,7 +132,7 @@ export const ManageListingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -138,19 +156,34 @@ export const ManageListingsScreen = ({ navigation }: any) => {
           }} />
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="home-outline" size={64} color={theme.textTertiary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings found</Text>
             </View>
-          ) : null
+          )
         }
       />
-    </View>
+      <SpacesEditorModal
+        visible={Boolean(spacesFor)}
+        listing={spacesFor}
+        onClose={() => setSpacesForListing(null)}
+        onSaved={(free) =>
+          setListings((prev) =>
+            prev.map((l) =>
+              l.id === spacesFor?.id ? { ...l, available_rooms: free, available: free > 0 } : l
+            )
+          )
+        }
+      />
+    </AdminScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -249,3 +282,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

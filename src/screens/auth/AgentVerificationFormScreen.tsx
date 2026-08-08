@@ -111,7 +111,7 @@ export const AgentVerificationFormScreen = ({ navigation }: any) => {
               <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
                 <Ionicons name="arrow-back" size={24} color={colors.white} />
               </TouchableOpacity>
-              <Text style={styles.title}>Agent Verification</Text>
+              <Text style={styles.title}>BH Assistance Verification</Text>
               <Text style={styles.subtitle}>
                 To protect students from scams, agents must verify their student portal
                 credentials and mobile line.

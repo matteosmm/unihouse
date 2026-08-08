@@ -23,7 +23,10 @@
     "src/types/*.d.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "supabase/functions/**",
+    "**/supabase/functions/**",
+    "unihouse"
   ],
   "extends": "expo/tsconfig.base"
 }

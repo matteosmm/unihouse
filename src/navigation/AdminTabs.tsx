@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DashboardScreen } from '../screens/admin/DashboardScreen';
 import { AddListingScreen } from '../screens/admin/AddListingScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { NotificationScreen } from '../screens/NotificationScreen';
+import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
 import { useTheme } from '../context/ThemeContext';
 import { colors, spacing, borderRadius, shadows } from '../theme';
 
@@ -38,7 +40,8 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
             const iconMap: Record<string, string> = {
               Dashboard: 'stats-chart',
               AddListing: 'add-circle',
-              Manage: 'list',
+              Analytics: 'analytics',
+              Notifications: 'notifications',
               Profile: 'person',
             };
             return iconMap[route.name] || 'ellipse';
@@ -67,7 +70,8 @@ export const AdminTabs = () => {
     <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} sceneContainerStyle={{ backgroundColor: theme.background }} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="AddListing" component={AddListingScreen} />
-      <Tab.Screen name="Manage" component={DashboardScreen} />
+      <Tab.Screen name="Analytics" component={AdminAnalyticsScreen} />
+      <Tab.Screen name="Notifications" component={NotificationScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

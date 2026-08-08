@@ -229,26 +229,34 @@ export const logCallAttempt = async (
 
 /**
  * Send call notification to receiver
+ * IMPORTANT: Must include call_id, channel_id, and caller_id for the receiver to detect and answer the call
  */
 export const sendCallNotification = async (
   receiverId: string,
   callerName: string,
   callType: CallType,
+  callId: string,
+  callerId: string,
   chatId?: string
 ): Promise<boolean> => {
   try {
     const icon = callType === 'video' ? '📹' : '📞';
     const typeText = callType === 'video' ? 'Video' : 'Voice';
     
+    console.log('[CALL] Sending call notification:', { receiverId, callId, callerId, callType });
+    
     return await sendPushNotification(
       receiverId,
       `${icon} Incoming ${typeText} Call`,
-      `${callerName} is trying to call you`,
+      `${callerName} is calling you`,
       { 
-        type: 'call',
+        type: 'incoming_call',  // Changed from 'call' to 'incoming_call' for consistency
         call_type: callType,
+        call_id: callId,
+        channel_id: callId,
+        caller_id: callerId,
+        caller_name: callerName,
         chat_id: chatId || null,
-        caller_name: callerName
       }
     );
   } catch (error) {
@@ -317,7 +325,6 @@ export const showCallOptions = (
 
 /**
  * Handle initiating a call from chat
- * Uses ZegoCloud for real audio/video streaming
  */
 export const handleChatCall = async (
   chatId: string | null,
@@ -334,53 +341,28 @@ export const handleChatCall = async (
   // Log the call attempt (non-blocking)
   logCallAttempt(chatId, callerId, receiverId, callType).catch(() => {});
 
-  // Send notification to receiver (non-blocking)
-  sendCallNotification(receiverId, callerName, callType, chatId || undefined).catch(() => {});
-
-  // If navigation is provided, use ZegoCloud for real audio/video
-  if (navigation) {
-    const callId = `call_${callerId}_${receiverId}_${Date.now()}`;
-    
-    // Create call session in database for receiver to detect
-    try {
-      await supabase.from('call_sessions').insert({
-        id: callId,
-        caller_id: callerId,
-        caller_name: callerName,
-        receiver_id: receiverId,
-        receiver_name: receiverName,
-        call_type: callType,
-        status: 'ringing',
-        channel_id: callId,
-        chat_id: chatId || null,
-        started_at: new Date().toISOString(),
-      });
-    } catch (error) {
-      console.warn('[CALL] Failed to create call session:', error);
-    }
-    
-    // Navigate to ZegoCall screen for real audio/video
-    navigation.navigate('ZegoCall', {
-      callId,
-      channelId: callId,
-      chatId,
-      userId: callerId,
-      userName: callerName,
-      receiverId,
-      receiverName,
-      receiverPhone,
-      isVideoCall: callType === 'video',
-      isCaller: true,
-    });
-    return true;
+  // Calls are placed through the handset dialler (voice) or WhatsApp
+  // (video). The in-app call screens draw mute/camera controls but carry
+  // no media transport - no WebRTC, no SDK - so a call routed through
+  // them rings, shows "connected", and streams nothing. Handing off to an
+  // app that actually carries audio is a call that connects; going
+  // in-app is one that only looks like it does. Restoring in-app calling
+  // means adding a media provider (Agora, Daily, LiveKit) and rewiring
+  // these screens to it.
+  if (!receiverPhone || receiverPhone.trim() === '') {
+    Alert.alert(
+      'No Phone Number',
+      `${receiverName} hasn't published a contact number yet. You can ask for it in the chat.`,
+      [{ text: 'OK' }]
+    );
+    return false;
   }
 
-  // Fallback to WhatsApp if no navigation (shouldn't happen)
-  if (receiverPhone && receiverPhone.trim() !== '') {
-    return await initiateWhatsAppCall(receiverPhone, callType);
+  if (callType === 'video') {
+    return await initiateWhatsAppCall(receiverPhone, 'video');
   }
 
-  return false;
+  return await initiatePhoneCall(receiverPhone);
 };
 
 /**

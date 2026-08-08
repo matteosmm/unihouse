@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,12 +14,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ListingCard } from '../../components/Card';
+import { AdBanner } from '../../components/AdBanner';
+import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { useTheme } from '../../context/ThemeContext';
+import { LoadingState } from '../../components/LoadingState';
+import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
+import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { Listing } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 type UniversityFilter = string;
+type ListingFeedItem = { type: 'listing'; item: Listing } | { type: 'native'; id: string };
 
 const UNIVERSITY_OPTIONS: { value: string; label: string }[] = [
   { value: 'CBU', label: 'CBU' },
@@ -42,6 +48,7 @@ const UNIVERSITY_OPTIONS: { value: string; label: string }[] = [
   { value: 'Mansa', label: 'Mansa' },
   { value: 'ZCU', label: 'ZCU' },
   { value: 'ICU', label: 'ICU' },
+  { value: 'ZUT', label: 'ZUT' },
   { value: 'ZESCO', label: 'ZESCO' },
   { value: 'Other', label: 'Other' },
 ];
@@ -106,6 +113,32 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
   const bedroomOptions = ['Any', '1', '2', '3', '4+'];
   const bathroomOptions = ['Any', '1', '2', '3', '4+'];
+
+  const listingFeed = useMemo<ListingFeedItem[]>(() => {
+    const feed: ListingFeedItem[] = [];
+    const nativeRules = SCREEN_AD_RULES.listings.native;
+    let nativeInserted = 0;
+
+    filteredListings.forEach((listing, index) => {
+      feed.push({ type: 'listing', item: listing });
+
+      if (
+        nativeRules.enabled &&
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        feed.push({ type: 'native', id: `listings-native-${index}` });
+      }
+    });
+
+    return feed;
+  }, [filteredListings]);
+
+  const openListingDetail = async (listing: Listing) => {
+    await maybeShowInterstitialAtTransition('listings');
+    navigation.navigate('ListingDetail', { listing });
+  };
 
   const renderPillButton = (label: string, isActive: boolean, onPress: () => void, key?: string) => (
     <TouchableOpacity
@@ -172,19 +205,28 @@ export const ListingsScreen = ({ navigation, route }: any) => {
 
       {/* Results */}
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading listings...</Text>
-        </View>
+        // Card placeholders rather than a centred spinner: the results land in
+        // the same shape, so nothing jumps when they arrive.
+        <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
       ) : (
         <FlatList
-          data={filteredListings}
-          renderItem={({ item }) => (
-            <View style={styles.listingItem}>
-              <ListingCard listing={item} onPress={() => navigation.navigate('ListingDetail', { listing: item })} />
-            </View>
-          )}
-          keyExtractor={(item) => item.id}
+          data={listingFeed}
+          renderItem={({ item }) => {
+            if (item.type === 'native') {
+              return (
+                <View style={styles.nativeAdItem}>
+                  <NativeFeedAd showLabel={false} />
+                </View>
+              );
+            }
+
+            return (
+              <View style={styles.listingItem}>
+                <ListingCard listing={item.item} immersive onPress={() => openListingDetail(item.item)} />
+              </View>
+            );
+          }}
+          keyExtractor={(item) => (item.type === 'native' ? item.id : item.item.id)}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
@@ -200,163 +242,61 @@ export const ListingsScreen = ({ navigation, route }: any) => {
               <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>Try adjusting your filters</Text>
             </View>
           }
-          ListFooterComponent={<View style={styles.bottomSpacer} />}
+          ListFooterComponent={
+            <View style={styles.listFooter}>
+              <AdBanner showLabel={false} />
+              <View style={styles.bottomSpacer} />
+            </View>
+          }
         />
       )}
 
       {/* Filter Modal */}
       <Modal visible={showFilters} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-            {/* Modal Handle */}
-            <View style={styles.modalHandle}>
-              <View style={[styles.modalHandleBar, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)' }]} />
-            </View>
-
-            <View style={[styles.modalHeader, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
-              <View style={styles.modalHeaderLeft}>
-                <View style={[styles.modalIconContainer, { backgroundColor: colors.primary + '15' }]}>
-                  <Ionicons name="options" size={20} color={colors.primary} />
-                </View>
-                <Text style={[styles.modalTitle, { color: theme.text }]}>Filters</Text>
-              </View>
-              <TouchableOpacity 
-                onPress={() => setShowFilters(false)}
-                style={[styles.closeButton, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}
-              >
-                <Ionicons name="close" size={20} color={theme.text} />
+          <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
+              <TouchableOpacity onPress={() => setShowFilters(false)}>
+                <Ionicons name="chevron-back" size={24} color={theme.text} />
               </TouchableOpacity>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Filters</Text>
+              <View style={{ width: 24 }} />
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              {/* Bedrooms Filter */}
-              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
-                <View style={styles.filterHeader}>
-                  <Ionicons name="bed-outline" size={20} color={colors.primary} />
-                  <Text style={[styles.filterLabel, { color: theme.text }]}>Bedrooms</Text>
-                </View>
+              <View style={styles.filterSection}>
+                <Text style={[styles.filterLabel, { color: theme.text }]}>Bedrooms</Text>
                 <View style={styles.pillRow}>
-                  {bedroomOptions.map((opt) => (
-                    <TouchableOpacity
-                      key={`bed-${opt}`}
-                      style={[
-                        styles.pillButton,
-                        selectedBedrooms === opt && styles.pillButtonActive,
-                        { 
-                          backgroundColor: selectedBedrooms === opt ? colors.primary : isDarkMode ? theme.background : colors.white,
-                          borderColor: selectedBedrooms === opt ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                        }
-                      ]}
-                      onPress={() => setSelectedBedrooms(opt)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[
-                        styles.pillButtonText,
-                        { color: selectedBedrooms === opt ? colors.white : theme.text }
-                      ]}>
-                        {opt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {bedroomOptions.map((opt) => renderPillButton(opt, selectedBedrooms === opt, () => setSelectedBedrooms(opt), `bed-${opt}`))}
                 </View>
               </View>
 
-              {/* Bathrooms Filter */}
-              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
-                <View style={styles.filterHeader}>
-                  <Ionicons name="water-outline" size={20} color={colors.primary} />
-                  <Text style={[styles.filterLabel, { color: theme.text }]}>Bathrooms</Text>
-                </View>
+              <View style={styles.filterSection}>
+                <Text style={[styles.filterLabel, { color: theme.text }]}>Bathrooms</Text>
                 <View style={styles.pillRow}>
-                  {bathroomOptions.map((opt) => (
-                    <TouchableOpacity
-                      key={`bath-${opt}`}
-                      style={[
-                        styles.pillButton,
-                        selectedBathrooms === opt && styles.pillButtonActive,
-                        { 
-                          backgroundColor: selectedBathrooms === opt ? colors.primary : isDarkMode ? theme.background : colors.white,
-                          borderColor: selectedBathrooms === opt ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                        }
-                      ]}
-                      onPress={() => setSelectedBathrooms(opt)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[
-                        styles.pillButtonText,
-                        { color: selectedBathrooms === opt ? colors.white : theme.text }
-                      ]}>
-                        {opt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {bathroomOptions.map((opt) => renderPillButton(opt, selectedBathrooms === opt, () => setSelectedBathrooms(opt), `bath-${opt}`))}
                 </View>
               </View>
 
-              {/* Campus Filter */}
-              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
-                <View style={styles.filterHeader}>
-                  <Ionicons name="school-outline" size={20} color={colors.primary} />
-                  <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
-                </View>
-                <View style={styles.campusGrid}>
-                  <TouchableOpacity
-                    key="campus-any"
-                    style={[
-                      styles.campusCard,
-                      !activeUniversity && styles.campusCardActive,
-                      { 
-                        backgroundColor: !activeUniversity ? colors.primary : isDarkMode ? theme.background : colors.white,
-                        borderColor: !activeUniversity ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                      }
-                    ]}
-                    onPress={() => setActiveUniversity(null)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="apps" size={18} color={!activeUniversity ? colors.white : theme.text} />
-                    <Text style={[
-                      styles.campusCardText,
-                      { color: !activeUniversity ? colors.white : theme.text }
-                    ]}>
-                      All
-                    </Text>
-                  </TouchableOpacity>
-                  {UNIVERSITY_OPTIONS.map((uni) => (
-                    <TouchableOpacity
-                      key={`campus-${uni.value}`}
-                      style={[
-                        styles.campusCard,
-                        activeUniversity === uni.value && styles.campusCardActive,
-                        { 
-                          backgroundColor: activeUniversity === uni.value ? colors.primary : isDarkMode ? theme.background : colors.white,
-                          borderColor: activeUniversity === uni.value ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                        }
-                      ]}
-                      onPress={() => setActiveUniversity(uni.value)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="location" size={18} color={activeUniversity === uni.value ? colors.white : theme.text} />
-                      <Text style={[
-                        styles.campusCardText,
-                        { color: activeUniversity === uni.value ? colors.white : theme.text }
-                      ]}>
-                        {uni.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+              <View style={styles.filterSection}>
+                <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={styles.pillRow}>
+                    {renderPillButton('Any', !activeUniversity, () => setActiveUniversity(null), 'campus-any')}
+                    {UNIVERSITY_OPTIONS.map((uni) =>
+                      renderPillButton(uni.label, activeUniversity === uni.value, () => setActiveUniversity(uni.value), `campus-${uni.value}`)
+                    )}
+                  </View>
+                </ScrollView>
               </View>
-
-              <View style={{ height: spacing.xl }} />
             </ScrollView>
 
-            <View style={[styles.modalFooter, { borderTopColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)', backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+            <View style={[styles.modalFooter, { borderTopColor: theme.border }]}>
               <TouchableOpacity
                 style={[styles.showResultsButton, { backgroundColor: colors.primary }]}
                 onPress={() => setShowFilters(false)}
                 activeOpacity={0.9}
               >
-                <Ionicons name="checkmark-circle" size={20} color={colors.white} />
                 <Text style={styles.showResultsText}>Show {filteredListings.length} results</Text>
               </TouchableOpacity>
             </View>
@@ -381,127 +321,31 @@ const styles = StyleSheet.create({
   universityPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: borderRadius.full, gap: spacing.xs },
   universityPillActive: {},
   universityPillText: { fontSize: typography.sm, fontWeight: typography.medium },
-  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
   listContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   listingItem: { marginBottom: spacing.md },
+  nativeAdItem: { marginBottom: spacing.md },
   resultsHeader: { marginBottom: spacing.md },
   resultsCount: { fontSize: typography.base, fontWeight: typography.semibold },
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing['3xl'] },
   emptyTitle: { fontSize: typography.xl, fontWeight: typography.bold, marginTop: spacing.md },
   emptySubtitle: { fontSize: typography.base, marginTop: spacing.xs },
+  listFooter: { paddingTop: spacing.md },
   bottomSpacer: { height: 100 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { 
-    borderTopLeftRadius: 24, 
-    borderTopRightRadius: 24, 
-    maxHeight: '85%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  modalHandle: {
-    alignItems: 'center',
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  modalHandleBar: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-  },
-  modalHeader: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-  },
-  modalHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  modalIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { borderTopLeftRadius: borderRadius['2xl'], borderTopRightRadius: borderRadius['2xl'], maxHeight: '80%' },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderGray },
   modalTitle: { fontSize: typography.xl, fontWeight: typography.bold },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   modalBody: { padding: spacing.lg },
-  filterSection: { marginBottom: spacing.lg },
-  filterHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  filterLabel: { fontSize: typography.base, fontWeight: typography.bold },
+  filterSection: { marginBottom: spacing.xl },
+  filterLabel: { fontSize: typography.base, fontWeight: typography.semibold, marginBottom: spacing.md },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  pillButton: { 
-    paddingHorizontal: spacing.lg, 
-    paddingVertical: spacing.md, 
-    borderRadius: borderRadius.full, 
-    borderWidth: 1.5,
-    minWidth: 60,
-    alignItems: 'center',
-  },
-  pillButtonActive: {},
-  pillButtonText: { fontSize: typography.base, fontWeight: typography.semibold },
+  pillButton: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, borderWidth: 1, borderColor: colors.borderGray },
+  pillButtonActive: { borderColor: colors.black },
+  pillButtonText: { fontSize: typography.sm, fontWeight: typography.medium },
   pillButtonTextActive: {},
-  campusGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  campusCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1.5,
-    minWidth: 80,
-  },
-  campusCardActive: {},
-  campusCardText: {
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  modalFooter: { 
-    padding: spacing.lg, 
-    borderTopWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  showResultsButton: { 
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md, 
-    borderRadius: borderRadius.xl,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  showResultsText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  modalFooter: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderGray },
+  showResultsButton: { paddingVertical: spacing.md, borderRadius: borderRadius.xl, alignItems: 'center' },
+  showResultsText: { color: colors.white, fontSize: typography.base, fontWeight: typography.semibold },
 });

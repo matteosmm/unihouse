@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,6 @@ import {
   RefreshControl,
   Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,7 +15,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, spacing, typography } from '../../theme';
+import { LoadingState } from '../../components/LoadingState';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { supabase } from '../../config/supabase';
 
 interface AgentChatsScreenProps {
@@ -31,6 +34,9 @@ interface LastMessageStatus {
 
 export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }) => {
   const { theme, isDarkMode } = useTheme();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
   const { user } = useAuth();
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,14 +198,12 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         onPress={() => navigation.navigate('Chat', { chatId: item.id })}
       >
         <View style={styles.chatAvatar}>
-          {item.marketplace_item?.images?.[0] ? (
-            <Image
-              source={{ uri: item.marketplace_item.images[0] }}
-              style={styles.avatarImage}
-            />
-          ) : (
-            <Ionicons name="image" size={28} color={colors.primary} />
-          )}
+          <RemoteImage
+            uri={firstImage(item.marketplace_item?.images, 'marketplace')}
+            style={styles.avatarImage}
+            fallbackIcon="cube-outline"
+            showSpinner={false}
+          />
         </View>
 
         <View style={styles.chatContent}>
@@ -252,7 +256,7 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
   const showEmpty = !loading && chats.length === 0;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
       <View style={[styles.header, { backgroundColor: theme.background }]}>
@@ -264,17 +268,27 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
         data={chats}
         renderItem={renderChatItem}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={showEmpty ? styles.emptyList : styles.listContent}
+        contentContainerStyle={[
+          showEmpty ? styles.emptyList : styles.listContent,
+          { paddingBottom: tabBarClearance },
+        ]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
-        ListEmptyComponent={showEmpty ? renderEmptyState : null}
+        ListEmptyComponent={
+          loading ? (
+            <LoadingState shape="list" count={7} style={styles.loadingSkeleton} />
+          ) : showEmpty ? (
+            renderEmptyState
+          ) : null
+        }
       />
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
   },
@@ -395,3 +409,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
+
+

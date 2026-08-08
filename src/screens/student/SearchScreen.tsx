@@ -14,8 +14,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { ListingCard, MarketplaceCard } from '../../components/Card';
+import { AdBanner } from '../../components/AdBanner';
+import { NativeFeedAd } from '../../components/NativeFeedAd';
+import { SCREEN_AD_RULES } from '../../config/admob';
 import { Listing, MarketplaceItem } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
+import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, gradients, spacing, typography } from '../../theme';
 import { AnimatedLoader } from '../../components/AnimatedLoader';
 import {
@@ -77,7 +81,7 @@ const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_DELAY = 400;
 
 export const SearchScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { theme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -258,6 +262,16 @@ export const SearchScreen = () => {
     setSearchQuery(term);
   };
 
+  const openListingResult = async (listing: Listing) => {
+    await maybeShowInterstitialAtTransition('search');
+    navigation.navigate('ListingDetail', { listing });
+  };
+
+  const openMarketplaceResult = async (itemId: string) => {
+    await maybeShowInterstitialAtTransition('search');
+    navigation.navigate('MarketplaceDetail', { itemId });
+  };
+
   const renderListingResults = () => {
     if (listings.length === 0) {
       return (
@@ -269,14 +283,32 @@ export const SearchScreen = () => {
       );
     }
 
-    return listings.map((listing) => (
-      <View key={listing.id} style={styles.resultCard}>
-        <ListingCard
-          listing={listing}
-          onPress={() => navigation.navigate('ListingDetail', { listing })}
-        />
-      </View>
-    ));
+    const nativeRules = SCREEN_AD_RULES.search.native;
+    const listingResults: React.ReactElement[] = [];
+    let nativeInserted = 0;
+
+    listings.forEach((listing, index) => {
+      listingResults.push(
+        <View key={listing.id} style={styles.resultCard}>
+          <ListingCard listing={listing} onPress={() => openListingResult(listing)} />
+        </View>
+      );
+
+      if (
+        nativeRules.enabled &&
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        listingResults.push(
+          <View key={`search-listings-native-${index}`} style={styles.inlineNativeAd}>
+            <NativeFeedAd showLabel={false} />
+          </View>
+        );
+      }
+    });
+
+    return listingResults;
   };
 
   const renderMarketplaceResults = () => {
@@ -290,14 +322,32 @@ export const SearchScreen = () => {
       );
     }
 
-    return marketplaceItems.map((item) => (
-      <View key={item.id} style={styles.resultCard}>
-        <MarketplaceCard
-          item={item}
-          onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
-        />
-      </View>
-    ));
+    const nativeRules = SCREEN_AD_RULES.search.native;
+    const marketplaceResults: React.ReactElement[] = [];
+    let nativeInserted = 0;
+
+    marketplaceItems.forEach((item, index) => {
+      marketplaceResults.push(
+        <View key={item.id} style={styles.resultCard}>
+          <MarketplaceCard item={item} onPress={() => openMarketplaceResult(item.id)} />
+        </View>
+      );
+
+      if (
+        nativeRules.enabled &&
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        marketplaceResults.push(
+          <View key={`search-market-native-${index}`} style={styles.inlineNativeAd}>
+            <NativeFeedAd showLabel={false} />
+          </View>
+        );
+      }
+    });
+
+    return marketplaceResults;
   };
 
   const shouldShowListings = selectedCategory.type === 'all' || selectedCategory.type === 'listings';
@@ -492,6 +542,10 @@ export const SearchScreen = () => {
             )}
           </View>
         )}
+
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
+        </View>
       </ScrollView>
 
       {/* Filter Modal */}
@@ -728,7 +782,15 @@ const styles = StyleSheet.create({
   resultsWrapper: {
     gap: spacing['2xl'],
   },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.xl,
+  },
   resultCard: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  inlineNativeAd: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
   },

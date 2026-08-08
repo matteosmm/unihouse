@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -16,15 +16,28 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
+import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import { MarketplaceItem } from '../../types';
+import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
+import { LoadingState } from '../../components/LoadingState';
+import { NativeFeedAd } from '../../components/NativeFeedAd';
+import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
 import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
+import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
+type MarketplaceFeedItem = MarketplaceItem | { __nativeAdId: string };
 
 export const MarketplaceScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
+  // A flat bottom of 24 put the add button underneath the floating tab bar.
+  // This clears the bar and the device's gesture inset on every screen size.
+  const fabBottom = useFabOffset();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
@@ -39,21 +52,50 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   // Single card background color
   const cardBackground = colors.primaryMuted;
 
+  const openMarketplaceDetail = async (itemId: string) => {
+    await maybeShowInterstitialAtTransition('marketplace');
+    navigation.navigate('MarketplaceDetail', { itemId });
+  };
+
+  const feedItems = useMemo<MarketplaceFeedItem[]>(() => {
+    const nativeRules = SCREEN_AD_RULES.marketplace.native;
+
+    if (viewMode === 'grid' || !nativeRules.enabled) {
+      return items;
+    }
+
+    const feed: MarketplaceFeedItem[] = [];
+    let nativeInserted = 0;
+
+    items.forEach((item, index) => {
+      feed.push(item);
+
+      if (
+        (index + 1) % nativeRules.interval === 0 &&
+        nativeInserted < nativeRules.maxPerScreen
+      ) {
+        nativeInserted += 1;
+        feed.push({ __nativeAdId: `marketplace-native-${index}` });
+      }
+    });
+
+    return feed;
+  }, [items, viewMode]);
+
   useEffect(() => {
     fetchItems();
     checkUploadPermission();
   }, [filter, searchQuery]);
 
   const checkUploadPermission = async () => {
+    if (!user?.id) return;
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('can_upload_marketplace')
-        .eq('id', user?.id)
-        .single();
-
-      if (error) throw error;
-      setCanUpload(data?.can_upload_marketplace || false);
+      // Goes through the subscription service rather than reading the flag
+      // directly: it sweeps lapsed weekly subscriptions first, so someone whose
+      // K5 ran out loses the upload button here rather than finding out when
+      // the insert is rejected.
+      const access = await getMarketplaceAccess(user.id);
+      setCanUpload(access.canUpload);
     } catch (error) {
       console.error('Error checking permission:', error);
     }
@@ -120,12 +162,14 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   // Render product card for GRID view
   const renderProductCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
     const isNew = isNewItem(item.created_at);
-    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+    // Resolved once; RemoteImage draws its own placeholder when it is null,
+    // so there is no third-party round trip for the no-image case.
+    const imageUri = firstImage(item.images, 'marketplace');
 
     return (
       <TouchableOpacity
         style={[styles.productCard, { backgroundColor: theme.card }]}
-        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        onPress={() => openMarketplaceDetail(item.id)}
         activeOpacity={0.9}
       >
         {/* Image Container with colored background */}
@@ -135,10 +179,11 @@ export const MarketplaceScreen = ({ navigation }: any) => {
               <Text style={styles.newBadgeText}>NEW</Text>
             </View>
           )}
-          <Image
-            source={{ uri: imageUri }}
+          <RemoteImage
+            uri={imageUri}
             style={styles.productImage}
             resizeMode="cover"
+            fallbackIcon="cube-outline"
           />
           {item.sold && (
             <View style={styles.soldOverlay}>
@@ -164,12 +209,14 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   // Render product card for LIST view
   const renderProductListCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
     const isNew = isNewItem(item.created_at);
-    const imageUri = item.images?.[0] || 'https://via.placeholder.com/200x150/E2E8F0/64748B?text=No+Image';
+    // Resolved once; RemoteImage draws its own placeholder when it is null,
+    // so there is no third-party round trip for the no-image case.
+    const imageUri = firstImage(item.images, 'marketplace');
 
     return (
       <TouchableOpacity
         style={[styles.productCardList, { backgroundColor: theme.card }]}
-        onPress={() => navigation.navigate('MarketplaceDetail', { itemId: item.id })}
+        onPress={() => openMarketplaceDetail(item.id)}
         activeOpacity={0.9}
       >
         {/* Image Container with colored background */}
@@ -179,10 +226,11 @@ export const MarketplaceScreen = ({ navigation }: any) => {
               <Text style={styles.newBadgeText}>NEW</Text>
             </View>
           )}
-          <Image
-            source={{ uri: imageUri }}
+          <RemoteImage
+            uri={imageUri}
             style={styles.productImageList}
             resizeMode="cover"
+            fallbackIcon="cube-outline"
           />
           {item.sold && (
             <View style={styles.soldOverlay}>
@@ -300,7 +348,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
         >
           <LinearGradient colors={gradients.secondary} style={styles.bannerGradient}>
             <Ionicons name="lock-closed" size={18} color={colors.white} />
-            <Text style={styles.bannerText}>Request Access to Sell Items</Text>
+            <Text style={styles.bannerText}>Sell your items — K5 a week</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </LinearGradient>
         </TouchableOpacity>
@@ -308,19 +356,37 @@ export const MarketplaceScreen = ({ navigation }: any) => {
 
       {/* Product Grid/List */}
       <FlatList
-        data={items}
-        renderItem={viewMode === 'grid' ? renderProductCard : renderProductListCard}
-        keyExtractor={(item) => item.id}
+        data={feedItems}
+        renderItem={({ item, index }) => {
+          if ('__nativeAdId' in item) {
+            return (
+              <View style={styles.nativeAdContainer}>
+                <NativeFeedAd showLabel={false} />
+              </View>
+            );
+          }
+
+          return viewMode === 'grid'
+            ? renderProductCard({ item, index })
+            : renderProductListCard({ item, index });
+        }}
+        keyExtractor={(item) => ('__nativeAdId' in item ? item.__nativeAdId : item.id)}
         key={viewMode} // Force re-render when view mode changes
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? styles.productRow : undefined}
-        contentContainerStyle={styles.productList}
+        contentContainerStyle={[styles.productList, { paddingBottom: tabBarClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
         }
         ListEmptyComponent={
-          !loading ? (
+          // Placeholders while the first fetch runs, then the empty message.
+          // Returning null during loading left a blank screen that was
+          // indistinguishable from "nothing here" - the user could not tell
+          // whether to wait or to leave.
+          loading ? (
+            <LoadingState shape={viewMode === 'grid' ? 'grid' : 'list'} count={6} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="cart-outline" size={64} color={theme.textSecondary} />
               <Text style={[styles.emptyText, { color: theme.text }]}>No items available</Text>
@@ -328,13 +394,18 @@ export const MarketplaceScreen = ({ navigation }: any) => {
                 Check back later for new listings
               </Text>
             </View>
-          ) : null
+          )
+        }
+        ListFooterComponent={
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
         }
       />
 
       {/* Floating Add Button */}
       <TouchableOpacity
-        style={styles.floatingAddButton}
+        style={[styles.floatingAddButton, { bottom: fabBottom }]}
         onPress={() => {
           if (canUpload) {
             navigation.navigate('AddMarketplaceItem');
@@ -355,6 +426,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing['3xl'],
+  },
+  nativeAdContainer: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
   },
   // Search Section
   searchSection: {
@@ -604,7 +683,7 @@ const styles = StyleSheet.create({
   // Floating Add Button
   floatingAddButton: {
     position: 'absolute',
-    bottom: 24,
+    // The bottom offset comes from useFabOffset at render time.
     right: 24,
     borderRadius: 28,
     overflow: 'hidden',

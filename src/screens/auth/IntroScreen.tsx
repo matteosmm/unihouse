@@ -1,334 +1,292 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ImageBackground, StatusBar, Animated, Easing, TouchableOpacity } from 'react-native';
+﻿import React, { useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ImageBackground,
+  StatusBar,
+  Animated,
+  Easing,
+  TouchableOpacity,
+  Dimensions,
+  Image,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
-import { Button } from '../../components/Button';
-import { colors, spacing, typography, borderRadius, shadows } from '../../theme';
+import { colors, spacing, typography } from '../../theme';
 
-type AuthStackParamList = {
-  Intro: undefined;
-  Login: undefined;
-  Register: undefined;
-};
+const { height } = Dimensions.get('window');
+
+/**
+ * Height of the curved white sheet that overlaps the hero image. Kept to just
+ * over a third of the screen so the building photograph behind it stays the
+ * dominant thing on the screen rather than a strip above a white panel.
+ */
+const SHEET_HEIGHT = Math.max(300, height * 0.36);
 
 export const IntroScreen = () => {
-  const navigation = useNavigation<StackNavigationProp<AuthStackParamList>>();
-  const [showContent, setShowContent] = useState(false);
+  const navigation = useNavigation() as any;
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(50)).current;
-  const buttonFadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
-  const badge1Anim = useRef(new Animated.Value(100)).current;
-  const badge2Anim = useRef(new Animated.Value(100)).current;
-  const badge3Anim = useRef(new Animated.Value(100)).current;
-  const badge1FadeAnim = useRef(new Animated.Value(0)).current;
-  const badge2FadeAnim = useRef(new Animated.Value(0)).current;
-  const badge3FadeAnim = useRef(new Animated.Value(0)).current;
-  const locationAnim = useRef(new Animated.Value(-50)).current;
-  const locationFadeAnim = useRef(new Animated.Value(0)).current;
+  // One driver per stage keeps the choreography readable: the sheet rises,
+  // then the badge pops, then the copy and buttons fade up in sequence.
+  // Started well past the sheet's own height: the sheet grows to fit its
+  // content, so offsetting by exactly SHEET_HEIGHT would leave a sliver of
+  // white showing before the animation runs.
+  const sheetY = useRef(new Animated.Value(SHEET_HEIGHT + 200)).current;
+  const badgeScale = useRef(new Animated.Value(0.4)).current;
+  const badgeOpacity = useRef(new Animated.Value(0)).current;
+  const copyY = useRef(new Animated.Value(24)).current;
+  const copyOpacity = useRef(new Animated.Value(0)).current;
+  const buttonsY = useRef(new Animated.Value(20)).current;
+  const buttonsOpacity = useRef(new Animated.Value(0)).current;
+  const heroScale = useRef(new Animated.Value(1.12)).current;
 
   useEffect(() => {
-    // Delay then animate content in
-    setTimeout(() => {
-      setShowContent(true);
-      
-      // Location badge animation
+    Animated.sequence([
+      // Slow Ken Burns push-in on the hero, running alongside the sheet.
       Animated.parallel([
-        Animated.timing(locationAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
-        }),
-        Animated.timing(locationFadeAnim, {
+        Animated.timing(heroScale, {
           toValue: 1,
-          duration: 600,
+          duration: 5000,
+          easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
-      ]).start();
+        Animated.timing(sheetY, {
+          toValue: 0,
+          duration: 700,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
 
-      // Main content animation with scale
+    Animated.sequence([
+      Animated.delay(420),
       Animated.parallel([
-        Animated.timing(fadeAnim, {
+        Animated.spring(badgeScale, {
           toValue: 1,
-          duration: 800,
+          friction: 5,
+          tension: 90,
           useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
         }),
-        Animated.timing(slideAnim, {
+        Animated.timing(badgeOpacity, {
+          toValue: 1,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(copyY, {
           toValue: 0,
-          duration: 800,
-          useNativeDriver: true,
+          duration: 460,
           easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
         }),
-        Animated.timing(scaleAnim, {
+        Animated.timing(copyOpacity, {
           toValue: 1,
-          duration: 800,
+          duration: 460,
           useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
         }),
-      ]).start(() => {
-        // Staggered badge animations
-        Animated.stagger(150, [
-          Animated.parallel([
-            Animated.timing(badge1Anim, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-              easing: Easing.out(Easing.cubic),
-            }),
-            Animated.timing(badge1FadeAnim, {
-              toValue: 1,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]),
-          Animated.parallel([
-            Animated.timing(badge2Anim, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-              easing: Easing.out(Easing.cubic),
-            }),
-            Animated.timing(badge2FadeAnim, {
-              toValue: 1,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]),
-          Animated.parallel([
-            Animated.timing(badge3Anim, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-              easing: Easing.out(Easing.cubic),
-            }),
-            Animated.timing(badge3FadeAnim, {
-              toValue: 1,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]),
-        ]).start(() => {
-          // Show buttons after badges
-          Animated.timing(buttonFadeAnim, {
-            toValue: 1,
-            duration: 500,
-            useNativeDriver: true,
-          }).start();
-        });
-      });
-    }, 500);
+      ]),
+      Animated.parallel([
+        Animated.timing(buttonsY, {
+          toValue: 0,
+          duration: 420,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(buttonsOpacity, {
+          toValue: 1,
+          duration: 420,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
   }, []);
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-      <ImageBackground
-        source={require('../../../assets/intro-background.jpg')}
-        style={styles.background}
-        resizeMode="cover"
-      >
-        <LinearGradient
-          colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.85)']}
-          locations={[0, 0.5, 1]}
-          style={styles.overlay}
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      {/* Hero. `cover` on a full-screen wrap, so the photograph fills the
+          screen on any aspect ratio instead of letterboxing. The scrim is kept
+          light - just enough to hold the status bar icons and to darken the
+          sky where the sheet meets it - because dimming it further was hiding
+          the building this screen is built around. */}
+      <Animated.View style={[styles.heroWrap, { transform: [{ scale: heroScale }] }]}>
+        <ImageBackground
+          source={require('../../../assets/intro-background.jpg')}
+          style={styles.hero}
+          resizeMode="cover"
         >
-          {/* Location badge */}
-          <View style={styles.topSection}>
-            <Animated.View
-              style={[
-                styles.locationBadge,
-                {
-                  opacity: locationFadeAnim,
-                  transform: [{ translateY: locationAnim }],
-                },
-              ]}
-            >
-              <Text style={styles.locationText}>Zambia</Text>
-            </Animated.View>
+          <LinearGradient
+            colors={['rgba(0,0,0,0.32)', 'rgba(0,0,0,0.02)', 'rgba(0,0,0,0.18)']}
+            style={StyleSheet.absoluteFill}
+          />
+        </ImageBackground>
+      </Animated.View>
+
+      {/* Curved sheet */}
+      <Animated.View style={[styles.sheet, { transform: [{ translateY: sheetY }] }]}>
+        {/* Logo badge straddling the curve */}
+        <Animated.View
+          style={[
+            styles.badge,
+            { opacity: badgeOpacity, transform: [{ scale: badgeScale }] },
+          ]}
+        >
+          <View style={styles.badgeInner}>
+            <Image
+              source={require('../../../assets/icon.png')}
+              style={styles.badgeLogo}
+              resizeMode="cover"
+            />
           </View>
+          <Text style={styles.badgeName}>UNIHOUSE</Text>
+          <Text style={styles.badgeTag}>Student Housing</Text>
+        </Animated.View>
 
-          {/* Main content */}
-          <View style={styles.content}>
-            {showContent && (
-              <>
-                <Animated.View
-                  style={[
-                    styles.textContainer,
-                    {
-                      opacity: fadeAnim,
-                      transform: [
-                        { translateY: slideAnim },
-                        { scale: scaleAnim },
-                      ],
-                    },
-                  ]}
-                >
-                  <Text style={styles.title}>Welcome to</Text>
-                  <Text style={styles.titleHighlight}>UniHouse</Text>
-                  <Text style={styles.subtitle}>
-                    Your trusted student housing platform connecting you with quality accommodations
-                  </Text>
-                </Animated.View>
+        <Animated.View
+          style={{ opacity: copyOpacity, transform: [{ translateY: copyY }], alignItems: 'center' }}
+        >
+          <Text style={styles.title}>WELCOME</Text>
+          <Text style={styles.subtitle}>Find your next space, feel at home</Text>
+          <Text style={styles.subtitle}>Where comfort meets convenience</Text>
+        </Animated.View>
 
-                {/* Feature Badges */}
-                <View style={styles.featuresContainer}>
-                  <Animated.View
-                    style={[
-                      styles.featureBadge,
-                      {
-                        opacity: badge1FadeAnim,
-                        transform: [{ translateY: badge1Anim }],
-                      },
-                    ]}
-                  >
-                    <Text style={styles.featureIcon}>✓</Text>
-                    <Text style={styles.featureText}>Verified Listings</Text>
-                  </Animated.View>
+        <Animated.View
+          style={[
+            styles.buttons,
+            { opacity: buttonsOpacity, transform: [{ translateY: buttonsY }] },
+          ]}
+        >
+          {/* Get Started lives on the load screen, one step back. By the time
+              someone is here they have already tapped it, so this screen is
+              purely the sign in / sign up fork. */}
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate('Login')}
+            activeOpacity={0.88}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryText}>Login</Text>
+          </TouchableOpacity>
 
-                  <Animated.View
-                    style={[
-                      styles.featureBadge,
-                      {
-                        opacity: badge2FadeAnim,
-                        transform: [{ translateY: badge2Anim }],
-                      },
-                    ]}
-                  >
-                    <Text style={styles.featureIcon}>💰</Text>
-                    <Text style={styles.featureText}>Affordable Prices</Text>
-                  </Animated.View>
-
-                  <Animated.View
-                    style={[
-                      styles.featureBadge,
-                      {
-                        opacity: badge3FadeAnim,
-                        transform: [{ translateY: badge3Anim }],
-                      },
-                    ]}
-                  >
-                    <Text style={styles.featureIcon}>👥</Text>
-                    <Text style={styles.featureText}>Student Community</Text>
-                  </Animated.View>
-                </View>
-              </>
-            )}
-
-            <Animated.View style={[styles.buttonsContainer, { opacity: buttonFadeAnim }]}>
-              <Button
-                title="Get Started"
-                onPress={() => navigation.navigate('Register')}
-                variant="white"
-                size="large"
-                fullWidth
-                rounded
-              />
-              
-              <TouchableOpacity
-                style={styles.loginButton}
-                onPress={() => navigation.navigate('Login')}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.loginText}>Login</Text>
-              </TouchableOpacity>
-            </Animated.View>
-          </View>
-        </LinearGradient>
-      </ImageBackground>
+          <TouchableOpacity
+            style={styles.secondaryBtn}
+            onPress={() => navigation.navigate('Register')}
+            activeOpacity={0.88}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryText}>Sign Up</Text>
+          </TouchableOpacity>
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.black,
-  },
-  background: {
-    flex: 1,
-  },
-  overlay: {
-    flex: 1,
-    justifyContent: 'space-between',
-    paddingTop: 60,
+  container: { flex: 1, backgroundColor: colors.primaryDark },
+  heroWrap: { ...StyleSheet.absoluteFillObject },
+  hero: { flex: 1 },
+
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    minHeight: SHEET_HEIGHT,
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 150,
+    borderTopRightRadius: 150,
+    paddingTop: 84,
     paddingBottom: spacing['2xl'],
-    paddingHorizontal: spacing.xl,
-  },
-  topSection: {
-    alignItems: 'flex-start',
-  },
-  locationBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-  },
-  locationText: {
-    color: colors.white,
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  content: {
-    gap: spacing.xl,
-  },
-  textContainer: {
-    gap: spacing.sm,
-  },
-  title: {
-    color: colors.white,
-    fontSize: 40,
-    fontWeight: typography.bold,
-    lineHeight: 48,
-  },
-  titleHighlight: {
-    color: colors.white,
-    fontSize: 40,
-    fontWeight: typography.bold,
-    lineHeight: 48,
-  },
-  subtitle: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: typography.base,
-    marginTop: spacing.sm,
-    lineHeight: 24,
-  },
-  buttonsContainer: {
-    gap: spacing.md,
+    paddingHorizontal: spacing['2xl'],
+    alignItems: 'center',
   },
 
-  loginButton: {
+  badge: {
+    position: 'absolute',
+    top: -46,
     alignItems: 'center',
-    paddingVertical: spacing.md,
   },
-  loginText: {
+  badgeInner: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 4,
+    borderColor: colors.white,
+    // Clip the square app icon into the circular badge.
+    overflow: 'hidden',
+  },
+  badgeLogo: {
+    width: '100%',
+    height: '100%',
+  },
+  badgeName: {
+    marginTop: spacing.sm,
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    letterSpacing: 2,
+    color: colors.black,
+  },
+  badgeTag: {
+    fontSize: 11,
+    letterSpacing: 1,
+    color: colors.gray,
+    marginTop: 2,
+  },
+
+  title: {
+    fontSize: 32,
+    fontWeight: typography.bold,
+    letterSpacing: 3,
+    color: colors.black,
+    marginBottom: spacing.md,
+  },
+  subtitle: {
+    fontSize: typography.sm,
+    color: colors.secondaryText,
+    textAlign: 'center',
+    lineHeight: 21,
+  },
+
+  buttons: {
+    width: '100%',
+    marginTop: spacing.xl,
+    gap: spacing.md,
+  },
+  primaryBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: 999,
+    paddingVertical: 17,
+    alignItems: 'center',
+    shadowColor: colors.primaryDark,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  primaryText: {
     color: colors.white,
     fontSize: typography.base,
-    fontWeight: typography.semibold,
+    fontWeight: typography.bold,
   },
-  featuresContainer: {
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  featureBadge: {
-    flexDirection: 'row',
+  secondaryBtn: {
+    backgroundColor: colors.white,
+    borderRadius: 999,
+    paddingVertical: 16,
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: borderRadius.xl,
-    gap: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.lightGray,
   },
-  featureIcon: {
-    fontSize: 20,
-  },
-  featureText: {
-    color: colors.white,
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
+  secondaryText: {
+    color: colors.black,
+    fontSize: typography.base,
+    fontWeight: typography.bold,
   },
 });

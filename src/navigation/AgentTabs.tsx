@@ -3,6 +3,7 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { AgentDashboardScreen } from '../screens/agent/AgentDashboardScreen';
 import { AgentManageListingsScreen } from '../screens/agent/AgentManageListingsScreen';
 import { AgentMarketplaceScreen } from '../screens/agent/AgentMarketplaceScreen';
@@ -10,6 +11,7 @@ import { AgentAdvertisementsScreen } from '../screens/agent/AgentAdvertisementsS
 import { AgentChatsScreen } from '../screens/agent/AgentChatsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useTheme } from '../context/ThemeContext';
+import { useFabOffset } from '../hooks/useTabBarClearance';
 import { colors, spacing, borderRadius, shadows } from '../theme';
 
 const Tab = createBottomTabNavigator();
@@ -65,18 +67,46 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
   );
 };
 
+/**
+ * Floating shortcut to the boarding-house map. Sits above the floating tab
+ * bar so it never overlaps it, and is rendered once here so it appears on
+ * every agent tab.
+ */
+const MapFab = () => {
+  const navigation = useNavigation() as any;
+
+  // Lowest button in the floating stack. Screens that add their own FAB use
+  // useFabOffset(1) so the two never land on top of each other.
+  const bottom = useFabOffset(0);
+
+  return (
+    <TouchableOpacity
+      style={[styles.fab, { bottom }, shadows.float]}
+      onPress={() => navigation.navigate('BoardingHouseMap', {})}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel="Open boarding house map"
+    >
+      <Ionicons name="map" size={24} color={colors.white} />
+    </TouchableOpacity>
+  );
+};
+
 export const AgentTabs = () => {
   const { theme } = useTheme();
 
   return (
-    <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} sceneContainerStyle={{ backgroundColor: theme.background }} screenOptions={{ headerShown: false }}>
-      <Tab.Screen name="AgentDashboard" component={AgentDashboardScreen} />
-      <Tab.Screen name="AgentChats" component={AgentChatsScreen} />
-      <Tab.Screen name="AgentListings" component={AgentManageListingsScreen} />
-      <Tab.Screen name="AgentMarketplace" component={AgentMarketplaceScreen} />
-      <Tab.Screen name="AgentAdvertisements" component={AgentAdvertisementsScreen} />
-      <Tab.Screen name="AgentProfile" component={ProfileScreen} />
-    </Tab.Navigator>
+    <View style={{ flex: 1 }}>
+      <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} sceneContainerStyle={{ backgroundColor: theme.background }} screenOptions={{ headerShown: false }}>
+        <Tab.Screen name="AgentDashboard" component={AgentDashboardScreen} />
+        <Tab.Screen name="AgentChats" component={AgentChatsScreen} />
+        <Tab.Screen name="AgentListings" component={AgentManageListingsScreen} />
+        <Tab.Screen name="AgentMarketplace" component={AgentMarketplaceScreen} />
+        <Tab.Screen name="AgentAdvertisements" component={AgentAdvertisementsScreen} />
+        <Tab.Screen name="AgentProfile" component={ProfileScreen} />
+      </Tab.Navigator>
+      <MapFab />
+    </View>
   );
 };
 
@@ -107,5 +137,15 @@ const styles = StyleSheet.create({
   },
   tabButtonActive: { 
     transform: [{ scale: 1.05 }] 
+  },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
   },
 });

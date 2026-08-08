@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -24,15 +23,23 @@ import {
   SupportMessage,
 } from '../../services/supportChatService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 
 export const AgentSupportChatScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard(undefined, { insetHandledByParent: true });
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const flatListRef = useRef<FlatList<SupportMessage>>(null);
+  const flatListRef = useRef<any>(null);
 
   const conversationId = user?.id;
 
@@ -130,11 +137,14 @@ export const AgentSupportChatScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={theme.background}>
       <KeyboardAvoidingView
-        style={[styles.container, { backgroundColor: theme.background }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        style={[
+          styles.container,
+          { backgroundColor: theme.background, paddingBottom: keyboardOffset },
+        ]}
+        behavior={kbBehavior}
+        keyboardVerticalOffset={kbOffset}
       >
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
@@ -168,7 +178,7 @@ export const AgentSupportChatScreen = ({ navigation }: any) => {
           />
         )}
 
-        <View style={[styles.inputContainer, { backgroundColor: theme.card }]}
+        <View style={[styles.inputContainer, { backgroundColor: theme.card, paddingBottom: spacing.md + inputBottomPadding }]}
         >
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.surface }]}
@@ -192,7 +202,7 @@ export const AgentSupportChatScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -319,3 +329,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderGray,
   },
 });
+
+

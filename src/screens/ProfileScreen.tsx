@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+﻿import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,8 +18,10 @@ import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTabBarClearance } from '../hooks/useTabBarClearance';
 
 export const ProfileScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user, signOut } = useAuth();
   const { isDarkMode, toggleTheme, theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -123,7 +125,8 @@ export const ProfileScreen = ({ navigation }: any) => {
   const roleBadge = useMemo(() => {
     if (!user) return null;
     if (user.role === 'admin') return { label: 'Admin', color: colors.warning };
-    if (user.role === 'agent') return { label: 'Agent', color: colors.secondary };
+    if (user.role === 'minister') return { label: 'Minister', color: colors.secondary };
+    if (user.role === 'agent') return { label: 'BH Assistance', color: colors.secondary };
     return { label: 'Student', color: colors.primary };
   }, [user]);
 
@@ -148,7 +151,7 @@ export const ProfileScreen = ({ navigation }: any) => {
       <ScrollView 
         style={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: tabBarClearance }}
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card }]}>
@@ -249,6 +252,11 @@ export const ProfileScreen = ({ navigation }: any) => {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>My Activity</Text>
             <View style={[styles.menuContainer, { backgroundColor: theme.card }]}>
               <MenuItem
+                icon="bookmark-outline"
+                title="My Reservations"
+                onPress={() => navigation.navigate('MyReservations')}
+              />
+              <MenuItem
                 icon="calendar-outline"
                 title="My Bookings"
                 onPress={() => navigation.navigate('MyBookings')}
@@ -262,6 +270,11 @@ export const ProfileScreen = ({ navigation }: any) => {
                 icon="heart-outline"
                 title="Favorites"
                 onPress={() => navigation.navigate('Favorites')}
+              />
+              <MenuItem
+                icon="alert-circle-outline"
+                title="My Complaints"
+                onPress={() => navigation.navigate('MyComplaints')}
               />
               <MenuItem
                 icon="cart-outline"
@@ -280,6 +293,12 @@ export const ProfileScreen = ({ navigation }: any) => {
                 icon="chatbubbles-outline"
                 title="Support Chat"
                 onPress={() => navigation.navigate('StudentSupportChat')}
+              />
+            ) : user?.role === 'minister' ? (
+              <MenuItem
+                icon="chatbox-ellipses-outline"
+                title="Student Complaints"
+                onPress={() => navigation.navigate('ManageComplaints')}
               />
             ) : (
               <>

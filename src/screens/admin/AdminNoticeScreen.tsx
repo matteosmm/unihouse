@@ -18,6 +18,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { sendNoticeToAllStudents } from '../../services/noticeService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminNoticeScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -66,12 +67,13 @@ export const AdminNoticeScreen = ({ navigation }: any) => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <LinearGradient colors={gradients.primary} style={styles.header}>
+    <AdminScreenLayout backgroundColor={theme.background}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+        <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} color={colors.white} />
@@ -149,8 +151,9 @@ export const AdminNoticeScreen = ({ navigation }: any) => {
             </Text>
           )}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </AdminScreenLayout>
   );
 };
 

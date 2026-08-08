@@ -21,6 +21,7 @@ import { fetchAllAgentPayments } from '../../services/agentBillingService';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { colors, typography, spacing, gradients } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface PaymentRecord {
   id: string;
@@ -224,11 +225,11 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
             status: mapAgentAdminStatus(p.status),
             rawStatus: p.status,
             created_at: p.created_at || p.submitted_at,
-            typeLabel: 'Agent subscription',
+            typeLabel: 'BH Assistance subscription',
             phone: p.users?.phone ?? undefined,
             proofUrl: p.proof_url ?? undefined,
             users: {
-              full_name: p.users?.full_name ?? 'Agent',
+              full_name: p.users?.full_name ?? 'BH Assistance',
               email: p.users?.email ?? 'N/A',
             },
             invoiceDueAt: p.invoices?.due_at ?? null,
@@ -264,7 +265,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   const ensureAgentInvoice = async (payment: AdminPaymentItem) => {
     const agentId = payment.raw?.agent_id;
     if (!agentId) {
-      throw new Error('Missing agent information for this payment');
+      throw new Error('Missing BH Assistance information for this payment');
     }
 
     const plan = payment.invoicePlan ?? payment.raw?.plan ?? 'weekly';
@@ -521,7 +522,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -629,7 +630,7 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
           <Text style={styles.imageModalHint}>Pinch to zoom • Tap X to close</Text>
         </View>
       </Modal>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -878,3 +879,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
 });
+
+
+

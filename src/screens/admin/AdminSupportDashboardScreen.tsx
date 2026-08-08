@@ -20,6 +20,7 @@ import {
   SupportConversationSummary,
 } from '../../services/supportChatService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminSupportDashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -258,3 +259,5 @@ const styles = StyleSheet.create({
   },
   footerRight: {},
 });
+
+

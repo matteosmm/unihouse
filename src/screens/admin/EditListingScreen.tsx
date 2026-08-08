@@ -20,6 +20,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface ListingImageItem {
   uri: string;
@@ -44,7 +45,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'Both'>('Both');
+  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both'>('Both');
   const [images, setImages] = useState<ListingImageItem[]>([]);
   const [uploadingImages, setUploadingImages] = useState(false);
 
@@ -84,7 +85,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
     setTotalRooms(String(data.total_rooms));
     setAmenities(data.amenities?.join(', ') || '');
     setPhoneNumbers(data.phone_numbers?.join(', ') || '');
-    setUniversity(data.university_proximity);
+    setUniversity((data.university_proximity as 'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both') ?? 'Both');
     setImages((data.images || []).map((uri) => ({ uri, isLocal: false })));
   };
 
@@ -184,7 +185,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -280,6 +281,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
               <Picker.Item label="All Campuses" value="Both" />
               <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
               <Picker.Item label="Northrise University" value="Northrise" />
+              <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" />
               <Picker.Item label="Ndola Campus" value="Ndola" />
             </Picker>
           </View>
@@ -339,7 +341,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -468,3 +470,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing['3xl'],
   },
 });
+
+
+

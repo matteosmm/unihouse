@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { View, TextInput, Text, StyleSheet, TextInputProps, TouchableOpacity } from 'react-native';
+import { View, TextInput, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { colors, typography, spacing, borderRadius } from '../theme';
 
-interface InputProps extends TextInputProps {
+interface InputProps {
   label?: string;
   error?: string;
   icon?: keyof typeof Ionicons.glyphMap;
@@ -15,8 +15,10 @@ interface InputProps extends TextInputProps {
   onChangeText?: (text: string) => void;
   multiline?: boolean;
   numberOfLines?: number;
+  placeholderTextColor?: string;
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad' | 'decimal-pad' | 'number-pad';
   style?: any;
+  [key: string]: any;
 }
 
 export const Input: React.FC<InputProps> = ({
