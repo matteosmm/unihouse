@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useState, useContext, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 import { User, UserRole } from '../types';
@@ -663,24 +663,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await AsyncStorage.removeItem('logged_in_user_id');
   };
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        showWelcomeModal,
-        setShowWelcomeModal,
-        signIn,
-        signUp,
-        signOut,
-        updateProfile,
-        refreshUserProfile,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  // Memoised on the state it actually exposes. An inline literal here was a
+  // fresh context value on every provider render, and this provider wraps the
+  // entire app - so anything that re-rendered it re-rendered every screen
+  // reading useAuth, which is almost all of them.
+  //
+  // The functions are intentionally left out of the dependency list: they are
+  // redeclared each render, so including them would defeat the memo entirely,
+  // and callers only ever invoke them - none compares their identity.
+  const value = useMemo(
+    () => ({
+      user,
+      session,
+      loading,
+      showWelcomeModal,
+      setShowWelcomeModal,
+      signIn,
+      signUp,
+      signOut,
+      updateProfile,
+      refreshUserProfile,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, session, loading, showWelcomeModal]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

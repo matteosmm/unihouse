@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -55,6 +55,112 @@ interface HomeAd {
   status: string;
   created_at: string;
 }
+
+/**
+ * A single horizontal listing card.
+ *
+ * Hoisted out of HomeScreen and memoised. It used to be a function declared
+ * inside the component, so every render rebuilt all twenty cards - twenty
+ * remote images, eighty absolutely-positioned overlay pills and their shadows.
+ * The screen re-renders on any notification arriving, on a tab focus, on a
+ * category tap; on a mid-range phone that is what the scrolling lag was, and
+ * repeatedly re-decoding the same images is what eventually exhausted memory.
+ *
+ * `onPress` is passed pre-bound from a useCallback so the memo actually holds.
+ */
+const HomeListingCard = React.memo(
+  ({
+    item,
+    badgeIcon,
+    badgeText,
+    cardBackground,
+    textColor,
+    subTextColor,
+    onPress,
+  }: {
+    item: Listing;
+    badgeIcon: 'star' | 'flame';
+    badgeText: string;
+    cardBackground: string;
+    textColor: string;
+    subTextColor: string;
+    onPress: (listing: Listing) => void;
+  }) => {
+    const availableRooms = Math.max(0, item.available_rooms ?? 0);
+    const totalRooms = Math.max(1, item.total_rooms ?? 1);
+    const propertyType = item.type ? item.type.replace(/_/g, ' ') : 'property';
+    const proximity = item.university_proximity || 'Campus area';
+
+    return (
+      <TouchableOpacity
+        style={[styles.listingCardHorizontal, { backgroundColor: cardBackground }]}
+        onPress={() => onPress(item)}
+        activeOpacity={0.9}
+      >
+        <View style={styles.cardImageContainerHorizontal}>
+          <Image
+            source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
+            style={styles.cardImage}
+            resizeMode="cover"
+            // Android decodes remote images at full resolution by default. These
+            // cards are 320pt wide; a 3000px photo behind one costs ~36MB of
+            // bitmap. "resize" makes Fresco downsample at decode time, which is
+            // the difference between scrolling and an out-of-memory kill.
+            resizeMethod="resize"
+            fadeDuration={0}
+          />
+
+          {/* Availability tick, top-left */}
+          {item.available && (
+            <View style={styles.cardVerified}>
+              <Ionicons name="checkmark" size={12} color={colors.white} />
+            </View>
+          )}
+
+          {/* Price pill, top-right */}
+          <View style={styles.cardPricePill}>
+            <Text style={styles.cardPricePillText} numberOfLines={1}>
+              K{item.price?.toLocaleString() || '0'}
+              <Text style={styles.cardPricePillUnit}> / Month</Text>
+            </Text>
+          </View>
+
+          {/* Highlight pill, bottom-left */}
+          <View style={styles.cardRatingPill}>
+            <Ionicons name={badgeIcon} size={11} color="#F59E0B" />
+            <Text style={styles.cardRatingPillText}>{badgeText}</Text>
+          </View>
+
+          {/* Rooms free, bottom-right */}
+          <View style={styles.cardRoomsPill}>
+            <Ionicons name="bed" size={11} color={colors.primary} />
+            <Text style={styles.cardRoomsPillText}>
+              {availableRooms}/{totalRooms}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.cardContentNew}>
+          <Text style={[styles.cardTitle, { color: textColor }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+
+          <View style={styles.cardLocationRow}>
+            <Ionicons name="location-outline" size={13} color={colors.gray} />
+            <Text style={[styles.cardLocation, { color: subTextColor }]} numberOfLines={1}>
+              {item.location}
+            </Text>
+          </View>
+
+          <Text style={[styles.cardMetaLine, { color: subTextColor }]} numberOfLines={1}>
+            {propertyType} Â· near {proximity}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+);
+HomeListingCard.displayName = 'HomeListingCard';
 
 export const HomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -171,82 +277,31 @@ export const HomeScreen = ({ navigation }: any) => {
     { id: 'room', name: 'Room', icon: 'bed' },
   ];
 
+  // Stable across renders, so HomeListingCard's memo is not defeated by a
+  // fresh onPress on every pass.
+  const openListing = useCallback(
+    (listing: Listing) => navigation.navigate('ListingDetail', { listing }),
+    [navigation]
+  );
+
+  const cardBackground = isDarkMode ? theme.card : colors.white;
+
   const renderHomeListingCard = (
     item: Listing,
     badgeIcon: 'star' | 'flame',
     badgeText: string
-  ) => {
-    const availableRooms = Math.max(0, item.available_rooms ?? 0);
-    const totalRooms = Math.max(1, item.total_rooms ?? 1);
-    const propertyType = item.type ? item.type.replace(/_/g, ' ') : 'property';
-    const proximity = item.university_proximity || 'Campus area';
-
-    return (
-      <TouchableOpacity
-        key={`${badgeText.toLowerCase()}-${item.id}`}
-        style={[
-          styles.listingCardHorizontal,
-          { backgroundColor: isDarkMode ? theme.card : colors.white },
-        ]}
-        onPress={() => navigation.navigate('ListingDetail', { listing: item })}
-        activeOpacity={0.9}
-      >
-        <View style={styles.cardImageContainerHorizontal}>
-          <Image
-            source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
-            style={styles.cardImage}
-            resizeMode="cover"
-          />
-
-          {/* Availability tick, top-left */}
-          {item.available && (
-            <View style={styles.cardVerified}>
-              <Ionicons name="checkmark" size={12} color={colors.white} />
-            </View>
-          )}
-
-          {/* Price pill, top-right */}
-          <View style={styles.cardPricePill}>
-            <Text style={styles.cardPricePillText} numberOfLines={1}>
-              K{item.price?.toLocaleString() || '0'}
-              <Text style={styles.cardPricePillUnit}> / Month</Text>
-            </Text>
-          </View>
-
-          {/* Highlight pill, bottom-left */}
-          <View style={styles.cardRatingPill}>
-            <Ionicons name={badgeIcon} size={11} color="#F59E0B" />
-            <Text style={styles.cardRatingPillText}>{badgeText}</Text>
-          </View>
-
-          {/* Rooms free, bottom-right */}
-          <View style={styles.cardRoomsPill}>
-            <Ionicons name="bed" size={11} color={colors.primary} />
-            <Text style={styles.cardRoomsPillText}>
-              {availableRooms}/{totalRooms}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.cardContentNew}>
-          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-            {item.title}
-          </Text>
-
-          <View style={styles.cardLocationRow}>
-            <Ionicons name="location-outline" size={13} color={colors.gray} />
-            <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-              {item.location}
-            </Text>
-          </View>
-
-          <Text style={[styles.cardMetaLine, { color: theme.textSecondary }]} numberOfLines={1}>
-            {propertyType} · near {proximity}
-          </Text>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  ) => (
+    <HomeListingCard
+      key={`${badgeText.toLowerCase()}-${item.id}`}
+      item={item}
+      badgeIcon={badgeIcon}
+      badgeText={badgeText}
+      cardBackground={cardBackground}
+      textColor={theme.text}
+      subTextColor={theme.textSecondary}
+      onPress={openListing}
+    />
+  );
 
   const [selectedCategory, setSelectedCategory] = useState('all');
 
@@ -410,9 +465,10 @@ export const HomeScreen = ({ navigation }: any) => {
               ))}
             </ScrollView>
           ) : (
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={false} 
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
               contentContainerStyle={styles.listingsScrollContainer}
             >
               {popularListings.map((item) => renderHomeListingCard(item, 'flame', 'Popular'))}
@@ -476,6 +532,7 @@ export const HomeScreen = ({ navigation }: any) => {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
               contentContainerStyle={styles.listingsScrollContainer}
             >
               {listings.map((item) => renderHomeListingCard(item, 'star', 'Featured'))}
@@ -494,7 +551,14 @@ export const HomeScreen = ({ navigation }: any) => {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.noticesScroll}>
               {notices.map((notice) => (
                 <TouchableOpacity key={notice.id} style={[styles.noticeCard, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.card]} onPress={() => handleNoticePress(notice)} activeOpacity={0.9}>
-                  {notice.image_url && <Image source={{ uri: notice.image_url }} style={styles.noticeImage} />}
+                  {notice.image_url && (
+                    <Image
+                      source={{ uri: notice.image_url }}
+                      style={styles.noticeImage}
+                      resizeMode="cover"
+                      resizeMethod="resize"
+                    />
+                  )}
                   <View style={styles.noticeContent}>
                     <Text style={[styles.noticeTitle, { color: theme.text }]} numberOfLines={2}>{notice.title}</Text>
                     <Text style={[styles.noticeText, { color: theme.textSecondary }]} numberOfLines={2}>{notice.content}</Text>
@@ -518,7 +582,12 @@ export const HomeScreen = ({ navigation }: any) => {
             ) : (
               homeAds.map((ad) => (
                 <TouchableOpacity key={ad.id} style={[styles.adCard, shadows.lg]} onPress={() => handleAdPress(ad)} activeOpacity={0.95}>
-                  <Image source={{ uri: ad.media_url }} style={styles.adImage} />
+                  <Image
+                    source={{ uri: ad.media_url }}
+                    style={styles.adImage}
+                    resizeMode="cover"
+                    resizeMethod="resize"
+                  />
                   <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.adOverlay}>
                     <Text style={styles.adTitle} numberOfLines={2}>{ad.title}</Text>
                     {ad.description && <Text style={styles.adDescription} numberOfLines={1}>{ad.description}</Text>}
@@ -540,7 +609,7 @@ export const HomeScreen = ({ navigation }: any) => {
             </View>
             <View style={styles.advertiseText}>
               <Text style={[styles.advertiseTitle, { color: colors.primary }]}>Advertise Your Business</Text>
-              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students • FREE</Text>
+              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students â€¢ FREE</Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={colors.primary} />
           </TouchableOpacity>
@@ -552,7 +621,7 @@ export const HomeScreen = ({ navigation }: any) => {
               </View>
               <View style={styles.becomeAgentText}>
                 <Text style={styles.becomeAgentTitle}>Become a BH Assistance</Text>
-                <Text style={styles.becomeAgentSubtitle}>List properties & earn • FREE</Text>
+                <Text style={styles.becomeAgentSubtitle}>List properties & earn â€¢ FREE</Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={colors.white} />
             </LinearGradient>

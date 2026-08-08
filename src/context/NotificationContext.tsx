@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+﻿import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../config/supabase';
 import { useAuth } from './AuthContext';
 import { updateBadgeCount } from '../services/pushNotificationService';
@@ -56,7 +56,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [user?.id]);
 
-  const markAsRead = async (notificationId: string) => {
+  const markAsRead = useCallback(async (notificationId: string) => {
     try {
       // Update database
       const { error } = await supabase
@@ -82,9 +82,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (error) {
       console.error('Error marking notification as read:', error);
     }
-  };
+  }, [user?.id]);
 
-  const markAllAsRead = async () => {
+  const markAllAsRead = useCallback(async () => {
     if (!user?.id) return;
 
     try {
@@ -109,9 +109,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (error) {
       console.error('Error marking all notifications as read:', error);
     }
-  };
+  }, [user?.id]);
 
-  const deleteNotification = async (notificationId: string) => {
+  const deleteNotification = useCallback(async (notificationId: string) => {
     try {
       // Delete from database
       const { error } = await supabase
@@ -131,7 +131,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (error) {
       console.error('Error deleting notification:', error);
     }
-  };
+  }, [user?.id]);
 
   // Setup real-time subscription
   useEffect(() => {
@@ -195,15 +195,30 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [unreadCount, user?.id]);
 
-  const value: NotificationContextType = {
-    notifications,
-    unreadCount,
-    loading,
-    refreshNotifications: fetchNotifications,
-    markAsRead,
-    markAllAsRead,
-    deleteNotification,
-  };
+  // Memoised. A fresh object here gives every consumer a new context value on
+  // every provider render, so a realtime notification arriving re-rendered
+  // each screen reading this - including the student home screen, which then
+  // rebuilt twenty image cards for a badge number it may not even show.
+  const value: NotificationContextType = useMemo(
+    () => ({
+      notifications,
+      unreadCount,
+      loading,
+      refreshNotifications: fetchNotifications,
+      markAsRead,
+      markAllAsRead,
+      deleteNotification,
+    }),
+    [
+      notifications,
+      unreadCount,
+      loading,
+      fetchNotifications,
+      markAsRead,
+      markAllAsRead,
+      deleteNotification,
+    ]
+  );
 
   return (
     <NotificationContext.Provider value={value}>
