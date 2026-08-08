@@ -1,4 +1,4 @@
--- ============================================================
+﻿-- ============================================================
 -- RESERVATION PAYMENTS, SPLIT LEDGER, GATING, RATINGS
 -- ============================================================
 --
@@ -21,7 +21,7 @@
 --
 -- MONEY
 --   Amounts are stored in NGWEE (integer minor units), never floats.
---   K250.00 = 25000. Storing money as DECIMAL/float invites rounding drift
+--   K10.00 = 1000. Storing money as DECIMAL/float invites rounding drift
 --   in a split; integers cannot drift.
 --
 -- ============================================================
@@ -30,7 +30,7 @@
 
 CREATE TABLE IF NOT EXISTS public.reservation_settings (
   id                     SMALLINT PRIMARY KEY DEFAULT 1,
-  reservation_fee_ngwee  INTEGER NOT NULL DEFAULT 25000,  -- K250.00
+  reservation_fee_ngwee  INTEGER NOT NULL DEFAULT 1000,   -- K10.00 to reserve
   platform_fee_ngwee     INTEGER NOT NULL DEFAULT 1000,   -- K10.00
   currency               TEXT    NOT NULL DEFAULT 'ZMW',
   updated_at             TIMESTAMPTZ DEFAULT NOW(),

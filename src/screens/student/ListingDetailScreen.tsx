@@ -26,7 +26,7 @@ import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { resolvePaywallForBooking, ResolvedPaywallSettings } from '../../services/agentPaywallService';
-import { getReservationForListing } from '../../services/reservationService';
+import { getReservationForListing, getReservationFee } from '../../services/reservationService';
 import { checkChatExists, createChat, getOrCreateChat } from '../../services/chatService';
 
 const { width, height } = Dimensions.get('window');
@@ -51,6 +51,10 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
   // Drives whether contact and calling are unlocked on this screen. The
   // database enforces the same rule, so this only controls presentation.
   const [hasPaidReservation, setHasPaidReservation] = useState(false);
+  // Kwacha, because the legacy bookings table stores a plain number. The
+  // authority is reservation_settings; 10 is only the value shown before the
+  // fetch lands.
+  const [reservationFeeKwacha, setReservationFeeKwacha] = useState(10);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const flatListRef = useRef<any>(null);
   const galleryFlatListRef = useRef<any>(null);
@@ -96,6 +100,11 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
     };
 
     void loadReservationState();
+
+    // Stored in ngwee; this screen's legacy booking row wants kwacha.
+    getReservationFee()
+      .then((ngwee) => setReservationFeeKwacha(Math.round(ngwee / 100)))
+      .catch(() => {});
 
     loadAgent();
   }, [listing.owner_id]);
@@ -150,7 +159,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           notes,
           status: 'pending',
           payment_status: 'unpaid',
-          reservation_fee: 250,
+          reservation_fee: reservationFeeKwacha,
           payment_deadline: paymentDeadline.toISOString(),
         })
         .select()
@@ -177,7 +186,10 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       try {
         const resolved = await resolvePaywallForBooking(bookingData.id);
         setPaywall(resolved);
-        const fee = resolved?.reservationFee ?? 250;
+        // The live figure, not the per-agent paywall's older number: the
+        // reservation fee is a single platform-wide K10 now, and this booking
+        // row has to agree with what the payment screen will actually charge.
+        const fee = reservationFeeKwacha;
         await supabase
           .from('bookings')
           .update({ 
@@ -186,7 +198,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           .eq('id', bookingData.id);
         Alert.alert(
           'Booking Created! ðŸŽ‰',
-          `Please pay the reservation fee of K${fee} within ${resolved?.instructions ? 'the instructed timeframe' : '3 days'} to secure your booking. ${newAvailableRooms} room(s) remaining.`,
+          `Reserve it for ZMW ${fee} to unlock the location and contact details. The rest is paid to the BH Assistance directly. ${newAvailableRooms} room(s) remaining.`,
           [
             {
               text: 'Pay Later',

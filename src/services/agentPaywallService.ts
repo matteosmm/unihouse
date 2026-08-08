@@ -1,4 +1,4 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 
 export interface AgentPaywallSettings {
   agent_id: string;
@@ -21,7 +21,12 @@ export interface ResolvedPaywallSettings {
   source: 'agent' | 'admin_default';
 }
 
-export const DEFAULT_RESERVATION_FEE = 250;
+/**
+ * Fallback only. The live figure is reservation_settings.reservation_fee_ngwee,
+ * read through getReservationFee(). Kwacha here, not ngwee - this older service
+ * predates the ngwee convention and its column is a plain number.
+ */
+export const DEFAULT_RESERVATION_FEE = 10;
 export const DEFAULT_ACCEPTED_METHODS = ['MTN Money', 'Airtel Money'];
 export const DEFAULT_INSTRUCTIONS =
   'Send the reservation fee to the mobile money number above and upload your payment proof.';

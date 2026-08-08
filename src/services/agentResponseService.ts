@@ -1,9 +1,9 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 
 /**
  * The two-hour response window on paid reservations.
  *
- * A student pays K250 and the BH Assistance goes quiet. The database decides
+ * A student reserves a listing and the BH Assistance goes quiet. The database decides
  * who may see this list and who may open a staff chat - see
  * SETUP_AGENT_RESPONSE_SLA.sql. Nothing here can widen that.
  */
