@@ -273,7 +273,6 @@ export const HomeScreen = ({ navigation }: any) => {
   return (
     <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <UpdateBanner />
       
       {/* Header Section */}
       <View style={[styles.headerContainer, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>

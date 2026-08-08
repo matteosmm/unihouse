@@ -254,49 +254,156 @@ export const ListingsScreen = ({ navigation, route }: any) => {
       {/* Filter Modal */}
       <Modal visible={showFilters} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.border }]}>
-              <TouchableOpacity onPress={() => setShowFilters(false)}>
-                <Ionicons name="chevron-back" size={24} color={theme.text} />
+          <View style={[styles.modalContent, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+            {/* Modal Handle */}
+            <View style={styles.modalHandle}>
+              <View style={[styles.modalHandleBar, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.2)' }]} />
+            </View>
+
+            <View style={[styles.modalHeader, { borderBottomColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}>
+              <View style={styles.modalHeaderLeft}>
+                <View style={[styles.modalIconContainer, { backgroundColor: colors.primary + '15' }]}>
+                  <Ionicons name="options" size={20} color={colors.primary} />
+                </View>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Filters</Text>
+              </View>
+              <TouchableOpacity 
+                onPress={() => setShowFilters(false)}
+                style={[styles.closeButton, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}
+              >
+                <Ionicons name="close" size={20} color={theme.text} />
               </TouchableOpacity>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Filters</Text>
-              <View style={{ width: 24 }} />
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <View style={styles.filterSection}>
-                <Text style={[styles.filterLabel, { color: theme.text }]}>Bedrooms</Text>
+              {/* Bedrooms Filter */}
+              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
+                <View style={styles.filterHeader}>
+                  <Ionicons name="bed-outline" size={20} color={colors.primary} />
+                  <Text style={[styles.filterLabel, { color: theme.text }]}>Bedrooms</Text>
+                </View>
                 <View style={styles.pillRow}>
-                  {bedroomOptions.map((opt) => renderPillButton(opt, selectedBedrooms === opt, () => setSelectedBedrooms(opt), `bed-${opt}`))}
+                  {bedroomOptions.map((opt) => (
+                    <TouchableOpacity
+                      key={`bed-${opt}`}
+                      style={[
+                        styles.pillButton,
+                        selectedBedrooms === opt && styles.pillButtonActive,
+                        { 
+                          backgroundColor: selectedBedrooms === opt ? colors.primary : isDarkMode ? theme.background : colors.white,
+                          borderColor: selectedBedrooms === opt ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                        }
+                      ]}
+                      onPress={() => setSelectedBedrooms(opt)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[
+                        styles.pillButtonText,
+                        { color: selectedBedrooms === opt ? colors.white : theme.text }
+                      ]}>
+                        {opt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               </View>
 
-              <View style={styles.filterSection}>
-                <Text style={[styles.filterLabel, { color: theme.text }]}>Bathrooms</Text>
+              {/* Bathrooms Filter */}
+              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
+                <View style={styles.filterHeader}>
+                  <Ionicons name="water-outline" size={20} color={colors.primary} />
+                  <Text style={[styles.filterLabel, { color: theme.text }]}>Bathrooms</Text>
+                </View>
                 <View style={styles.pillRow}>
-                  {bathroomOptions.map((opt) => renderPillButton(opt, selectedBathrooms === opt, () => setSelectedBathrooms(opt), `bath-${opt}`))}
+                  {bathroomOptions.map((opt) => (
+                    <TouchableOpacity
+                      key={`bath-${opt}`}
+                      style={[
+                        styles.pillButton,
+                        selectedBathrooms === opt && styles.pillButtonActive,
+                        { 
+                          backgroundColor: selectedBathrooms === opt ? colors.primary : isDarkMode ? theme.background : colors.white,
+                          borderColor: selectedBathrooms === opt ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                        }
+                      ]}
+                      onPress={() => setSelectedBathrooms(opt)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[
+                        styles.pillButtonText,
+                        { color: selectedBathrooms === opt ? colors.white : theme.text }
+                      ]}>
+                        {opt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               </View>
 
-              <View style={styles.filterSection}>
-                <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.pillRow}>
-                    {renderPillButton('Any', !activeUniversity, () => setActiveUniversity(null), 'campus-any')}
-                    {UNIVERSITY_OPTIONS.map((uni) =>
-                      renderPillButton(uni.label, activeUniversity === uni.value, () => setActiveUniversity(uni.value), `campus-${uni.value}`)
-                    )}
-                  </View>
-                </ScrollView>
+              {/* Campus Filter */}
+              <View style={[styles.filterSection, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F8F9FA', borderRadius: borderRadius.xl, padding: spacing.md }]}>
+                <View style={styles.filterHeader}>
+                  <Ionicons name="school-outline" size={20} color={colors.primary} />
+                  <Text style={[styles.filterLabel, { color: theme.text }]}>Campus</Text>
+                </View>
+                <View style={styles.campusGrid}>
+                  <TouchableOpacity
+                    key="campus-any"
+                    style={[
+                      styles.campusCard,
+                      !activeUniversity && styles.campusCardActive,
+                      { 
+                        backgroundColor: !activeUniversity ? colors.primary : isDarkMode ? theme.background : colors.white,
+                        borderColor: !activeUniversity ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                      }
+                    ]}
+                    onPress={() => setActiveUniversity(null)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="apps" size={18} color={!activeUniversity ? colors.white : theme.text} />
+                    <Text style={[
+                      styles.campusCardText,
+                      { color: !activeUniversity ? colors.white : theme.text }
+                    ]}>
+                      All
+                    </Text>
+                  </TouchableOpacity>
+                  {UNIVERSITY_OPTIONS.map((uni) => (
+                    <TouchableOpacity
+                      key={`campus-${uni.value}`}
+                      style={[
+                        styles.campusCard,
+                        activeUniversity === uni.value && styles.campusCardActive,
+                        { 
+                          backgroundColor: activeUniversity === uni.value ? colors.primary : isDarkMode ? theme.background : colors.white,
+                          borderColor: activeUniversity === uni.value ? colors.primary : isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                        }
+                      ]}
+                      onPress={() => setActiveUniversity(uni.value)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="location" size={18} color={activeUniversity === uni.value ? colors.white : theme.text} />
+                      <Text style={[
+                        styles.campusCardText,
+                        { color: activeUniversity === uni.value ? colors.white : theme.text }
+                      ]}>
+                        {uni.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
+
+              <View style={{ height: spacing.xl }} />
             </ScrollView>
 
-            <View style={[styles.modalFooter, { borderTopColor: theme.border }]}>
+            <View style={[styles.modalFooter, { borderTopColor: isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)', backgroundColor: isDarkMode ? theme.card : colors.white }]}>
               <TouchableOpacity
                 style={[styles.showResultsButton, { backgroundColor: colors.primary }]}
                 onPress={() => setShowFilters(false)}
                 activeOpacity={0.9}
               >
+                <Ionicons name="checkmark-circle" size={20} color={colors.white} />
                 <Text style={styles.showResultsText}>Show {filteredListings.length} results</Text>
               </TouchableOpacity>
             </View>
@@ -333,19 +440,117 @@ const styles = StyleSheet.create({
   emptySubtitle: { fontSize: typography.base, marginTop: spacing.xs },
   listFooter: { paddingTop: spacing.md },
   bottomSpacer: { height: 100 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: borderRadius['2xl'], borderTopRightRadius: borderRadius['2xl'], maxHeight: '80%' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderGray },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  modalContent: { 
+    borderTopLeftRadius: 24, 
+    borderTopRightRadius: 24, 
+    maxHeight: '85%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  modalHandle: {
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  modalHandleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+  },
+  modalHeader: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+  },
+  modalHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  modalIconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalTitle: { fontSize: typography.xl, fontWeight: typography.bold },
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalBody: { padding: spacing.lg },
-  filterSection: { marginBottom: spacing.xl },
-  filterLabel: { fontSize: typography.base, fontWeight: typography.semibold, marginBottom: spacing.md },
+  filterSection: { marginBottom: spacing.lg },
+  filterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  filterLabel: { fontSize: typography.base, fontWeight: typography.bold },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  pillButton: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: borderRadius.full, borderWidth: 1, borderColor: colors.borderGray },
-  pillButtonActive: { borderColor: colors.black },
-  pillButtonText: { fontSize: typography.sm, fontWeight: typography.medium },
+  pillButton: { 
+    paddingHorizontal: spacing.lg, 
+    paddingVertical: spacing.md, 
+    borderRadius: borderRadius.full, 
+    borderWidth: 1.5,
+    minWidth: 60,
+    alignItems: 'center',
+  },
+  pillButtonActive: {},
+  pillButtonText: { fontSize: typography.base, fontWeight: typography.semibold },
   pillButtonTextActive: {},
-  modalFooter: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderGray },
-  showResultsButton: { paddingVertical: spacing.md, borderRadius: borderRadius.xl, alignItems: 'center' },
-  showResultsText: { color: colors.white, fontSize: typography.base, fontWeight: typography.semibold },
+  campusGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  campusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1.5,
+    minWidth: 80,
+  },
+  campusCardActive: {},
+  campusCardText: {
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+  },
+  modalFooter: { 
+    padding: spacing.lg, 
+    borderTopWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  showResultsButton: { 
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md, 
+    borderRadius: borderRadius.xl,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  showResultsText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
 });

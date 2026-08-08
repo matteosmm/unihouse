@@ -206,8 +206,6 @@ const AppContent = () => {
         <NavigationContainer ref={navigationRef}>
           <StatusBar style={isDarkMode ? "light" : "dark"} />
           <RootNavigator />
-          {/* Update banner - checks for new versions */}
-          <UpdateBanner />
           {/* In-app notification toast */}
           <InAppNotificationToast
             notification={toastNotification}
