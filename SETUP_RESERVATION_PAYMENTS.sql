@@ -64,12 +64,17 @@ CREATE TABLE IF NOT EXISTS public.reservations (
   status          TEXT NOT NULL DEFAULT 'awaiting_payment'
                   CHECK (status IN ('awaiting_payment','paid','cancelled','expired','refunded')),
 
-  fee_ngwee       INTEGER NOT NULL,
+  fee_ngwee       INTEGER NOT NULL DEFAULT 1000,
   paid_at         TIMESTAMPTZ,
   cancelled_at    TIMESTAMPTZ,
-  created_at      TIMESTAMPTZ DEFAULT NOW(),
+  created_at      TIMESTAMPTZ DEFAULT NOW()
 
-  CONSTRAINT reporting_date_not_past CHECK (reporting_date >= CURRENT_DATE - 1)
+  -- The reporting date is validated by a BEFORE INSERT trigger, NOT a CHECK.
+  -- A CHECK is re-evaluated against the whole row on every UPDATE, and
+  -- CURRENT_DATE moves - so a date-based CHECK makes a reservation
+  -- permanently un-updatable once its date passes, blocking the payment
+  -- settling, the check-in and everything else that touches the row. The
+  -- trigger is created in CHANGE_TO_K10_RESERVATION.sql.
 );
 
 CREATE INDEX IF NOT EXISTS idx_reservations_student ON public.reservations(student_id);

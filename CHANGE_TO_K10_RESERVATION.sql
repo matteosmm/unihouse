@@ -44,6 +44,49 @@ UPDATE public.reservation_settings
        balance_fee_ngwee     = 24000   -- K240.00 owed to the assistance
  WHERE id = 1;
 
+-- -----------------------------------------------------------------------------
+-- reporting_date_not_past has to stop being a CHECK
+-- -----------------------------------------------------------------------------
+-- It was written as CHECK (reporting_date >= CURRENT_DATE - 1). A CHECK is
+-- re-evaluated against the WHOLE row on every UPDATE, and CURRENT_DATE moves.
+-- So the moment a reservation's reporting date passes, that row becomes
+-- permanently un-updatable - and the update is rejected no matter which column
+-- you were actually touching.
+--
+-- That breaks far more than this migration. Every one of these updates a
+-- reservation and would fail on any row whose date has gone by:
+--
+--   settle_reservation_payment      marking it paid
+--   mark_balance_paid_in_person     recording the K240
+--   confirm_check_in                the student saying they moved in
+--   escalate_unanswered_reservations  the two-hour sweep
+--
+-- A student paying for a house they report to tomorrow is fine; one paying for
+-- a house they were due at yesterday would have the settle throw, after their
+-- money had already left. The rule is only ever meant to apply when the
+-- reservation is CREATED, so it becomes a BEFORE INSERT trigger.
+ALTER TABLE public.reservations
+  DROP CONSTRAINT IF EXISTS reporting_date_not_past;
+
+CREATE OR REPLACE FUNCTION public.check_reporting_date_not_past()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  -- Same one-day grace the CHECK allowed, for timezone edges.
+  IF NEW.reporting_date < CURRENT_DATE - 1 THEN
+    RAISE EXCEPTION 'The reporting date cannot be in the past';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_reporting_date_not_past ON public.reservations;
+CREATE TRIGGER trg_reporting_date_not_past
+  BEFORE INSERT ON public.reservations
+  FOR EACH ROW
+  EXECUTE FUNCTION public.check_reporting_date_not_past();
+
 -- Reservations froze the price onto their own row at creation time, back when
 -- each assistance could set their own fee. Any row created before this change
 -- still says 25000, and an unpaid one would keep prompting the handset for
