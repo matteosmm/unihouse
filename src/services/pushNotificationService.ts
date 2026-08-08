@@ -928,6 +928,16 @@ export const handleNotificationResponse = async (
     }
 
     // A paid student who has heard nothing from their assistance.
+    // A prompt to correct the spaces count.
+    if ((payload.type || data.type) === 'availability') {
+      if (isStaff) {
+        safeNavigate('ManageListings');
+      } else if (role === 'agent') {
+        safeNavigate('AgentManageListings');
+      }
+      return;
+    }
+
     if ((payload.type || data.type) === 'agent_unresponsive') {
       if (isStaff) {
         safeNavigate('AdminUnanswered');

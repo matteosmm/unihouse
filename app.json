@@ -82,6 +82,9 @@
       "eas": {
         "projectId": "b3f77cfd-2068-46fc-aecb-e022c068498d"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b3f77cfd-2068-46fc-aecb-e022c068498d"
     }
   }
 }

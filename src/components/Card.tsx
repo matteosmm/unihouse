@@ -10,6 +10,56 @@ import { isListingFavorited, toggleFavorite } from '../services/favoritesService
 
 const { width } = Dimensions.get('window');
 
+export interface SpacesLabel {
+  label: string;
+  color: string;
+  background: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
+/**
+ * How many spaces are left, in words.
+ *
+ * Exported because the same sentence has to appear on the card, in the map
+ * popup and on the assistance's own listing rows - three places that had three
+ * different phrasings for the same number, so a house could read "2/4 free" in
+ * one place and "2 free" in another and look like different listings.
+ *
+ * Colour carries the urgency: green while there is room, amber on the last
+ * one, red once it is full. `available` overrides the count, because an
+ * assistance who marks a house unavailable means it, whatever the counter says.
+ */
+export const spacesLabel = (listing: Listing): SpacesLabel => {
+  const free = Math.max(0, listing.available_rooms ?? 0);
+  const total = Math.max(free, listing.total_rooms ?? free);
+  const closed = listing.available === false || free === 0;
+
+  if (closed) {
+    return {
+      label: 'No spaces left',
+      color: '#B91C1C',
+      background: 'rgba(254,226,226,0.95)',
+      icon: 'close-circle',
+    };
+  }
+
+  if (free === 1) {
+    return {
+      label: 'Last space',
+      color: '#B45309',
+      background: 'rgba(254,243,199,0.95)',
+      icon: 'alert-circle',
+    };
+  }
+
+  return {
+    label: total > free ? `${free} of ${total} spaces` : `${free} spaces`,
+    color: '#166534',
+    background: 'rgba(220,252,231,0.95)',
+    icon: 'bed',
+  };
+};
+
 interface ListingCardProps {
   listing: Listing;
   onPress: () => void;
@@ -57,6 +107,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({
     setIsToggling(false);
   };
 
+  // The single most decision-relevant fact on a card - whether there is
+  // anywhere left - so it is stated in words and colour-coded rather than left
+  // as a bare fraction the reader has to interpret.
+  const spaces = spacesLabel(listing);
+
   if (immersive) {
     const availableRooms = Math.max(0, listing.available_rooms ?? 0);
     const totalRooms = Math.max(1, listing.total_rooms ?? 1);
@@ -96,12 +151,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             </Text>
           </View>
 
-          {/* Rooms pill, bottom-left */}
-          <View style={styles.roomsPill}>
-            <Ionicons name="bed" size={11} color={colors.primary} />
-            <Text style={styles.roomsPillText}>
-              {availableRooms}/{totalRooms} free
-            </Text>
+          {/* Spaces left, bottom-left */}
+          <View style={[styles.roomsPill, { backgroundColor: spaces.background }]}>
+            <Ionicons name={spaces.icon} size={11} color={spaces.color} />
+            <Text style={[styles.roomsPillText, { color: spaces.color }]}>{spaces.label}</Text>
           </View>
 
           {/* Favourite, bottom-right */}
@@ -175,15 +228,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </Text>
         </View>
 
-        {/* Rooms pill, bottom-left */}
-        {typeof listing.available_rooms === 'number' && (
-          <View style={styles.roomsPill}>
-            <Ionicons name="bed" size={11} color={colors.primary} />
-            <Text style={styles.roomsPillText}>
-              {Math.max(0, listing.available_rooms)} free
-            </Text>
-          </View>
-        )}
+        {/* Spaces left, bottom-left */}
+        <View style={[styles.roomsPill, { backgroundColor: spaces.background }]}>
+          <Ionicons name={spaces.icon} size={11} color={spaces.color} />
+          <Text style={[styles.roomsPillText, { color: spaces.color }]}>{spaces.label}</Text>
+        </View>
 
         {/* Favourite, bottom-right — clear of the price pill */}
         {showFavorite && user && (

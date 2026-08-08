@@ -17,6 +17,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
+import { SpacesEditorModal } from '../../components/SpacesEditorModal';
 import { colors, gradients, spacing, typography, shadows } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
@@ -27,6 +28,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
   // row sits underneath it.
   const tabBarClearance = useTabBarClearance();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [spacesFor, setSpacesForListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -190,6 +192,15 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
         >
           <Ionicons name={item.available ? 'pause' : 'play'} size={18} color={colors.white} />
         </TouchableOpacity>
+        {/* The count, not the on/off toggle beside it. This is the number
+            students actually read on the card. */}
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: colors.primaryDark }]}
+          onPress={() => setSpacesForListing(item)}
+          accessibilityLabel="Update spaces left"
+        >
+          <Ionicons name="bed" size={18} color={colors.white} />
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: colors.secondary }]}
           onPress={() => navigation.navigate('AgentEditListing', { listingId: item.id })}
@@ -297,6 +308,20 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
           }
         />
       )}
+      <SpacesEditorModal
+        visible={Boolean(spacesFor)}
+        listing={spacesFor}
+        onClose={() => setSpacesForListing(null)}
+        onSaved={(free) =>
+          // Patch in place rather than refetching - the list is already on
+          // screen and a full reload would scroll it back to the top.
+          setListings((prev) =>
+            prev.map((l) =>
+              l.id === spacesFor?.id ? { ...l, available_rooms: free, available: free > 0 } : l
+            )
+          )
+        }
+      />
     </AgentScreenLayout>
   );
 };

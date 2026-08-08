@@ -78,6 +78,17 @@ export const NotificationScreen = ({ navigation }: any) => {
       return;
     }
 
+    // A prompt to correct the spaces count. Both the assistance and an admin
+    // can act on it, so both are taken to a screen where they can.
+    if (data.type === 'availability') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('ManageListings');
+      } else if (role === 'agent') {
+        safeNavigate('AgentManageListings');
+      }
+      return;
+    }
+
     // A paid student who has heard nothing from their assistance. Staff get
     // taken to the list they can act on; the assistance gets their own chats.
     if (data.type === 'agent_unresponsive') {

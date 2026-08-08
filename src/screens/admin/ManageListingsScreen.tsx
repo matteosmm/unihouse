@@ -16,11 +16,14 @@ import { useTheme } from '../../context/ThemeContext';
 import { Listing } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { SpacesEditorModal } from '../../components/SpacesEditorModal';
+import { spacesLabel } from '../../components/Card';
 import { LoadingState } from '../../components/LoadingState';
 
 export const ManageListingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [spacesFor, setSpacesForListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -95,10 +98,22 @@ export const ManageListingsScreen = ({ navigation }: any) => {
         <Text style={styles.listingPrice}>K{item.price}/month</Text>
         <View style={styles.statusBadge}>
           <View style={[styles.statusDot, { backgroundColor: item.available ? colors.success : colors.error }]} />
-          <Text style={[styles.statusText, { color: theme.textSecondary }]}>{item.available ? 'Available' : 'Unavailable'}</Text>
+          <Text style={[styles.statusText, { color: theme.textSecondary }]}>
+            {spacesLabel(item).label}
+          </Text>
         </View>
       </View>
       <View style={styles.actions}>
+        {/* Admins can correct the count on ANY listing. Before this, a stale
+            listing could only be fixed by the assistance who posted it,
+            however long that took. */}
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: colors.primaryDark }]}
+          onPress={() => setSpacesForListing(item)}
+          accessibilityLabel="Update spaces left"
+        >
+          <Ionicons name="bed" size={18} color="#FFFFFF" />
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionButton, { backgroundColor: item.available ? colors.warning : colors.success }]}
           onPress={() => toggleAvailability(item)}
@@ -147,6 +162,18 @@ export const ManageListingsScreen = ({ navigation }: any) => {
               <Ionicons name="home-outline" size={64} color={theme.textTertiary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings found</Text>
             </View>
+          )
+        }
+      />
+      <SpacesEditorModal
+        visible={Boolean(spacesFor)}
+        listing={spacesFor}
+        onClose={() => setSpacesForListing(null)}
+        onSaved={(free) =>
+          setListings((prev) =>
+            prev.map((l) =>
+              l.id === spacesFor?.id ? { ...l, available_rooms: free, available: free > 0 } : l
+            )
           )
         }
       />
