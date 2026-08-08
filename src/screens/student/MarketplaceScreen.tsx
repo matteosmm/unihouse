@@ -25,7 +25,7 @@ import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
 import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
 import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
-import { useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
@@ -33,6 +33,9 @@ type MarketplaceFeedItem = MarketplaceItem | { __nativeAdId: string };
 
 export const MarketplaceScreen = ({ navigation }: any) => {
   const tabBarClearance = useTabBarClearance();
+  // A flat bottom of 24 put the add button underneath the floating tab bar.
+  // This clears the bar and the device's gesture inset on every screen size.
+  const fabBottom = useFabOffset();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
@@ -388,7 +391,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
 
       {/* Floating Add Button */}
       <TouchableOpacity
-        style={styles.floatingAddButton}
+        style={[styles.floatingAddButton, { bottom: fabBottom }]}
         onPress={() => {
           if (canUpload) {
             navigation.navigate('AddMarketplaceItem');
@@ -666,7 +669,7 @@ const styles = StyleSheet.create({
   // Floating Add Button
   floatingAddButton: {
     position: 'absolute',
-    bottom: 24,
+    // The bottom offset comes from useFabOffset at render time.
     right: 24,
     borderRadius: 28,
     overflow: 'hidden',

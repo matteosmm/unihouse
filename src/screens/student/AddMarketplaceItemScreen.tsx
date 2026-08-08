@@ -219,7 +219,11 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
           images: uploadedImageUrls,
           seller_id: user?.id,
           sold: false,
-          pending_approval: true,
+          // Live immediately. The seller has already paid for the week, and
+          // that payment is confirmed by Bila, not by a person - asking an
+          // admin to re-confirm it afterwards left paid listings invisible
+          // until someone happened to open the queue.
+          pending_approval: false,
           payment_required: false,
           payment_status: 'verified',
           payment_amount: 0,
@@ -228,7 +232,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
       if (error) throw error;
 
       setLoading(false);
-      Alert.alert('Success', 'Item submitted for approval.');
+      Alert.alert('Listed', 'Your item is live on the marketplace.');
       navigation.goBack();
     } catch (error: any) {
       setLoading(false);
@@ -262,7 +266,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
         <View style={[styles.infoCard, { backgroundColor: theme.highlightColor }]}>
           <Ionicons name="information-circle" size={20} color={colors.primary} />
           <Text style={[styles.infoText, { color: theme.text }]}>
-            Your item will be reviewed by an admin before it appears in the marketplace.
+            Your item goes live on the marketplace as soon as you post it.
           </Text>
         </View>
 
@@ -394,7 +398,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
           </View>
 
           <Button
-            title={loading ? "Uploading Images..." : "Submit for Approval"}
+            title={loading ? "Uploading Images..." : "Post Item"}
             onPress={handleSubmit}
             loading={loading}
             disabled={loading}
