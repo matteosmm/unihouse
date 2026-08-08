@@ -341,10 +341,20 @@ async function initiate(raw: string): Promise<Response> {
   // Read from the database in both cases. The client never sends an amount -
   // a modified app must not be able to reserve, or settle a K240 balance, for
   // one ngwee.
+  //
+  // THE LIVE SETTING WINS, not reservations.fee_ngwee. That column freezes the
+  // price at the moment the row was created, which made sense when each
+  // assistance could set their own fee. The fee is one platform-wide number
+  // now, so a row created before the change - or by an app build carrying the
+  // old K250 fallback - would otherwise keep charging K250 forever, and the
+  // handset prompt would disagree with every screen in the app.
+  //
+  // fee_ngwee remains the fallback for the case where the settings row is
+  // somehow missing, so a reservation is never charged zero.
   const amount_ngwee =
     kind === 'balance'
       ? settings?.balance_fee_ngwee ?? 24000
-      : reservation.fee_ngwee ?? settings?.reservation_fee_ngwee ?? 1000;
+      : settings?.reservation_fee_ngwee ?? reservation.fee_ngwee ?? 1000;
 
   const currency = settings?.currency ?? 'ZMW';
   const reference = makeReference(reservation.id);

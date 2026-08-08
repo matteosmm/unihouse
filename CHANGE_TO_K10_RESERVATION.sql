@@ -44,6 +44,24 @@ UPDATE public.reservation_settings
        balance_fee_ngwee     = 24000   -- K240.00 owed to the assistance
  WHERE id = 1;
 
+-- Reservations froze the price onto their own row at creation time, back when
+-- each assistance could set their own fee. Any row created before this change
+-- still says 25000, and an unpaid one would keep prompting the handset for
+-- K250 while every screen in the app said K10.
+--
+-- Only the unpaid ones. A reservation that has already been paid is a
+-- historical record: rewriting its fee would make its receipt disagree with
+-- the money that actually moved.
+UPDATE public.reservations
+   SET fee_ngwee = 1000
+ WHERE status <> 'paid'
+   AND fee_ngwee <> 1000;
+
+-- New rows default to the live figure, so a stale app build that inserts a
+-- reservation without reading the settings first cannot reintroduce K250.
+ALTER TABLE public.reservations
+  ALTER COLUMN fee_ngwee SET DEFAULT 1000;
+
 -- -----------------------------------------------------------------------------
 -- 2. Two kinds of payment
 -- -----------------------------------------------------------------------------
@@ -322,6 +340,9 @@ GRANT EXECUTE ON FUNCTION public.mark_balance_paid_in_person(uuid) TO authentica
 -- =============================================================================
 --   SELECT reservation_fee_ngwee, platform_fee_ngwee, balance_fee_ngwee
 --     FROM reservation_settings WHERE id = 1;      -- 1000 / 1000 / 24000
+--
+-- Nothing unpaid should still be carrying the old price:
+--   SELECT count(*) FROM reservations WHERE status <> 'paid' AND fee_ngwee <> 1000;  -- 0
 --
 -- Existing K250 reservations are untouched: their payments keep kind
 -- 'reservation', their ledger rows keep the old split, and any agent payout
