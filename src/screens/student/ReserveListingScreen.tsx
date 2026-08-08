@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import {
   createReservation,
   getReservationForListing,
   getReservationFee,
+  getBalanceFee,
   formatKwacha,
 } from '../../services/reservationService';
 
@@ -30,13 +31,15 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
 
-  const [feeNgwee, setFeeNgwee] = useState(25000);
+  const [feeNgwee, setFeeNgwee] = useState(1000);
+  const [balanceNgwee, setBalanceNgwee] = useState(24000);
   const [reportingDate, setReportingDate] = useState<Date>(addDays(new Date(), 7));
   const [showPicker, setShowPicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     getReservationFee().then(setFeeNgwee).catch(() => {});
+    getBalanceFee().then(setBalanceNgwee).catch(() => {});
   }, []);
 
   const handleContinue = async () => {
@@ -44,7 +47,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
 
     setSubmitting(true);
     try {
-      // Reuse an unpaid reservation rather than creating a second one — the
+      // Reuse an unpaid reservation rather than creating a second one â€” the
       // database has a unique index on (student, listing) while live, so a
       // duplicate insert would fail anyway.
       let reservation = await getReservationForListing(listing.id, user.id);
@@ -146,7 +149,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
           <View style={[styles.divider, { backgroundColor: 'rgba(0,0,0,0.08)' }]} />
           {[
             'The exact location on the map',
-            'The BH Assistance’s contact details',
+            'The BH Assistanceâ€™s contact details',
             'Your reporting date is held',
           ].map((line) => (
             <View key={line} style={styles.benefitRow}>
@@ -159,8 +162,9 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
         <View style={styles.noticeRow}>
           <Ionicons name="information-circle-outline" size={16} color={colors.warning} />
           <Text style={[styles.notice, { color: theme.textSecondary }]}>
-            You pay the full {formatKwacha(feeNgwee)} once, by mobile money. The location
-            unlocks as soon as the payment clears.
+            {formatKwacha(feeNgwee)} by mobile money unlocks the location straight away. The
+            remaining {formatKwacha(balanceNgwee)} goes to the BH Assistance, not to us — pay
+            them in person or through the app once you have spoken to them.
           </Text>
         </View>
       </ScrollView>
@@ -173,7 +177,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
           activeOpacity={0.9}
         >
           <Text style={styles.ctaText}>
-            {submitting ? 'Please wait…' : `Continue to pay ${formatKwacha(feeNgwee)}`}
+            {submitting ? 'Please waitâ€¦' : `Continue to pay ${formatKwacha(feeNgwee)}`}
           </Text>
         </TouchableOpacity>
       </View>

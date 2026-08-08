@@ -1,4 +1,4 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 
 /** Mobile money networks Bila accepts in Zambia. */
 export type MobileNetwork = 'airtel' | 'mtn' | 'zamtel';
@@ -13,6 +13,9 @@ export type ReservationStatus =
 /** Bila collection states. Only 'successful' releases the house. */
 export type PaymentStatus = 'pending' | 'successful' | 'failed' | 'cancelled';
 
+/** How the K240 owed to the BH Assistance was settled, if it has been. */
+export type BalanceStatus = 'unpaid' | 'paid_in_app' | 'paid_in_person';
+
 export interface Reservation {
   id: string;
   listing_id: string;
@@ -23,6 +26,8 @@ export interface Reservation {
   fee_ngwee: number;
   paid_at: string | null;
   created_at: string;
+  balance_status?: BalanceStatus;
+  balance_settled_at?: string | null;
 }
 
 export interface UnlockedDetails {
@@ -50,13 +55,30 @@ export const formatKwacha = (ngwee: number): string =>
     maximumFractionDigits: 2,
   })}`;
 
+/**
+ * What the student pays to reserve. K10 - it unlocks the location and the
+ * assistance's contact details, and the platform keeps all of it.
+ */
 export const getReservationFee = async (): Promise<number> => {
   const { data } = await supabase
     .from('reservation_settings')
     .select('reservation_fee_ngwee')
     .eq('id', 1)
     .maybeSingle();
-  return data?.reservation_fee_ngwee ?? 25000;
+  return data?.reservation_fee_ngwee ?? 1000;
+};
+
+/**
+ * What the student still owes the BH Assistance after reserving. K240, settled
+ * between the two of them - in person, or through the app.
+ */
+export const getBalanceFee = async (): Promise<number> => {
+  const { data } = await supabase
+    .from('reservation_settings')
+    .select('balance_fee_ngwee')
+    .eq('id', 1)
+    .maybeSingle();
+  return data?.balance_fee_ngwee ?? 24000;
 };
 
 /** The student's live reservation for a listing, if any. */
@@ -86,7 +108,7 @@ export const getMyReservations = async (studentId: string) => {
 
 /**
  * Create the reservation. It starts 'awaiting_payment' and only the payment
- * webhook can promote it — the app cannot mark itself paid.
+ * webhook can promote it â€” the app cannot mark itself paid.
  */
 export const createReservation = async (params: {
   listingId: string;
@@ -167,7 +189,7 @@ const invokeWithTimeout = async (
  *
  * supabase-js reports every non-2xx as the same opaque string, "Edge Function
  * returned a non-2xx status code", and hides the body on `error.context`.
- * Without unwrapping it the user is told nothing at all — the function may
+ * Without unwrapping it the user is told nothing at all â€” the function may
  * have said "Bila is not configured yet" or "Reservation not found" and none
  * of it reaches the screen.
  */
@@ -190,7 +212,7 @@ const describeFunctionError = async (error: any, fallback: string): Promise<stri
       if (text) return text;
     }
   } catch {
-    // Body already consumed or not JSON — fall through.
+    // Body already consumed or not JSON â€” fall through.
   }
 
   if (res?.status) return `${fallback} (HTTP ${res.status})`;
@@ -199,13 +221,20 @@ const describeFunctionError = async (error: any, fallback: string): Promise<stri
 
 /**
  * Ask Bila to prompt the student's handset. Confirmation never comes back
- * through this call — it arrives on the server webhook — so the UI must
+ * through this call â€” it arrives on the server webhook â€” so the UI must
  * watch the reservation rather than trust this response.
  */
 export const initiatePayment = async (params: {
   reservationId: string;
   msisdn: string;
   network: MobileNetwork;
+  /**
+   * 'reservation' is the K10 that unlocks the listing. 'balance' is the K240
+   * owed to the BH Assistance, which passes through the platform wallet only
+   * because Bila cannot move money between two customers directly - the
+   * platform keeps none of it.
+   */
+  kind?: 'reservation' | 'balance';
 }): Promise<InitiateResult> => {
   // Bare function slug plus an `action` in the body. Supabase function slugs
   // cannot contain "/", so routing on the path made the deploy step easy to
@@ -215,6 +244,7 @@ export const initiatePayment = async (params: {
     reservation_id: params.reservationId,
     msisdn: params.msisdn,
     network: params.network,
+    kind: params.kind ?? 'reservation',
   });
 
   if (error) {
@@ -251,13 +281,13 @@ export const getLatestPayment = async (reservationId: string) => {
  *
  * Polls rather than subscribing: a realtime subscription would need RLS to
  * expose the row on UPDATE, and this runs for at most a couple of minutes on
- * one screen. Resolves false on timeout — the payment may still land later,
+ * one screen. Resolves false on timeout â€” the payment may still land later,
  * so the caller must not treat that as failure.
  */
 /**
  * Ask the server to confirm the payment with Bila directly.
  *
- * The webhook is the fast path but not the only one — it can be rejected,
+ * The webhook is the fast path but not the only one â€” it can be rejected,
  * delayed or lost. Bila always knows the true state, so this closes the gap.
  */
 export const verifyPayment = async (reservationId: string) => {
@@ -314,7 +344,7 @@ export const waitForPayment = async (
 
 /**
  * Coordinates and contact details. Throws unless the caller has a PAID
- * reservation — the check lives in the database, so hiding the button is a
+ * reservation â€” the check lives in the database, so hiding the button is a
  * courtesy rather than the actual protection.
  */
 export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDetails> => {
@@ -330,9 +360,70 @@ export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDet
 /**
  * Confirm the student has entered the house.
  *
- * Closes the contact/location window at the end of today. Idempotent — the
+ * Closes the contact/location window at the end of today. Idempotent â€” the
  * database keeps the first timestamp, so confirming twice cannot extend it.
  */
+/**
+ * Wait for the K240 to be marked settled.
+ *
+ * Watches `balance_status` rather than the payment row, for the same reason
+ * the reservation wait watches the reservation: only the server can settle it,
+ * and the webhook is not the only path in.
+ */
+export const waitForBalancePayment = async (
+  reservationId: string,
+  opts: { timeoutMs?: number; intervalMs?: number; signal?: { cancelled: boolean } } = {}
+): Promise<boolean> => {
+  const timeoutMs = opts.timeoutMs ?? 120000;
+  const intervalMs = opts.intervalMs ?? 3000;
+  const deadline = Date.now() + timeoutMs;
+  let tick = 0;
+
+  while (Date.now() < deadline) {
+    if (opts.signal?.cancelled) return false;
+
+    const { data } = await supabase
+      .from('reservations')
+      .select('balance_status')
+      .eq('id', reservationId)
+      .maybeSingle();
+
+    if (data?.balance_status && data.balance_status !== 'unpaid') return true;
+
+    const payment = await getLatestPayment(reservationId);
+    if (payment?.status === 'failed') {
+      throw new Error(payment.failure_reason || 'The payment was declined.');
+    }
+
+    tick += 1;
+    if (tick % 3 === 0) {
+      try {
+        await verifyPayment(reservationId);
+      } catch {
+        // Best effort; keep watching the reservation.
+      }
+    }
+
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  return false;
+};
+
+/**
+ * Record that the K240 changed hands in cash.
+ *
+ * Either the student or the assistance can record it - either might be the one
+ * holding a phone when the money moves. This is a note both parties can see,
+ * not proof: the app has no way to know whether cash actually changed hands,
+ * and the screen says so rather than implying otherwise.
+ */
+export const markBalancePaidInPerson = async (reservationId: string): Promise<void> => {
+  const { error } = await supabase.rpc('mark_balance_paid_in_person', {
+    p_reservation_id: reservationId,
+  });
+  if (error) throw error;
+};
+
 export const confirmCheckIn = async (reservationId: string): Promise<string> => {
   const { data, error } = await supabase.rpc('confirm_check_in', {
     p_reservation_id: reservationId,

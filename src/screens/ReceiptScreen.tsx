@@ -203,7 +203,7 @@ export const ReceiptScreen = ({ route, navigation }: any) => {
               </View>
               <View style={styles.splitRow}>
                 <Text style={[styles.splitKey, { color: theme.textSecondary }]}>
-                  Platform service fee
+                  {receipt.platform_ngwee ? 'Platform service fee' : 'Kept by UniHouse'}
                 </Text>
                 <Text style={[styles.splitValue, { color: theme.text }]}>
                   {kwacha(receipt.platform_ngwee)}

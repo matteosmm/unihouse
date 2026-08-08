@@ -1,4 +1,4 @@
-import { Alert, Platform } from 'react-native';
+﻿import { Alert, Platform } from 'react-native';
 import { supabase } from '../config/supabase';
 
 /**
@@ -84,9 +84,9 @@ export const kwacha = (ngwee: number | null | undefined): string =>
   `K${((ngwee ?? 0) / 100).toFixed(2)}`;
 
 export const formatDate = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
+  if (!iso) return 'â€”';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'â€”';
   return d.toLocaleDateString(undefined, {
     day: '2-digit',
     month: 'short',
@@ -95,9 +95,9 @@ export const formatDate = (iso: string | null | undefined): string => {
 };
 
 export const formatDateTime = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
+  if (!iso) return 'â€”';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'â€”';
   return `${formatDate(iso)} at ${d.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
@@ -164,7 +164,7 @@ export const buildReceiptHtml = (r: PaymentReceipt): string => {
 
   if (r.provider_ref) lines.push(row('Provider reference', r.provider_ref));
 
-  lines.push(row('Paid by', r.payer_name || '—'));
+  lines.push(row('Paid by', r.payer_name || 'â€”'));
   if (r.payer_email) lines.push(row('Email', r.payer_email));
   if (r.msisdn) {
     lines.push(
@@ -194,7 +194,7 @@ export const buildReceiptHtml = (r: PaymentReceipt): string => {
           <span>Paid to the BH Assistance</span><b>${esc(kwacha(r.agent_ngwee))}</b>
         </div>
         <div class="split-row">
-          <span>Platform service fee</span><b>${esc(kwacha(r.platform_ngwee))}</b>
+          <span>${r.platform_ngwee ? 'Platform service fee' : 'Kept by UniHouse'}</span><b>${esc(kwacha(r.platform_ngwee))}</b>
         </div>
       </div>`
       : '';

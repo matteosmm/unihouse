@@ -11,6 +11,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { LoadingState } from '../../components/LoadingState';
 import { colors, spacing, typography } from '../../theme';
@@ -19,6 +21,10 @@ import { captureCurrentLocation, Coordinates } from '../../services/locationServ
 import {
   getUnlockedDetails,
   confirmCheckIn,
+  getBalanceFee,
+  markBalancePaidInPerson,
+  formatKwacha,
+  BalanceStatus,
   UnlockedDetails,
 } from '../../services/reservationService';
 
@@ -48,6 +54,10 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState<Coordinates | null>(null);
+  const [balanceFee, setBalanceFee] = useState(24000);
+  const [balanceStatus, setBalanceStatus] = useState<BalanceStatus>(
+    (reservation?.balance_status as BalanceStatus) ?? 'unpaid'
+  );
   const [profile, setProfile] = useState<RouteProfile>('driving');
   const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null);
 
@@ -67,6 +77,35 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
     load();
   }, [load]);
 
+  // Re-read on focus, so returning from the payment screen shows the balance
+  // as settled rather than still owed.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      const sync = async () => {
+        try {
+          const [fee, { data }] = await Promise.all([
+            getBalanceFee(),
+            supabase
+              .from('reservations')
+              .select('balance_status')
+              .eq('id', reservation.id)
+              .maybeSingle(),
+          ]);
+          if (cancelled) return;
+          setBalanceFee(fee);
+          if (data?.balance_status) setBalanceStatus(data.balance_status as BalanceStatus);
+        } catch {
+          // Leave whatever we already had - a stale amount is better than none.
+        }
+      };
+      void sync();
+      return () => {
+        cancelled = true;
+      };
+    }, [reservation.id])
+  );
+
   useEffect(() => {
     let cancelled = false;
     captureCurrentLocation().then((c) => {
@@ -81,6 +120,31 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
     if (!number) return;
     Linking.openURL(`tel:${number}`).catch(() =>
       Alert.alert('Cannot call', `Dial ${number} manually.`)
+    );
+  };
+
+  const balanceSettled = balanceStatus !== 'unpaid';
+
+  const markPaidInPerson = () => {
+    Alert.alert(
+      `Paid ${formatKwacha(balanceFee)} in person?`,
+      'This records that the money changed hands. The app cannot verify cash, ' +
+        'so only confirm once you have actually handed it over — the BH ' +
+        'Assistance is told immediately and can dispute it.',
+      [
+        { text: 'Not yet', style: 'cancel' },
+        {
+          text: 'Yes, I paid',
+          onPress: async () => {
+            try {
+              await markBalancePaidInPerson(reservation.id);
+              setBalanceStatus('paid_in_person');
+            } catch (e: any) {
+              Alert.alert('Could not record', e?.message ?? 'Please try again.');
+            }
+          },
+        },
+      ]
     );
   };
 
@@ -218,6 +282,53 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
         <Text style={[styles.contactLabel, { color: theme.textSecondary }]}>BH Assistance</Text>
         <Text style={[styles.contactName, { color: theme.text }]}>{details.agent_name}</Text>
 
+        {/* The K10 only reserved the listing. The rest is owed to the
+            assistance directly, so it is stated here rather than left for the
+            student to discover when they arrive. */}
+        {balanceSettled ? (
+          <View style={styles.balanceDone}>
+            <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+            <Text style={styles.balanceDoneText}>
+              {balanceStatus === 'paid_in_app'
+                ? `${formatKwacha(balanceFee)} paid through the app`
+                : `${formatKwacha(balanceFee)} recorded as paid in person`}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.balanceCard, { borderColor: theme.border }]}>
+            <View style={styles.balanceTop}>
+              <Text style={[styles.balanceLabel, { color: theme.textSecondary }]}>
+                Still owed to {details.agent_name?.split(' ')[0] ?? 'them'}
+              </Text>
+              <Text style={styles.balanceAmount}>{formatKwacha(balanceFee)}</Text>
+            </View>
+
+            <View style={styles.balanceActions}>
+              <TouchableOpacity
+                style={[styles.balanceBtn, styles.balanceBtnSolid]}
+                onPress={() =>
+                  navigation.navigate('ReservationPayment', {
+                    listing,
+                    reservation,
+                    kind: 'balance',
+                  })
+                }
+              >
+                <Ionicons name="phone-portrait-outline" size={15} color={colors.white} />
+                <Text style={[styles.balanceBtnText, { color: colors.white }]}>Pay in the app</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.balanceBtn, styles.balanceBtnGhost, { borderColor: theme.border }]}
+                onPress={markPaidInPerson}
+              >
+                <Ionicons name="cash-outline" size={15} color={theme.text} />
+                <Text style={[styles.balanceBtnText, { color: theme.text }]}>Paid in person</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {details.checked_in_at ? (
           <View style={styles.closingRow}>
             <Ionicons name="time-outline" size={14} color={colors.warning} />
@@ -266,6 +377,36 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  balanceCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: spacing.md,
+    marginTop: spacing.md,
+    gap: spacing.md,
+  },
+  balanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  balanceLabel: { fontSize: typography.xs, flex: 1 },
+  balanceAmount: { fontSize: typography.xl, fontWeight: typography.bold, color: colors.primary },
+  balanceActions: { flexDirection: 'row', gap: spacing.sm },
+  balanceBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  balanceBtnSolid: { backgroundColor: colors.primary },
+  balanceBtnGhost: { borderWidth: 1 },
+  balanceBtnText: { fontSize: typography.xs, fontWeight: typography.bold },
+  balanceDone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  balanceDoneText: { fontSize: typography.sm, color: colors.success, fontWeight: typography.semibold },
   container: { flex: 1 },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   header: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { colors, spacing, typography } from '../../theme';
 import {
   initiatePayment,
   waitForPayment,
+  waitForBalancePayment,
   verifyPayment,
   formatKwacha,
   MobileNetwork,
@@ -31,7 +32,12 @@ const NETWORKS: { id: MobileNetwork; label: string }[] = [
 type Phase = 'form' | 'awaiting' | 'stalled' | 'done';
 
 export const ReservationPaymentScreen = ({ route, navigation }: any) => {
-  const { listing, reservation } = route.params;
+  // 'balance' is the K240 owed to the assistance; anything else is the K10
+  // that reserves the listing. One screen for both - the flow is identical
+  // and duplicating it would leave two copies of the sandbox and timeout
+  // handling to keep in step.
+  const { listing, reservation, kind = 'reservation' } = route.params;
+  const isBalance = kind === 'balance';
   const { theme, isDarkMode } = useTheme();
 
   const [network, setNetwork] = useState<MobileNetwork>('airtel');
@@ -62,6 +68,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         reservationId: reservation.id,
         msisdn: digits,
         network,
+        kind,
       });
 
       setSandbox(Boolean(res.sandbox));
@@ -86,9 +93,11 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         setNote('Approve the prompt on your phone to complete the payment.');
       }
 
-      // Never trust the initiate response for confirmation — only the server
+      // Never trust the initiate response for confirmation â€” only the server
       // webhook can mark a reservation paid. Watch the reservation instead.
-      const paid = await waitForPayment(reservation.id, { signal: cancelRef.current });
+      const paid = isBalance
+        ? await waitForBalancePayment(reservation.id, { signal: cancelRef.current })
+        : await waitForPayment(reservation.id, { signal: cancelRef.current });
 
       if (paid) {
         setPhase('done');
@@ -135,17 +144,27 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
           <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={44} color={colors.white} />
           </View>
-          <Text style={[styles.successTitle, { color: theme.text }]}>Reserved</Text>
+          <Text style={[styles.successTitle, { color: theme.text }]}>
+            {isBalance ? 'Paid' : 'Reserved'}
+          </Text>
           <Text style={[styles.successBody, { color: theme.textSecondary }]}>
-            The location and the BH Assistance’s contact details are now unlocked.
+            {isBalance
+              ? 'The BH Assistance has been paid in full. It is on its way to their mobile money.'
+              : 'The location and the contact details are now unlocked. The rest is paid to the BH Assistance directly - in person or through the app.'}
           </Text>
 
           <TouchableOpacity
             style={styles.cta}
-            onPress={() => navigation.replace('UnlockedListing', { listing, reservation })}
+            onPress={() =>
+              isBalance
+                ? navigation.goBack()
+                : navigation.replace('UnlockedListing', { listing, reservation })
+            }
             activeOpacity={0.9}
           >
-            <Text style={styles.ctaText}>Show me the location</Text>
+            <Text style={styles.ctaText}>
+              {isBalance ? 'Done' : 'Show me the location'}
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -179,7 +198,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
               activeOpacity={0.9}
             >
               <Text style={styles.ctaText}>
-                {checkingAgain ? 'Checking…' : 'Check again'}
+                {checkingAgain ? 'Checkingâ€¦' : 'Check again'}
               </Text>
             </TouchableOpacity>
           )}
@@ -271,7 +290,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
           <View style={[styles.waitCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <ActivityIndicator color={colors.primary} />
             <Text style={[styles.waitText, { color: theme.text }]}>
-              {note ?? 'Approve the prompt on your phone…'}
+              {note ?? 'Approve the prompt on your phoneâ€¦'}
             </Text>
             <Text style={[styles.waitHint, { color: theme.textSecondary }]}>
               Keep this screen open. It confirms automatically.
@@ -295,7 +314,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
           activeOpacity={0.9}
         >
           <Text style={styles.ctaText}>
-            {waiting ? 'Waiting for approval…' : `Pay ${formatKwacha(reservation.fee_ngwee)}`}
+            {waiting ? 'Waiting for approvalâ€¦' : `Pay ${formatKwacha(reservation.fee_ngwee)}`}
           </Text>
         </TouchableOpacity>
       </View>

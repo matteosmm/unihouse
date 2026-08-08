@@ -298,30 +298,54 @@ async function wallets(): Promise<Response> {
 // Body: { reservation_id, msisdn, network }
 // ------------------------------------------------------------
 async function initiate(raw: string): Promise<Response> {
-  const { reservation_id, msisdn, network } = JSON.parse(raw || '{}');
+  const { reservation_id, msisdn, network, kind = 'reservation' } = JSON.parse(raw || '{}');
 
   if (!reservation_id || !msisdn || !network) {
     return json({ error: 'reservation_id, msisdn and network are required' }, 400);
+  }
+  if (kind !== 'reservation' && kind !== 'balance') {
+    return json({ error: 'kind must be reservation or balance' }, 400);
   }
 
   const db = admin();
 
   const { data: reservation, error: resErr } = await db
     .from('reservations')
-    .select('id, student_id, agent_id, status, fee_ngwee, student:users!student_id(full_name)')
+    .select(
+      'id, student_id, agent_id, status, fee_ngwee, balance_status, student:users!student_id(full_name)'
+    )
     .eq('id', reservation_id)
     .single();
 
   if (resErr || !reservation) return json({ error: 'Reservation not found' }, 404);
-  if (reservation.status === 'paid') return json({ error: 'Already paid' }, 409);
+
+  // The two payments have opposite preconditions: the K10 requires an unpaid
+  // reservation, the K240 requires a paid one.
+  if (kind === 'reservation') {
+    if (reservation.status === 'paid') return json({ error: 'Already paid' }, 409);
+  } else {
+    if (reservation.status !== 'paid') {
+      return json({ error: 'Reserve the listing before paying the balance' }, 409);
+    }
+    if (reservation.balance_status && reservation.balance_status !== 'unpaid') {
+      return json({ error: 'The balance is already settled' }, 409);
+    }
+  }
 
   const { data: settings } = await db
     .from('reservation_settings')
-    .select('reservation_fee_ngwee, currency')
+    .select('reservation_fee_ngwee, balance_fee_ngwee, currency')
     .eq('id', 1)
     .single();
 
-  const amount_ngwee = reservation.fee_ngwee ?? settings?.reservation_fee_ngwee ?? 25000;
+  // Read from the database in both cases. The client never sends an amount -
+  // a modified app must not be able to reserve, or settle a K240 balance, for
+  // one ngwee.
+  const amount_ngwee =
+    kind === 'balance'
+      ? settings?.balance_fee_ngwee ?? 24000
+      : reservation.fee_ngwee ?? settings?.reservation_fee_ngwee ?? 1000;
+
   const currency = settings?.currency ?? 'ZMW';
   const reference = makeReference(reservation.id);
   const studentName = (reservation as any)?.student?.full_name ?? undefined;
@@ -332,6 +356,10 @@ async function initiate(raw: string): Promise<Response> {
     .from('reservation_payments')
     .insert({
       reservation_id: reservation.id,
+      // Which of the two payments this is. settle_reservation_payment branches
+      // on it: 'reservation' keeps the K10, 'balance' books the whole amount to
+      // the assistance and queues the transfer out.
+      kind,
       provider: 'bila',
       reference,
       amount_ngwee,
@@ -374,7 +402,10 @@ async function initiate(raw: string): Promise<Response> {
         operator: String(network).toLowerCase(),   // airtel | mtn | zamtel
         country: BILA_COUNTRY,
         walletId: BILA_WALLET_ID,
-        narration: 'UniHouse reservation fee',
+        narration:
+          kind === 'balance'
+            ? 'UniHouse boarding house payment'
+            : 'UniHouse reservation fee',
         ...(studentName ? { customerName: studentName } : {}),
       }),
     });
