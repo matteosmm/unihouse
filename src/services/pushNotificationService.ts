@@ -916,6 +916,17 @@ export const handleNotificationResponse = async (
       return;
     }
 
+    // A payment reference means there is a receipt behind this notification,
+    // and that is what all three roles want when they tap it - proof for the
+    // student, what sold for the assistance, the split for an admin. Handled
+    // before the switch so one branch covers every role. The Receipt screen is
+    // registered on all four stacks.
+    const receiptRef = (payload.reference || data.reference) as string | undefined;
+    if (receiptRef && (type === 'payment' || type === 'booking')) {
+      safeNavigate('Receipt', { reference: receiptRef });
+      return;
+    }
+
     switch (type) {
       case 'incoming_call':
       case 'call': {

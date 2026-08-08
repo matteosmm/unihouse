@@ -15,6 +15,7 @@ import { EditListingScreen } from '../screens/admin/EditListingScreen';
 import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
 import { ManageHomeAdsScreen } from '../screens/admin/ManageHomeAdsScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
+import { ReceiptScreen } from '../screens/ReceiptScreen';
 import { AdminPhoneBookScreen } from '../screens/admin/AdminPhoneBookScreen';
 import { TestNotificationsScreen } from '../screens/admin/TestNotificationsScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
@@ -50,6 +51,7 @@ export const AdminStack = () => {
       <Stack.Screen name="UploadAd" component={UploadAdScreen} />
       <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="Receipt" component={ReceiptScreen} />
       <Stack.Screen name="AdminPhoneBook" component={AdminPhoneBookScreen} />
       <Stack.Screen name="TestNotifications" component={TestNotificationsScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />

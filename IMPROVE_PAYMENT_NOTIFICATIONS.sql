@@ -89,10 +89,19 @@ BEGIN
   v_listing := COALESCE(v_listing, 'your boarding house');
   v_student := COALESCE(v_student, 'A student');
 
+  -- Every one of these carries `reference`. That is what the app keys the
+  -- receipt off - tapping a notification with a reference opens the printable
+  -- receipt rather than a list screen. Leave it out and the receipt is
+  -- unreachable from the notification.
   PERFORM create_notification(
     v_reservation.student_id, 'booking', 'Reservation confirmed',
-    'Your reservation is paid. The location and contact details are now unlocked.',
-    jsonb_build_object('reservation_id', v_reservation.id, 'listing_id', v_reservation.listing_id)
+    'Your reservation is paid. The location and contact details are now unlocked. '
+      || 'Tap to open your receipt.',
+    jsonb_build_object(
+      'reservation_id', v_reservation.id,
+      'listing_id',     v_reservation.listing_id,
+      'reference',      v_payment.reference
+    )
   );
 
   -- Names the house, the student, the money and the date. With several
@@ -111,7 +120,8 @@ BEGIN
       'listing_title',  v_listing,
       'student_id',     v_reservation.student_id,
       'amount_ngwee',   v_payment.amount_ngwee,
-      'earning_ngwee',  v_agent_share
+      'earning_ngwee',  v_agent_share,
+      'reference',      v_payment.reference
     )
   );
 

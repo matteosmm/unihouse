@@ -66,6 +66,17 @@ export const NotificationScreen = ({ navigation }: any) => {
       }
     };
 
+    // A payment reference on the notification means there is a receipt behind
+    // it, and the receipt is the most useful thing to open for every role -
+    // the student wants proof, the assistance wants to know what sold and for
+    // how much, the admin wants the split. Checked ahead of the type switch so
+    // one branch serves all three rather than three branches agreeing.
+    const receiptRef = (data.reference || data.receipt_reference) as string | undefined;
+    if (receiptRef && (type === 'payment' || type === 'booking')) {
+      safeNavigate('Receipt', { reference: receiptRef });
+      return;
+    }
+
     switch (type) {
       case 'message': {
         const chatId = (data.chat_id || data.chatId) as string | undefined;

@@ -195,19 +195,30 @@ BEGIN
       'Marketplace access is open',
       'Your K' || to_char(v_payment.amount_ngwee / 100.0, 'FM999990.00') ||
       ' payment went through. You can post items until ' ||
-      to_char(v_new_end, 'DD Mon YYYY') || '.',
-      jsonb_build_object('type', 'marketplace', 'period_end', v_new_end),
+      to_char(v_new_end, 'DD Mon YYYY') || '. Tap to open your receipt.',
+      -- `reference` is what the app keys the printable receipt off. The type
+      -- is 'payment' rather than 'marketplace' for the same reason: that is
+      -- the type the receipt route matches on.
+      jsonb_build_object(
+        'type', 'payment',
+        'period_end', v_new_end,
+        'reference', v_payment.reference
+      ),
       false
     );
 
     INSERT INTO public.notifications (user_id, type, title, message, data, read)
     SELECT u.id,
-           'marketplace',
+           'payment',
            'Marketplace subscription paid',
            COALESCE(payer.full_name, 'A student') || ' paid K' ||
              to_char(v_payment.amount_ngwee / 100.0, 'FM999990.00') ||
              ' for marketplace access.',
-           jsonb_build_object('type', 'marketplace', 'student_id', v_payment.user_id),
+           jsonb_build_object(
+             'type', 'payment',
+             'student_id', v_payment.user_id,
+             'reference', v_payment.reference
+           ),
            false
     FROM public.users u
     CROSS JOIN (SELECT full_name FROM public.users WHERE id = v_payment.user_id) payer

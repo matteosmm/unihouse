@@ -15,6 +15,7 @@ import { AddMarketplaceItemScreen } from '../screens/student/AddMarketplaceItemS
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
+import { ReceiptScreen } from '../screens/ReceiptScreen';
 import { MyBookingsScreen } from '../screens/student/MyBookingsScreen';
 import { ApplyAdvertisingScreen } from '../screens/student/ApplyAdvertisingScreen';
 import { AdvertisingDashboardScreen } from '../screens/student/AdvertisingDashboardScreen';
@@ -59,6 +60,7 @@ export const StudentStack = () => {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="Receipt" component={ReceiptScreen} />
       <Stack.Screen name="MyBookings" component={MyBookingsScreen} />
       <Stack.Screen name="ApplyAdvertising" component={ApplyAdvertisingScreen} />
       <Stack.Screen name="AdvertisingDashboard" component={AdvertisingDashboardScreen} />

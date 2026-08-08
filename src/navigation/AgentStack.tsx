@@ -17,6 +17,7 @@ import { EditListingScreen } from '../screens/admin/EditListingScreen';
 import { AddMarketplaceItemScreen } from '../screens/student/AddMarketplaceItemScreen';
 import { ApplyAdvertisingScreen } from '../screens/student/ApplyAdvertisingScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
+import { ReceiptScreen } from '../screens/ReceiptScreen';
 import { MarketplaceDetailScreen } from '../screens/student/MarketplaceDetailScreen';
 import { AdvertisementDetailScreen } from '../screens/student/AdvertisementDetailScreen';
 import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
@@ -54,6 +55,7 @@ export const AgentStack = () => {
       <Stack.Screen name="AgentManageBookings" component={ManageBookingsScreen} />
       <Stack.Screen name="AgentEditListing" component={EditListingScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="Receipt" component={ReceiptScreen} />
       <Stack.Screen name="AgentMarketplaceDetail" component={MarketplaceDetailScreen} />
       <Stack.Screen name="AgentAdvertisementDetail" component={AdvertisementDetailScreen} />
       <Stack.Screen name="Chat" component={ChatScreen} />
