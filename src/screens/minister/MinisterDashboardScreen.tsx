@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -100,6 +100,7 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
     { title: 'Verify BH Assistance', subtitle: 'Review sign-up requests', icon: 'shield-checkmark' as const, route: 'ManageAgentVerifications', color: '#22C55E' },
     { title: 'Manage Listings', subtitle: 'All property listings', icon: 'home' as const, route: 'ManageListings', color: '#0F766E' },
     { title: 'Complaints', subtitle: 'Respond to students', icon: 'chatbox-ellipses' as const, route: 'ManageComplaints', color: '#F97316' },
+    { title: 'Post a Notice', subtitle: 'Announce to your campus', icon: 'megaphone' as const, route: 'MinisterNotice', color: '#DB2777' },
     { title: 'Manage Uploads', subtitle: 'Home ads & media', icon: 'megaphone' as const, route: 'ManageHomeAds', color: '#3B82F6' },
   ];
 

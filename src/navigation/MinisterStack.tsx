@@ -1,10 +1,11 @@
-import React from 'react';
+﻿import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { MinisterTabs } from './MinisterTabs';
 import { ManageAgentsScreen } from '../screens/minister/ManageAgentsScreen';
 import { AgentDetailScreen } from '../screens/minister/AgentDetailScreen';
 import { AddAgentScreen } from '../screens/minister/AddAgentScreen';
 import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
+import { MinisterNoticeScreen } from '../screens/minister/MinisterNoticeScreen';
 import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen';
 import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
 import { AddListingScreen } from '../screens/admin/AddListingScreen';
@@ -24,6 +25,7 @@ export const MinisterStack = () => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MinisterTabs" component={MinisterTabs} />
+      <Stack.Screen name="MinisterNotice" component={MinisterNoticeScreen} />
       <Stack.Screen name="ManageAgents" component={ManageAgentsScreen} />
       <Stack.Screen name="AgentDetail" component={AgentDetailScreen} />
       <Stack.Screen name="AddAgent" component={AddAgentScreen} />

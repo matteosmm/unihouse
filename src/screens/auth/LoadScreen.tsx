@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -17,13 +17,17 @@ import { useNavigation } from '@react-navigation/native';
 /**
  * Branded landing screen, shown once before the sign in / sign up chooser.
  *
- * Two layers. Underneath, the tall-building photograph fills the screen edge
- * to edge under a heavy scrim, so it reads as dark texture rather than a
- * second photo competing with the brand art. On top, the branded artwork is
- * drawn with `contain`: cropping it would eat the wordmark at the top and the
- * tagline at the bottom, which is the whole point of that image. Its aspect is
- * taller than the artwork's, so the building fills the bands the artwork
- * cannot reach - that is what the backdrop is for.
+ * Two layers. Underneath, the tall-building photograph, which shows through
+ * anywhere the artwork PNG is transparent. On top, the branded artwork drawn
+ * with `cover` so it fills the screen edge to edge on every aspect ratio -
+ * `contain` left visible bands above and below it on tall phones, which is
+ * what "not fitting the screen" was. Cover crops the long edge instead, so
+ * the artwork's own margins absorb the difference rather than the layout.
+ *
+ * The call to action is mounted from the first frame and only changes label.
+ * Mounting it on a timer meant anything that delayed that timer left the
+ * screen with no way forward, and a control that arrives late reads as one
+ * that was never there.
  *
  * Every animation here uses only opacity and transform, so all of it runs on
  * the native driver and stays smooth while the JS thread is still busy
@@ -169,12 +173,45 @@ export const LoadScreen = () => {
           styles.art,
           { opacity: artOpacity, transform: [{ scale: artScale }] },
         ]}
-        resizeMode="contain"
+        resizeMode="cover"
         accessibilityRole="image"
         accessibilityLabel="UniHouse - find, book, live"
       />
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 36 }]}>
+      {/* The artwork now fills the screen, so its lower half is busy. This
+          scrim darkens the band the button sits in and nothing else. */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.88)']}
+        style={styles.footerScrim}
+        pointerEvents="none"
+      />
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 28 }]}>
+        {/* The button is mounted from the first frame and only changes label.
+            It used to be mounted by `ready`, so anything that stalled the
+            timer left the screen with no way forward at all - and a control
+            that appears late reads as one that is not there. */}
+        <Animated.View
+          style={{
+            transform: [{ translateY: ctaY }, { scale: ready ? pulseScale : 1 }],
+          }}
+        >
+          <TouchableOpacity
+            style={[styles.cta, !ready && styles.ctaWaiting]}
+            onPress={proceed}
+            disabled={!ready}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !ready }}
+            accessibilityLabel={ready ? 'Get started' : 'Getting things ready'}
+          >
+            <Text style={styles.ctaText}>{ready ? 'Get Started' : 'Getting ready'}</Text>
+            <Animated.View style={{ opacity: ctaOpacity }}>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </Animated.View>
+          </TouchableOpacity>
+        </Animated.View>
+
         {!ready && (
           <Animated.View style={{ opacity: loaderOpacity, alignItems: 'center' }}>
             <View style={styles.track}>
@@ -193,27 +230,6 @@ export const LoadScreen = () => {
                 />
               </Animated.View>
             </View>
-            <Text style={styles.loadingText}>Getting things ready</Text>
-          </Animated.View>
-        )}
-
-        {ready && (
-          <Animated.View
-            style={{
-              opacity: ctaOpacity,
-              transform: [{ translateY: ctaY }, { scale: pulseScale }],
-            }}
-          >
-            <TouchableOpacity
-              style={styles.cta}
-              onPress={proceed}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel="Get started"
-            >
-              <Text style={styles.ctaText}>Get Started</Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-            </TouchableOpacity>
           </Animated.View>
         )}
       </View>
@@ -236,12 +252,20 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  footerScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '38%',
+  },
   footer: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     alignItems: 'center',
+    gap: 20,
   },
   track: {
     width: TRACK_WIDTH,
@@ -257,14 +281,6 @@ const styles = StyleSheet.create({
   },
   sheen: {
     flex: 1,
-  },
-  loadingText: {
-    marginTop: 14,
-    fontSize: 12,
-    letterSpacing: 1.6,
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.65)',
-    fontWeight: '600',
   },
   // Solid, not translucent. The bottom of the artwork is pale concrete, so a
   // white-on-glass button disappeared into it - the filled brand colour reads
@@ -285,6 +301,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 12,
     elevation: 8,
+  },
+  // Dimmed rather than hidden while the session restores, so the control sits
+  // in the same place before and after - nothing appears or shifts.
+  ctaWaiting: {
+    backgroundColor: 'rgba(26,60,52,0.72)',
+    borderColor: 'rgba(255,255,255,0.45)',
   },
   ctaText: {
     color: '#FFFFFF',
