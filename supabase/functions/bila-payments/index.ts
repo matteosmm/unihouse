@@ -84,9 +84,18 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, 'Content-Type': 'application/json' },
   });
 
-/** Our idempotency key. Sent as `reference`, echoed back on the webhook. */
-const makeReference = (reservationId: string) =>
-  `UH-${reservationId.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
+/**
+ * Our idempotency key. Sent as `reference`, echoed back on the webhook.
+ *
+ * The prefix is load-bearing. Bila delivers every event to one endpoint, so the
+ * prefix is how the webhook tells a reservation from an agent payout from a
+ * marketplace subscription when the event name is missing:
+ *   UH- reservation   PO- agent payout   MS- marketplace subscription
+ */
+const makeReference = (id: string, prefix = 'UH') =>
+  `${prefix}-${id.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
+
+const MARKETPLACE_PREFIX = 'MS-';
 
 /**
  * Pay the BH Assistance their K240 for this reservation, right away.
@@ -163,6 +172,8 @@ serve(async (req: Request) => {
     if (action === 'wallets') return await wallets();
     if (action === 'initiate') return await initiate(raw);
     if (action === 'verify') return await verify(raw);
+    if (action === 'subscribe_marketplace') return await subscribeMarketplace(raw, req);
+    if (action === 'verify_marketplace') return await verifyMarketplace(raw, req);
     if (action === 'webhook') return await webhook(req, raw);
 
     // A signed webhook may arrive with no action marker at all; anything
@@ -516,6 +527,251 @@ async function verify(raw: string): Promise<Response> {
 }
 
 // ------------------------------------------------------------
+// POST { action: 'subscribe_marketplace', msisdn, network }
+//
+// K5 a week for marketplace upload access.
+//
+// The price is read from the database, never from the request. The client
+// sends only a phone number and a network; a modified app cannot buy a week
+// for one ngwee.
+//
+// The buyer is taken from the caller's JWT rather than the body for the same
+// reason - a supplied user_id would let anyone name whose account gets the
+// access. Paying for someone else is still possible by design (a friend can
+// settle it), but only by paying, never by claiming.
+// ------------------------------------------------------------
+async function callerId(req: Request): Promise<string | null> {
+  const auth = req.headers.get('Authorization') ?? '';
+  const token = auth.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+
+  const { data, error } = await admin().auth.getUser(token);
+  if (error || !data?.user) return null;
+  return data.user.id;
+}
+
+async function subscribeMarketplace(raw: string, req?: Request): Promise<Response> {
+  const { msisdn, network, user_id: bodyUserId } = JSON.parse(raw || '{}');
+
+  if (!msisdn || !network) {
+    return json({ error: 'msisdn and network are required' }, 400);
+  }
+
+  const db = admin();
+
+  // Prefer the JWT. Fall back to the body only so a service-role caller (a
+  // retry script, an admin tool) can still settle on someone's behalf.
+  const tokenUser = req ? await callerId(req) : null;
+  const userId = tokenUser ?? bodyUserId;
+
+  if (!userId) return json({ error: 'Sign in again and retry.' }, 401);
+
+  const { data: buyer } = await db
+    .from('users')
+    .select('id, full_name')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (!buyer) return json({ error: 'Account not found' }, 404);
+
+  const { data: settings } = await db
+    .from('marketplace_subscription_settings')
+    .select('price_ngwee, currency')
+    .eq('id', 1)
+    .maybeSingle();
+
+  const amount_ngwee = settings?.price_ngwee ?? 500;
+  const currency = settings?.currency ?? 'ZMW';
+  const reference = makeReference(userId, 'MS');
+
+  // Recorded before the call to Bila, so a webhook that beats our own response
+  // still finds a row to settle.
+  const { data: payment, error: payErr } = await db
+    .from('marketplace_subscription_payments')
+    .insert({
+      user_id: userId,
+      provider: 'bila',
+      reference,
+      amount_ngwee,
+      currency,
+      msisdn,
+      network,
+      status: 'pending',
+    })
+    .select()
+    .single();
+
+  if (payErr) return json({ error: payErr.message }, 500);
+
+  if (!BILA_SECRET_KEY || !BILA_WALLET_ID) {
+    return json(
+      {
+        error: 'Bila is not configured yet',
+        detail: 'Set BILA_SECRET_KEY and BILA_WALLET_ID as Supabase secrets.',
+        reference,
+        payment_id: payment.id,
+      },
+      501
+    );
+  }
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/collections/mobile-money`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: {
+        'x-api-key': BILA_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: amount_ngwee / 100,
+        reference,
+        phone: msisdn,
+        operator: String(network).toLowerCase(),
+        country: BILA_COUNTRY,
+        walletId: BILA_WALLET_ID,
+        narration: 'UniHouse marketplace access (1 week)',
+        ...(buyer.full_name ? { customerName: buyer.full_name } : {}),
+      }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+
+    if (!res.ok || body?.status === false) {
+      const reason = body?.message ?? `Bila returned HTTP ${res.status}`;
+      await db
+        .from('marketplace_subscription_payments')
+        .update({
+          status: 'failed',
+          failure_reason: reason,
+          provider_payload: body,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', payment.id);
+      return json({ error: reason }, 502);
+    }
+
+    const providerRef: string | null = body?.data?.id ?? null;
+    const bilaStatus: string = body?.data?.status ?? 'pending';
+
+    if (bilaStatus === 'successful') {
+      await db.rpc('settle_marketplace_subscription', {
+        p_reference: reference,
+        p_provider_ref: providerRef,
+        p_payload: body,
+      });
+      return json({ status: 'successful', reference, payment_id: payment.id, sandbox: IS_SANDBOX });
+    }
+
+    await db
+      .from('marketplace_subscription_payments')
+      .update({ provider_ref: providerRef, provider_payload: body })
+      .eq('id', payment.id);
+
+    return json({
+      status: bilaStatus,
+      reference,
+      payment_id: payment.id,
+      amount_kwacha: amount_ngwee / 100,
+      sandbox: IS_SANDBOX,
+      provider_status: bilaStatus,
+      message:
+        bilaStatus === 'otp-required'
+          ? 'Enter the OTP sent to your phone.'
+          : 'Approve the payment prompt on your phone.',
+    });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    await db
+      .from('marketplace_subscription_payments')
+      .update({
+        status: 'failed',
+        failure_reason: reason,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', payment.id);
+    return json({ error: reason }, 502);
+  }
+}
+
+// ------------------------------------------------------------
+// POST { action: 'verify_marketplace', reference? }
+//
+// Same reason the reservation flow has a verify: the webhook is the fast path,
+// not the only one. Without this a student can pay K5 and never get access
+// because a callback was dropped.
+// ------------------------------------------------------------
+async function verifyMarketplace(raw: string, req?: Request): Promise<Response> {
+  const { reference: suppliedRef, user_id: bodyUserId } = JSON.parse(raw || '{}');
+  if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
+
+  const db = admin();
+  let reference = suppliedRef;
+
+  if (!reference) {
+    const tokenUser = req ? await callerId(req) : null;
+    const userId = tokenUser ?? bodyUserId;
+    if (!userId) return json({ error: 'reference or a signed-in caller is required' }, 400);
+
+    const { data: payment } = await db
+      .from('marketplace_subscription_payments')
+      .select('reference, status')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!payment) return json({ status: 'no_payment' });
+    if (payment.status === 'successful') return json({ status: 'successful', already: true });
+    reference = payment.reference;
+  }
+
+  try {
+    const res = await fetch(
+      `${BILA_BASE_URL}/bila/collections/status/${encodeURIComponent(reference)}`,
+      {
+        method: 'GET',
+        signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+        headers: { 'x-api-key': BILA_SECRET_KEY },
+      }
+    );
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return json({ error: body?.message ?? `Bila returned HTTP ${res.status}` }, 502);
+    }
+
+    const status: string = body?.data?.status ?? 'unknown';
+
+    if (status === 'successful') {
+      const { data, error } = await db.rpc('settle_marketplace_subscription', {
+        p_reference: reference,
+        p_provider_ref: body?.data?.id ?? null,
+        p_payload: body,
+      });
+      if (error) return json({ error: error.message }, 500);
+      return json({ status: 'successful', settled: true, user_id: data });
+    }
+
+    if (status === 'failed') {
+      await db
+        .from('marketplace_subscription_payments')
+        .update({
+          status: 'failed',
+          failure_reason: body?.message ?? 'declined',
+          provider_payload: body,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('reference', reference);
+    }
+
+    return json({ status, settled: false, sandbox: IS_SANDBOX });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 502);
+  }
+}
+
+// ------------------------------------------------------------
 // Webhook signature
 // ------------------------------------------------------------
 const hmacSha256Hex = async (secret: string, message: string): Promise<string> => {
@@ -595,6 +851,40 @@ async function webhook(req: Request, raw: string): Promise<Response> {
   if (!reference) return json({ error: 'No reference on webhook' }, 400);
 
   const db = admin();
+
+  // Marketplace subscriptions ride the same endpoint. The MS- prefix on our
+  // own reference is what separates them from reservation collections, which
+  // are otherwise identical in shape.
+  if (reference.startsWith(MARKETPLACE_PREFIX)) {
+    const paid = status === 'successful' || event === 'collection.completed';
+
+    if (!paid) {
+      if (status === 'failed' || event === 'collection.failed') {
+        await db
+          .from('marketplace_subscription_payments')
+          .update({
+            status: 'failed',
+            failure_reason: collection?.message ?? status ?? 'declined',
+            provider_payload: parsed,
+            completed_at: new Date().toISOString(),
+          })
+          .eq('reference', reference);
+      }
+      return json({ received: true, settled: false, status: status ?? event });
+    }
+
+    const { data, error } = await db.rpc('settle_marketplace_subscription', {
+      p_reference: reference,
+      p_provider_ref: providerRef ?? null,
+      p_payload: parsed,
+    });
+
+    if (error) {
+      console.error('[bila] marketplace settle failed', error);
+      return json({ error: error.message }, 500); // non-2xx asks Bila to retry
+    }
+    return json({ received: true, settled: true, user_id: data });
+  }
 
   // Bila delivers transfer.* events to the same endpoint. Those settle an
   // agent payout, not a reservation. Our payout references are prefixed PO-,

@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
+import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
 import { NativeFeedAd } from '../../components/NativeFeedAd';
@@ -82,15 +83,14 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   }, [filter, searchQuery]);
 
   const checkUploadPermission = async () => {
+    if (!user?.id) return;
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('can_upload_marketplace')
-        .eq('id', user?.id)
-        .single();
-
-      if (error) throw error;
-      setCanUpload(data?.can_upload_marketplace || false);
+      // Goes through the subscription service rather than reading the flag
+      // directly: it sweeps lapsed weekly subscriptions first, so someone whose
+      // K5 ran out loses the upload button here rather than finding out when
+      // the insert is rejected.
+      const access = await getMarketplaceAccess(user.id);
+      setCanUpload(access.canUpload);
     } catch (error) {
       console.error('Error checking permission:', error);
     }
@@ -337,7 +337,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
         >
           <LinearGradient colors={gradients.secondary} style={styles.bannerGradient}>
             <Ionicons name="lock-closed" size={18} color={colors.white} />
-            <Text style={styles.bannerText}>Request Access to Sell Items</Text>
+            <Text style={styles.bannerText}>Sell your items — K5 a week</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </LinearGradient>
         </TouchableOpacity>

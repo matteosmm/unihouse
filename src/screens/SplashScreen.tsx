@@ -191,12 +191,27 @@ export const SplashScreen = ({ onFinish }: SplashScreenProps) => {
 
   return (
     <Animated.View style={[styles.container, { opacity: fadeOut }]}>
-      {/* Solid black backdrop.
-          This used to be a remote Unsplash photo behind a near-opaque gradient:
-          a network fetch on the very first frame of app launch, for an image
-          that was ~90% covered anyway and showed nothing at all offline. */}
+      {/* The same building photograph the auth screens use, so the launch runs
+          on one backdrop from here through the load screen to sign in.
+
+          It is the bundled asset, not the remote Unsplash photo this screen
+          originally had - that was a network fetch on the very first frame of
+          app launch for an image that showed nothing at all offline. This one
+          is in the binary and paints immediately. The scrim is heavy because
+          the logo, floating icons and white type all have to stay readable
+          over it. */}
       <View style={styles.backdrop}>
         <StatusBar style="light" />
+
+        <Image
+          source={require('../../assets/intro-background.jpg')}
+          style={styles.backdropImage}
+          resizeMode="cover"
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0.82)', 'rgba(0,0,0,0.92)']}
+          style={StyleSheet.absoluteFill}
+        />
 
         {/* Floating housing icons */}
         <FloatingIcon icon="🏠" delay={200} startX={width * 0.1} startY={height * 0.12} />
@@ -307,6 +322,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  backdropImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
   },
   floatingIcon: {
     position: 'absolute',
