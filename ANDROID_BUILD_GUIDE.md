@@ -7,7 +7,7 @@ Your Android app is being built with the following configuration:
 
 ### Build Information
 - **App Name:** UniHouse
-- **Package:** com.unihome.unihouse
+- **Package:** com.unihomes.unihouse
 - **Build Type:** Release APK
 - **Java Version:** 1.8.0_471
 - **Gradle Version:** 8.14.3
@@ -95,7 +95,7 @@ adb logcat | grep UniHouse
 4. Retry build: `powershell -File BUILD_ANDROID.ps1`
 
 ### If APK Won't Install
-- Uninstall previous version: `adb uninstall com.unihome.unihouse`
+- Uninstall previous version: `adb uninstall com.unihomes.unihouse`
 - Ensure device is connected: `adb devices`
 - Try again
 

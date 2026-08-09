@@ -5,7 +5,6 @@
  * This uses Supabase Realtime for signaling (exchanging SDP offers/answers and ICE candidates)
  * 
  * For production, consider using:
- * - ZegoCloud (easiest): npm install @zegocloud/zego-uikit-prebuilt-call-rn
  * - Agora: npm install react-native-agora
  * - Daily.co: npm install @daily-co/react-native-daily-js
  * 

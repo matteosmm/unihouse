@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -18,8 +18,13 @@ import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
+import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
+import { reverseGeocode } from '../../services/geocodingService';
+import { LocationPickerModal } from '../../components/LocationPickerModal';
+import { BlockingLoader } from '../../components/LoadingState';
 import { uploadMultipleImages } from '../../services/imageUploadService';
-import { colors, typography, spacing } from '../../theme';
+import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
 
 // Helper function to get full university name from code
@@ -45,6 +50,7 @@ const getUniversityLabel = (code: string): string => {
     'Mansa': 'Mansa University',
     'ZCU': 'Zambia Catholic University',
     'ICU': 'Information & Communications University',
+    'ZUT': 'Zambia University College of Technology (ZUT)',
     'ZESCO': 'ZESCO Training Centre',
     'Both': 'All Campuses',
   };
@@ -71,6 +77,35 @@ export const AddListingScreen = ({ navigation }: any) => {
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  // Reverse-geocoded from the pin. Advisory - the coordinates are what routing
+  // uses - but it is what makes a wrong pin obvious to the person placing it.
+  const [pinnedAddress, setPinnedAddress] = useState<string | null>(null);
+  const [capturingLocation, setCapturingLocation] = useState(false);
+  const [mapVisible, setMapVisible] = useState(false);
+
+  const useCurrentLocation = async () => {
+    setCapturingLocation(true);
+    try {
+      const loc = await captureCurrentLocation();
+      if (!loc) {
+        Alert.alert(
+          'Location unavailable',
+          'Could not get your location. Enable location permission, or pin it on the map instead.'
+        );
+        return;
+      }
+      setLatitude(loc.latitude);
+      setLongitude(loc.longitude);
+      // Same confirmation the picker gives: an address makes a GPS fix taken
+      // from the wrong side of the road obvious.
+      const place = await reverseGeocode(loc.latitude, loc.longitude);
+      setPinnedAddress(place?.address ?? loc.address ?? null);
+    } finally {
+      setCapturingLocation(false);
+    }
+  };
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -97,6 +132,17 @@ export const AddListingScreen = ({ navigation }: any) => {
 
     if (images.length === 0) {
       Alert.alert('Error', 'Please add at least one image');
+      return;
+    }
+
+    // Required for the same reason as on the assistance screen: without a pin
+    // the listing never appears on the map and a student who pays to unlock
+    // the location gets nothing.
+    if (!hasValidCoords(latitude, longitude)) {
+      Alert.alert(
+        'Location Required',
+        'Pin the boarding house on the map, or use "Use my location" while you are there.'
+      );
       return;
     }
 
@@ -134,28 +180,31 @@ export const AddListingScreen = ({ navigation }: any) => {
           available: true,
           owner_id: user?.id,
           university_proximity: university,
+          latitude,
+          longitude,
+          pinned_address: pinnedAddress,
         })
         .select('id')
         .single();
 
       if (error) throw error;
 
-      // Fire new listing notifications to students (ignore failures)
-      try {
-        if (insertedListing && user?.id) {
-          await notifyStudentsOfNewListing(
-            {
-              listing_id: insertedListing.id,
-              title,
-              location,
-              type,
-              price: parseFloat(price),
-            },
-            user.id,
-          );
-        }
-      } catch (notifyError) {
-        console.error('Error notifying students of new listing (admin):', notifyError);
+      // Announce it to students, but do NOT hold the screen on it. The listing
+      // is saved by this point; the broadcast is a fan-out across the whole
+      // student body and awaiting it left the uploader on a spinner for it.
+      if (insertedListing && user?.id) {
+        void notifyStudentsOfNewListing(
+          {
+            listing_id: insertedListing.id,
+            title,
+            location,
+            type,
+            price: parseFloat(price),
+          },
+          user.id,
+        ).catch((notifyError) =>
+          console.error('Error notifying students of new listing (admin):', notifyError)
+        );
       }
 
       Alert.alert('Success', 'Listing created successfully!');
@@ -170,7 +219,7 @@ export const AddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -180,166 +229,238 @@ export const AddListingScreen = ({ navigation }: any) => {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <Input
-          label="Title *"
-          placeholder="e.g., Modern 2-Bedroom Apartment"
-          value={title}
-          onChangeText={setTitle}
-        />
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.infoCard, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted, borderColor: theme.border }]}> 
+          <Ionicons name="information-circle" size={20} color={colors.primary} />
+          <Text style={[styles.infoText, { color: theme.text }]}>Create a complete listing with clear details and quality photos to improve student trust.</Text>
+        </View>
 
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Description *</Text>
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Basic Information</Text>
           <Input
-            placeholder="Describe the property..."
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            numberOfLines={4}
-            style={styles.textArea}
+            label="Title *"
+            placeholder="e.g., Modern 2-Bedroom Apartment"
+            value={title}
+            onChangeText={setTitle}
+          />
+
+          <View style={styles.inputGroup}>
+            <Text style={[styles.label, { color: theme.text }]}>Description *</Text>
+            <Input
+              placeholder="Describe the property..."
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              numberOfLines={4}
+              style={styles.textArea}
+            />
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.halfInput}>
+              <Input
+                label="Price (K/month) *"
+                placeholder="2000"
+                value={price}
+                onChangeText={setPrice}
+                keyboardType="numeric"
+              />
+            </View>
+            <View style={styles.halfInput}>
+              <Input
+                label="Location *"
+                placeholder="e.g., Riverside"
+                value={location}
+                onChangeText={setLocation}
+              />
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Property Details</Text>
+          <View style={styles.pickerContainer}>
+            <Text style={[styles.label, { color: theme.text }]}>Property Type</Text>
+            <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}> 
+              <Picker
+                selectedValue={type}
+                onValueChange={(value: any) => setType(value)}
+                style={[styles.picker, { color: theme.text }]}
+              >
+                <Picker.Item label="Apartment" value="apartment" />
+                <Picker.Item label="Room" value="room" />
+                <Picker.Item label="House" value="house" />
+                <Picker.Item label="Bed Space" value="bed_space" />
+                <Picker.Item label="Squatting Space" value="squatting_space" />
+              </Picker>
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.halfInput}>
+              <Input
+                label="Bedspaces"
+                placeholder="1"
+                value={bedrooms}
+                onChangeText={setBedrooms}
+                keyboardType="numeric"
+              />
+            </View>
+            <View style={styles.halfInput}>
+              <Input
+                label="Bathrooms"
+                placeholder="1"
+                value={bathrooms}
+                onChangeText={setBathrooms}
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+
+          <Input
+            label="Total Rooms Available"
+            placeholder="How many rooms can be booked?"
+            value={totalRooms}
+            onChangeText={setTotalRooms}
+            keyboardType="numeric"
           />
         </View>
 
-        <View style={styles.row}>
-          <View style={styles.halfInput}>
-            <Input
-              label="Price (K/month) *"
-              placeholder="2000"
-              value={price}
-              onChangeText={setPrice}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={styles.halfInput}>
-            <Input
-              label="Location *"
-              placeholder="e.g., Riverside"
-              value={location}
-              onChangeText={setLocation}
-            />
-          </View>
-        </View>
-
-        <View style={styles.pickerContainer}>
-          <Text style={styles.label}>Property Type</Text>
-          <View style={styles.pickerWrapper}>
-            <Picker
-              selectedValue={type}
-              onValueChange={(value: any) => setType(value)}
-              style={styles.picker}
-            >
-              <Picker.Item label="Apartment" value="apartment" />
-              <Picker.Item label="Room" value="room" />
-              <Picker.Item label="House" value="house" />
-              <Picker.Item label="Bed Space" value="bed_space" />
-              <Picker.Item label="Squatting Space" value="squatting_space" />
-            </Picker>
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          <View style={styles.halfInput}>
-            <Input
-              label="Bedspaces"
-              placeholder="1"
-              value={bedrooms}
-              onChangeText={setBedrooms}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={styles.halfInput}>
-            <Input
-              label="Bathrooms"
-              placeholder="1"
-              value={bathrooms}
-              onChangeText={setBathrooms}
-              keyboardType="numeric"
-            />
-          </View>
-        </View>
-
-        <Input
-          label="Total Rooms Available"
-          placeholder="How many rooms can be booked?"
-          value={totalRooms}
-          onChangeText={setTotalRooms}
-          keyboardType="numeric"
-        />
-
-        <View style={styles.pickerContainer}>
-          <Text style={styles.label}>University Proximity</Text>
-          {isAdmin ? (
-            <View style={styles.pickerWrapper}>
-              <Picker
-                selectedValue={university}
-                onValueChange={(value: any) => setUniversity(value)}
-                style={styles.picker}
-              >
-                <Picker.Item label="All Campuses" value="Both" />
-                {/* Copperbelt Province */}
-                <Picker.Item label="Copperbelt University (CBU)" value="CBU" />
-                <Picker.Item label="CBU School of Medicine" value="CBU-SOM" />
-                <Picker.Item label="Northrise University" value="Northrise" />
-                <Picker.Item label="Mukuba University" value="Mukuba" />
-                {/* Lusaka Province */}
-                <Picker.Item label="University of Zambia (UNZA)" value="UNZA" />
-                <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" />
-                <Picker.Item label="Cavendish University" value="Cavendish" />
-                <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" />
-                <Picker.Item label="Lusaka Apex Medical University" value="LAMU" />
-                <Picker.Item label="ZCAS University" value="ZCAS" />
-                <Picker.Item label="Chalimbana University" value="Chalimbana" />
-                <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" />
-                <Picker.Item label="DMI - St. Eugene University" value="DMI" />
-                <Picker.Item label="Texila American University" value="Texila" />
-                {/* Southern Province */}
-                <Picker.Item label="Mulungushi University" value="Mulungushi" />
-                <Picker.Item label="Victoria Falls University of Technology" value="VFUT" />
-                {/* Eastern Province */}
-                <Picker.Item label="Kwame Nkrumah University" value="KNU" />
-                {/* Other */}
-                <Picker.Item label="Mansa University" value="Mansa" />
-                <Picker.Item label="Zambia Catholic University" value="ZCU" />
-                <Picker.Item label="ICU" value="ICU" />
-              </Picker>
-            </View>
-          ) : (
-            <View style={[styles.pickerWrapper, styles.disabledPicker]}>
-              <View style={styles.lockedUniversity}>
-                <Ionicons name="lock-closed" size={16} color={colors.gray} style={{ marginRight: 8 }} />
-                <Text style={styles.lockedUniversityText}>
-                  {getUniversityLabel(agentUniversity)}
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>University and Contact</Text>
+          <View style={styles.pickerContainer}>
+            <Text style={[styles.label, { color: theme.text }]}>University Proximity</Text>
+            {isAdmin ? (
+              <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}> 
+                <Picker
+                  selectedValue={university}
+                  onValueChange={(value: any) => setUniversity(value)}
+                  style={[styles.picker, { color: theme.text }]}
+                >
+                  <Picker.Item label="All Campuses" value="Both" />
+                  <Picker.Item label="Copperbelt University (CBU)" value="CBU" />
+                  <Picker.Item label="CBU School of Medicine" value="CBU-SOM" />
+                  <Picker.Item label="Northrise University" value="Northrise" />
+                  <Picker.Item label="Mukuba University" value="Mukuba" />
+                  <Picker.Item label="University of Zambia (UNZA)" value="UNZA" />
+                  <Picker.Item label="Zambian Open University (ZAOU)" value="ZAOU" />
+                  <Picker.Item label="Cavendish University" value="Cavendish" />
+                  <Picker.Item label="University of Lusaka (UNILUS)" value="UNILUS" />
+                  <Picker.Item label="Lusaka Apex Medical University" value="LAMU" />
+                  <Picker.Item label="ZCAS University" value="ZCAS" />
+                  <Picker.Item label="Chalimbana University" value="Chalimbana" />
+                  <Picker.Item label="Levy Mwanawasa Medical University" value="LMMU" />
+                  <Picker.Item label="DMI - St. Eugene University" value="DMI" />
+                  <Picker.Item label="Texila American University" value="Texila" />
+                  <Picker.Item label="Mulungushi University" value="Mulungushi" />
+                  <Picker.Item label="Victoria Falls University of Technology" value="VFUT" />
+                  <Picker.Item label="Kwame Nkrumah University" value="KNU" />
+                  <Picker.Item label="Mansa University" value="Mansa" />
+                  <Picker.Item label="Zambia Catholic University" value="ZCU" />
+                  <Picker.Item label="ICU" value="ICU" />
+                  <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" />
+                </Picker>
+              </View>
+            ) : (
+              <View style={[styles.pickerWrapper, styles.disabledPicker, { borderColor: theme.border }]}> 
+                <View style={styles.lockedUniversity}>
+                  <Ionicons name="lock-closed" size={16} color={colors.gray} style={{ marginRight: spacing.xs }} />
+                  <Text style={[styles.lockedUniversityText, { color: theme.text }]}>
+                    {getUniversityLabel(agentUniversity)}
+                  </Text>
+                </View>
+                <Text style={styles.lockedHint}>
+                  Agents can only list properties near their registered university
                 </Text>
               </View>
-              <Text style={styles.lockedHint}>
-                Agents can only list properties near their registered university
+            )}
+          </View>
+
+          <Input
+            label="Amenities (comma separated)"
+            placeholder="WiFi, Parking, Security, etc."
+            value={amenities}
+            onChangeText={setAmenities}
+          />
+
+          <Input
+            label="Contact Phone Numbers (comma separated)"
+            placeholder="+260 XXX XXXXXX, +260 XXX XXXXXX"
+            value={phoneNumbers}
+            onChangeText={setPhoneNumbers}
+          />
+        </View>
+
+        {/* Boarding house location */}
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Boarding House Location *</Text>
+          <Text style={[styles.locationHint, { color: theme.textSecondary }]}>
+            Required. Capture the exact spot with GPS if you are there, or pin it on the map.
+            Students unlock this after paying the reservation fee.
+          </Text>
+
+          <View style={styles.locationButtons}>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.primary }]}
+              onPress={useCurrentLocation}
+              disabled={capturingLocation}
+            >
+              {capturingLocation ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Ionicons name="locate" size={18} color={colors.white} />
+              )}
+              <Text style={styles.locationBtnText}>Use my location</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => setMapVisible(true)}
+            >
+              <Ionicons name="map" size={18} color={colors.white} />
+              <Text style={styles.locationBtnText}>Pin on map</Text>
+            </TouchableOpacity>
+          </View>
+
+          {hasValidCoords(latitude, longitude) ? (
+            <View style={styles.coordsRow}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text style={[styles.coordsText, { color: theme.text }]} numberOfLines={2}>
+                {pinnedAddress
+                  ? pinnedAddress
+                  : `Pinned: ${latitude?.toFixed(5)}, ${longitude?.toFixed(5)}`}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.coordsRow}>
+              <Ionicons name="alert-circle" size={16} color={colors.error} />
+              <Text style={styles.coordsRequired}>
+                Location required - pin the house before saving
               </Text>
             </View>
           )}
         </View>
+        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
+          <View style={styles.mediaHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Photos</Text>
+            {images.length > 0 && (
+              <View style={styles.imageCountBadge}>
+                <Text style={styles.imageCountText}>{images.length}</Text>
+              </View>
+            )}
+          </View>
 
-        <Input
-          label="Amenities (comma separated)"
-          placeholder="WiFi, Parking, Security, etc."
-          value={amenities}
-          onChangeText={setAmenities}
-        />
-
-        <Input
-          label="Contact Phone Numbers (comma separated)"
-          placeholder="+260 XXX XXXXXX, +260 XXX XXXXXX"
-          value={phoneNumbers}
-          onChangeText={setPhoneNumbers}
-        />
-
-        <View style={styles.imagesSection}>
-          <Text style={styles.label}>Images</Text>
-          <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
+          <TouchableOpacity style={[styles.addImageButton, { borderColor: theme.border }]} onPress={pickImage}>
             <Ionicons name="camera" size={32} color={colors.primary} />
             <Text style={styles.addImageText}>Add Photos</Text>
+            <Text style={styles.addImageHint}>Use bright and clear room photos</Text>
           </TouchableOpacity>
 
-          {images.length > 0 && (
+          {images.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagesScroll}>
               {images.map((uri, index) => (
                 <View key={index} style={styles.imageContainer}>
@@ -348,11 +469,13 @@ export const AddListingScreen = ({ navigation }: any) => {
                     style={styles.removeImageButton}
                     onPress={() => removeImage(index)}
                   >
-                    <Ionicons name="close-circle" size={24} color={colors.error} />
+                    <Ionicons name="close-circle" size={22} color={colors.error} />
                   </TouchableOpacity>
                 </View>
               ))}
             </ScrollView>
+          ) : (
+            <Text style={[styles.emptyMediaText, { color: theme.textSecondary }]}>No photos selected yet.</Text>
           )}
         </View>
 
@@ -364,18 +487,47 @@ export const AddListingScreen = ({ navigation }: any) => {
         )}
 
         <Button
-          title={uploadingImages ? "Uploading Images..." : "Create Listing"}
+          title={uploadingImages ? 'Uploading Images...' : 'Create Listing'}
           onPress={handleSubmit}
           loading={loading}
           disabled={uploadingImages}
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+
+      {/* Search, pin, and see the address the pin resolves to. */}
+      <LocationPickerModal
+        visible={mapVisible}
+        onClose={() => setMapVisible(false)}
+        initial={{ latitude, longitude }}
+        onConfirm={(picked) => {
+          setLatitude(picked.latitude);
+          setLongitude(picked.longitude);
+          setPinnedAddress(picked.address);
+        }}
+      />
+      <BlockingLoader visible={uploadingImages} message="Uploading photos…" />
+    </AdminScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  locationHint: { fontSize: typography.sm, lineHeight: 19, marginBottom: spacing.md },
+  locationButtons: { flexDirection: 'row', gap: spacing.sm },
+  locationBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 12,
+    paddingVertical: 12,
+  },
+  locationBtnText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.semibold },
+  coordsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
+  coordsText: { fontSize: typography.sm, fontWeight: typography.semibold },
+  coordsRequired: { fontSize: typography.sm, color: colors.error, fontWeight: typography.semibold },
+
   container: {
     flex: 1,
     backgroundColor: colors.white,
@@ -385,7 +537,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing['2xl'],
+    paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderGray,
@@ -397,7 +549,36 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  contentContainer: {
     padding: spacing.lg,
+    paddingBottom: spacing['3xl'],
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: typography.sm,
+    lineHeight: 20,
+  },
+  sectionCard: {
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    marginBottom: spacing.sm,
   },
   inputGroup: {
     marginBottom: spacing.md,
@@ -426,7 +607,7 @@ const styles = StyleSheet.create({
   pickerWrapper: {
     borderWidth: 1,
     borderColor: colors.borderGray,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     backgroundColor: colors.white,
   },
   disabledPicker: {
@@ -447,7 +628,7 @@ const styles = StyleSheet.create({
     fontSize: typography.xs,
     color: colors.gray,
     marginTop: spacing.xs,
-    fontStyle: 'italic',
+    lineHeight: 18,
   },
   picker: {
     height: 50,
@@ -455,21 +636,49 @@ const styles = StyleSheet.create({
   imagesSection: {
     marginBottom: spacing.lg,
   },
+  mediaHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  imageCountBadge: {
+    minWidth: 26,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.primaryMuted,
+    alignItems: 'center',
+  },
+  imageCountText: {
+    fontSize: typography.xs,
+    fontWeight: typography.semibold,
+    color: colors.primary,
+  },
   addImageButton: {
     borderWidth: 2,
     borderColor: colors.borderGray,
     borderStyle: 'dashed',
-    borderRadius: 12,
-    padding: spacing.xl,
+    borderRadius: borderRadius.lg,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
   },
   addImageText: {
     fontSize: typography.base,
     color: colors.primary,
     fontWeight: typography.semibold,
     marginTop: spacing.sm,
+  },
+  addImageHint: {
+    fontSize: typography.sm,
+    color: colors.darkGray,
+    marginTop: spacing.xs,
+  },
+  emptyMediaText: {
+    marginTop: spacing.sm,
+    fontSize: typography.sm,
   },
   imagesScroll: {
     marginTop: spacing.sm,
@@ -481,14 +690,14 @@ const styles = StyleSheet.create({
   image: {
     width: 120,
     height: 120,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
   },
   removeImageButton: {
     position: 'absolute',
-    top: -8,
-    right: -8,
+    top: -6,
+    right: -6,
     backgroundColor: colors.white,
-    borderRadius: 12,
+    borderRadius: borderRadius.full,
   },
   uploadingContainer: {
     flexDirection: 'row',
@@ -496,7 +705,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.md,
     backgroundColor: colors.backgroundGray,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     marginBottom: spacing.md,
   },
   uploadingText: {
@@ -505,7 +714,10 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   submitButton: {
-    marginTop: spacing.xl,
-    marginBottom: spacing['2xl'],
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
   },
 });
+
+
+

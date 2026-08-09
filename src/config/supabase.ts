@@ -1,4 +1,4 @@
-import 'react-native-url-polyfill/auto';
+﻿import 'react-native-url-polyfill/auto';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -12,6 +12,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * - Never expose the service_role key on the client
  */
 const supabaseUrl = 'https://zyfingxkfudtltmdljgb.supabase.co';
+
+/**
+ * Exported so a bare storage path can be turned into a public URL without
+ * reaching for the client during render. See RemoteImage.resolveUri.
+ */
+export const SUPABASE_URL = supabaseUrl;
 const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5ZmluZ3hrZnVkdGx0bWRsamdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIyMDU4MzksImV4cCI6MjA3Nzc4MTgzOX0.8IPVfNiNqibsqC5Ilsc6SIDE6jFrE19Rt_3OgiE-lfM';
 
 /**

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,8 +20,13 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { uploadMultipleImages } from '../../services/imageUploadService';
 import { colors, typography, spacing } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
+import { captureCurrentLocation, hasValidCoords } from '../../services/locationService';
+import { reverseGeocode } from '../../services/geocodingService';
+import { LocationPickerModal } from '../../components/LocationPickerModal';
+import { BlockingLoader } from '../../components/LoadingState';
 
 export const AgentAddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -36,13 +41,42 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const [totalRooms, setTotalRooms] = useState('1');
   const [amenities, setAmenities] = useState('');
   const [phoneNumbers, setPhoneNumbers] = useState('');
-  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'Both'>('Both');
+  const [landlordPhone, setLandlordPhone] = useState('');
+  const [university, setUniversity] = useState<'CBU' | 'Northrise' | 'Ndola' | 'ZUT' | 'Both'>('Both');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  // Reverse-geocoded from the pin. Advisory - the coordinates are what routing
+  // uses - but it is what makes a wrong pin obvious to the person placing it.
+  const [pinnedAddress, setPinnedAddress] = useState<string | null>(null);
+  const [capturingLocation, setCapturingLocation] = useState(false);
+  const [mapVisible, setMapVisible] = useState(false);
+
+  const useCurrentLocation = async () => {
+    setCapturingLocation(true);
+    try {
+      const loc = await captureCurrentLocation();
+      if (!loc) {
+        Alert.alert(
+          'Location unavailable',
+          'Could not get your location. Please enable location permission, or pin it on the map instead.'
+        );
+        return;
+      }
+      setLatitude(loc.latitude);
+      setLongitude(loc.longitude);
+      // Same confirmation the picker gives: an address makes a GPS fix taken
+      // from the wrong side of the road obvious.
+      const place = await reverseGeocode(loc.latitude, loc.longitude);
+      setPinnedAddress(place?.address ?? loc.address ?? null);
+    } finally {
+      setCapturingLocation(false);
+    }
+  };
 
   const canUpload = canAgentUpload(user);
-  const trialStatus = getTrialStatusInfo(user);
 
   const pickImages = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -65,27 +99,10 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   const handleSubmit = async () => {
     // Check if agent can upload
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload listings. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload listings. Contact support for assistance.'
+      );
       return;
     }
 
@@ -96,6 +113,26 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
 
     if (images.length === 0) {
       Alert.alert('Error', 'Please add at least one image');
+      return;
+    }
+
+    // Guard the numeric columns so a bad value surfaces as a readable message
+    // instead of a Postgres "numeric field overflow".
+    const priceValue = parseFloat(price);
+    if (!Number.isFinite(priceValue) || priceValue < 0) {
+      Alert.alert('Error', 'Enter a valid price.');
+      return;
+    }
+    if (priceValue > 9_999_999_999) {
+      Alert.alert('Error', 'That price is too large. Enter the monthly rent in Kwacha.');
+      return;
+    }
+
+    if (!hasValidCoords(latitude, longitude)) {
+      Alert.alert(
+        'Location Required',
+        'Pin the boarding house on the map, or use "Use my location" while you are there. Students rely on this to find and get directions to the house.'
+      );
       return;
     }
 
@@ -127,30 +164,35 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           phone_numbers: phoneNumbersArray,
           images: uploadedImageUrls,
           available: true,
+          occupancy_status: 'available',
           owner_id: user?.id,
           university_proximity: university,
+          landlord_phone: landlordPhone.trim() || null,
+          latitude,
+          longitude,
+          pinned_address: pinnedAddress,
         })
         .select('id')
         .single();
 
       if (error) throw error;
 
-      // Fire new listing notifications to students (ignore failures)
-      try {
-        if (insertedListing && user?.id) {
-          await notifyStudentsOfNewListing(
-            {
-              listing_id: insertedListing.id,
-              title,
-              location,
-              type,
-              price: parseFloat(price),
-            },
-            user.id,
-          );
-        }
-      } catch (notifyError) {
-        console.error('Error notifying students of new listing (agent):', notifyError);
+      // Announce it to students, but do NOT hold the screen on it. The listing
+      // is saved by this point; the broadcast is a fan-out across the whole
+      // student body and awaiting it left the uploader on a spinner for it.
+      if (insertedListing && user?.id) {
+        void notifyStudentsOfNewListing(
+          {
+            listing_id: insertedListing.id,
+            title,
+            location,
+            type,
+            price: parseFloat(price),
+          },
+          user.id,
+        ).catch((notifyError) =>
+          console.error('Error notifying students of new listing (agent):', notifyError)
+        );
       }
 
       Alert.alert('Success', 'Listing created successfully!');
@@ -165,7 +207,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="dark" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -220,12 +262,12 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>Property Type</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker}>
-              <Picker.Item label="Apartment" value="apartment" />
-              <Picker.Item label="Room" value="room" />
-              <Picker.Item label="House" value="house" />
-              <Picker.Item label="Bed Space" value="bed_space" />
-              <Picker.Item label="Squatting Space" value="squatting_space" />
+            <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker} mode="dropdown">
+              <Picker.Item label="Apartment" value="apartment" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Room" value="room" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="House" value="house" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Bed Space" value="bed_space" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Squatting Space" value="squatting_space" color={colors.primary} style={styles.pickerItem} />
             </Picker>
           </View>
         </View>
@@ -262,11 +304,12 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         <View style={styles.pickerContainer}>
           <Text style={styles.label}>University Proximity</Text>
           <View style={styles.pickerWrapper}>
-            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker}>
-              <Picker.Item label="All Campuses" value="Both" />
-              <Picker.Item label="CBU (Copperbelt University)" value="CBU" />
-              <Picker.Item label="Northrise University" value="Northrise" />
-              <Picker.Item label="Ndola Campus" value="Ndola" />
+            <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker} mode="dropdown">
+              <Picker.Item label="All Campuses" value="Both" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="CBU (Copperbelt University)" value="CBU" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Northrise University" value="Northrise" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Zambia University College of Technology (ZUT)" value="ZUT" color={colors.primary} style={styles.pickerItem} />
+              <Picker.Item label="Ndola Campus" value="Ndola" color={colors.primary} style={styles.pickerItem} />
             </Picker>
           </View>
         </View>
@@ -284,6 +327,60 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           value={phoneNumbers}
           onChangeText={setPhoneNumbers}
         />
+
+        <Input
+          label="Landlord's Phone Line"
+          placeholder="+260 XXX XXXXXX â€” used to confirm bookings"
+          value={landlordPhone}
+          onChangeText={setLandlordPhone}
+          keyboardType="phone-pad"
+        />
+
+        {/* Boarding house location */}
+        <View style={styles.locationSection}>
+          <Text style={styles.label}>Boarding House Location *</Text>
+          <Text style={styles.locationHint}>
+            Required. Capture the exact spot with GPS if you're there, or pin it on the map.
+          </Text>
+          <View style={styles.locationButtons}>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.primary }]}
+              onPress={useCurrentLocation}
+              disabled={capturingLocation}
+            >
+              {capturingLocation ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Ionicons name="locate" size={18} color={colors.white} />
+              )}
+              <Text style={styles.locationBtnText}>Use my location</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.locationBtn, { backgroundColor: colors.secondary }]}
+              onPress={() => setMapVisible(true)}
+            >
+              <Ionicons name="map" size={18} color={colors.white} />
+              <Text style={styles.locationBtnText}>Pin on map</Text>
+            </TouchableOpacity>
+          </View>
+          {hasValidCoords(latitude, longitude) ? (
+            <View style={styles.coordsRow}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text style={styles.coordsText} numberOfLines={2}>
+                {pinnedAddress
+                  ? pinnedAddress
+                  : `Pinned: ${latitude?.toFixed(5)}, ${longitude?.toFixed(5)}`}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.coordsRow}>
+              <Ionicons name="alert-circle" size={16} color={colors.error} />
+              <Text style={styles.coordsRequired}>
+                Location required â€” pin the house before saving
+              </Text>
+            </View>
+          )}
+        </View>
 
         <View style={styles.imagesSection}>
           <Text style={styles.label}>Images *</Text>
@@ -329,7 +426,20 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Search, pin, and see the address the pin resolves to. */}
+      <LocationPickerModal
+        visible={mapVisible}
+        onClose={() => setMapVisible(false)}
+        initial={{ latitude, longitude }}
+        onConfirm={(picked) => {
+          setLatitude(picked.latitude);
+          setLongitude(picked.longitude);
+          setPinnedAddress(picked.address);
+        }}
+      />
+      <BlockingLoader visible={uploadingImages} message="Uploading photos…" />
+    </AgentScreenLayout>
   );
 };
 
@@ -392,6 +502,12 @@ const styles = StyleSheet.create({
   },
   picker: {
     height: 50,
+    color: colors.primary,
+  },
+  pickerItem: {
+    backgroundColor: colors.white,
+    color: colors.primary,
+    fontSize: 16,
   },
   imagesSection: {
     marginBottom: spacing.lg,
@@ -467,4 +583,49 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: 0,
   },
+  locationSection: {
+    marginBottom: spacing.lg,
+  },
+  locationHint: {
+    fontSize: typography.xs,
+    color: colors.gray,
+    marginBottom: spacing.sm,
+  },
+  locationButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  locationBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    borderRadius: 12,
+  },
+  locationBtnText: {
+    color: colors.white,
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+  },
+  coordsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  coordsText: {
+    fontSize: typography.sm,
+    color: colors.darkGray,
+    fontWeight: typography.semibold,
+  },
+  coordsRequired: {
+    fontSize: typography.sm,
+    color: colors.error,
+    fontWeight: typography.semibold,
+  },
+
 });
+
+

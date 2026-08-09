@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,11 +20,14 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
+import { initiatePhoneCall, initiateWhatsAppCall } from '../../services/callService';
 import { Listing, User } from '../../types';
 import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
+import { RemoteImage } from '../../components/RemoteImage';
 import { Input } from '../../components/Input';
 import { resolvePaywallForBooking, ResolvedPaywallSettings } from '../../services/agentPaywallService';
+import { getReservationForListing, getReservationFee } from '../../services/reservationService';
 import { checkChatExists, createChat, getOrCreateChat } from '../../services/chatService';
 
 const { width, height } = Dimensions.get('window');
@@ -46,12 +49,23 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
   const [chatLoading, setChatLoading] = useState(false);
   const [paywall, setPaywall] = useState<ResolvedPaywallSettings | null>(null);
   const [agent, setAgent] = useState<User | null>(null);
+  // Drives whether contact and calling are unlocked on this screen. The
+  // database enforces the same rule, so this only controls presentation.
+  const [hasPaidReservation, setHasPaidReservation] = useState(false);
+  // Kwacha, because the legacy bookings table stores a plain number. The
+  // authority is reservation_settings; 10 is only the value shown before the
+  // fetch lands.
+  const [reservationFeeKwacha, setReservationFeeKwacha] = useState(10);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const flatListRef = useRef<any>(null);
   const galleryFlatListRef = useRef<any>(null);
 
   // Safe images array
-  const images = listing?.images && listing.images.length > 0 ? listing.images : ['https://via.placeholder.com/400x300?text=No+Image'];
+  // Empty rather than a remote 'No Image' graphic: RemoteImage draws a local
+  // placeholder, so a listing with no photos does not need working internet in
+  // order to show that it has no photos.
+  const images: string[] =
+    listing?.images && listing.images.length > 0 ? listing.images : [''];
 
   const scrollToImage = (index: number) => {
     const safeIndex = Math.min(index, images.length - 1);
@@ -78,6 +92,24 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
         console.error('Failed to load agent for listing:', error);
       }
     };
+
+    const loadReservationState = async () => {
+      if (!user?.id) return;
+      try {
+        const reservation = await getReservationForListing(listing.id, user.id);
+        setHasPaidReservation(reservation?.status === 'paid');
+      } catch {
+        // Treat an unknown state as locked — the database decides regardless.
+        setHasPaidReservation(false);
+      }
+    };
+
+    void loadReservationState();
+
+    // Stored in ngwee; this screen's legacy booking row wants kwacha.
+    getReservationFee()
+      .then((ngwee) => setReservationFeeKwacha(Math.round(ngwee / 100)))
+      .catch(() => {});
 
     loadAgent();
   }, [listing.owner_id]);
@@ -132,7 +164,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           notes,
           status: 'pending',
           payment_status: 'unpaid',
-          reservation_fee: 250,
+          reservation_fee: reservationFeeKwacha,
           payment_deadline: paymentDeadline.toISOString(),
         })
         .select()
@@ -159,7 +191,10 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       try {
         const resolved = await resolvePaywallForBooking(bookingData.id);
         setPaywall(resolved);
-        const fee = resolved?.reservationFee ?? 250;
+        // The live figure, not the per-agent paywall's older number: the
+        // reservation fee is a single platform-wide K10 now, and this booking
+        // row has to agree with what the payment screen will actually charge.
+        const fee = reservationFeeKwacha;
         await supabase
           .from('bookings')
           .update({ 
@@ -167,22 +202,20 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           })
           .eq('id', bookingData.id);
         Alert.alert(
-          'Booking Created! 🎉',
-          `Please pay the reservation fee of K${fee} within ${resolved?.instructions ? 'the instructed timeframe' : '3 days'} to secure your booking. ${newAvailableRooms} room(s) remaining.`,
+          'Booking Created! ðŸŽ‰',
+          `Reserve it for ZMW ${fee} to unlock the location and contact details. The rest is paid to the BH Assistance directly. ${newAvailableRooms} room(s) remaining.`,
           [
             {
               text: 'Pay Later',
               style: 'cancel',
-              onPress: () => navigation.navigate('Bookings'),
+              onPress: () => navigation.navigate('MyBookings'),
             },
             {
               text: 'Pay Now',
               onPress: () => {
-                navigation.navigate('Payment', {
-                  bookingId: bookingData.id,
-                  listingTitle: listing.title,
-                  totalPrice,
-                });
+                // The proof-upload screen is gone; payment is the Bila
+                // reservation flow now.
+                navigation.navigate('ReserveListing', { listing });
               },
             },
           ]
@@ -190,10 +223,10 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       } catch (paywallError) {
         console.error('Failed to load paywall settings', paywallError);
         Alert.alert(
-          'Booking Created! 🎉',
+          'Booking Created! ðŸŽ‰',
           `Please pay the reservation fee within 3 days to secure your booking. ${newAvailableRooms} room(s) remaining.`,
           [
-            { text: 'OK', onPress: () => navigation.navigate('Bookings') },
+            { text: 'OK', onPress: () => navigation.navigate('MyBookings') },
           ]
         );
       }
@@ -204,8 +237,26 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
+  /**
+   * Support route for students who have not paid. Every admin and union leader
+   * shares one support inbox, so whoever is free answers - the student is not
+   * left waiting on one person. The listing title is handed over as an opening
+   * line so support knows what is being asked about.
+   */
+  const handleMessageAdmin = () => {
+    navigation.navigate('StudentSupportChat', {
+      prefill: `Hi, I have a question about "${listing.title}".`,
+    });
+  };
+
   const handleContactAgent = async () => {
     if (!user || !listing) return;
+    // Second gate. The button already hides this path when unpaid, but a
+    // deep link or a stale screen must not slip past it.
+    if (!hasPaidReservation) {
+      handleMessageAdmin();
+      return;
+    }
     setChatLoading(true);
     try {
       const chat = await getOrCreateChat({ listingId: listing.id, buyerId: user.id, sellerId: listing.owner_id });
@@ -213,62 +264,51 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       if (chat) {
         navigation.navigate('Chat', { chatId: chat.id });
       } else {
-        Alert.alert('Error', 'Unable to start chat with the agent.');
+        Alert.alert('Error', 'Unable to start chat with the BH Assistance.');
       }
     } catch (error) {
       console.error('Failed to open chat with agent', error);
-      Alert.alert('Error', 'Failed to open chat with the agent.');
+      Alert.alert('Error', 'Failed to open chat with the BH Assistance.');
     } finally {
       setChatLoading(false);
     }
   };
 
-  const handleVideoCallAgent = () => {
+  const handleVideoCallAgent = async () => {
     if (!user || !agent) {
       Alert.alert('Error', 'Unable to start call. Please try again.');
       return;
     }
     
     const phoneNumber = agent?.phone || (listing.phone_numbers && listing.phone_numbers[0]);
-    const callId = `call_${user.id}_${agent.id}_${Date.now()}`;
-    
-    // Navigate to built-in video call screen
-    navigation.navigate('VideoCall', {
-      callId,
-      channelId: callId,
-      chatId: null,
-      userId: user.id,
-      userName: user.full_name,
-      receiverId: agent.id,
-      receiverName: agent.full_name,
-      receiverPhone: phoneNumber,
-      isVideoCall: true,
-      isCaller: true,
-    });
+    if (!phoneNumber) {
+      Alert.alert('No number available', 'This BH Assistance has not published a contact number.');
+      return;
+    }
+
+    // Video goes through WhatsApp. The in-app call screen has no media
+    // transport - it asks for audio permission and draws mute/camera
+    // buttons, but nothing is streamed between the devices, so a call
+    // placed through it connects nobody. Real audio and video need a
+    // provider (Agora, Daily, Zego). Until one is wired in, handing off
+    // is a call that actually connects rather than one that looks like it.
+    await initiateWhatsAppCall(phoneNumber, 'video');
   };
 
-  const handleVoiceCallAgent = () => {
+  const handleVoiceCallAgent = async () => {
     if (!user || !agent) {
       Alert.alert('Error', 'Unable to start call. Please try again.');
       return;
     }
     
     const phoneNumber = agent?.phone || (listing.phone_numbers && listing.phone_numbers[0]);
-    const callId = `call_${user.id}_${agent.id}_${Date.now()}`;
-    
-    // Navigate to built-in voice call screen
-    navigation.navigate('VideoCall', {
-      callId,
-      channelId: callId,
-      chatId: null,
-      userId: user.id,
-      userName: user.full_name,
-      receiverId: agent.id,
-      receiverName: agent.full_name,
-      receiverPhone: phoneNumber,
-      isVideoCall: false,
-      isCaller: true,
-    });
+    if (!phoneNumber) {
+      Alert.alert('No number available', 'This BH Assistance has not published a contact number.');
+      return;
+    }
+
+    // Voice uses the handset dialler, which always works.
+    await initiatePhoneCall(phoneNumber);
   };
 
   const renderImageGallery = () => {
@@ -322,10 +362,11 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             }}
             renderItem={({ item }) => (
               <View style={styles.fullImageContainer}>
-                <Image 
-                  source={{ uri: item }} 
-                  style={styles.fullImage} 
-                  resizeMode="contain" 
+                <RemoteImage
+                  uri={item}
+                  style={styles.fullImage}
+                  resizeMode="contain"
+                  fallbackIcon="home-outline"
                 />
               </View>
             )}
@@ -372,7 +413,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                     currentImageIndex === index && styles.galleryThumbActive
                   ]}
                 >
-                  <Image source={{ uri: img }} style={styles.galleryThumbImage} />
+                  <RemoteImage uri={img} style={styles.galleryThumbImage} showSpinner={false} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -396,7 +437,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.propertyPreview}>
-              <Image source={{ uri: images[0] }} style={styles.previewImage} />
+              <RemoteImage uri={images[0]} style={styles.previewImage} fallbackIcon="home-outline" />
               <View style={styles.previewInfo}>
                 <Text style={[styles.previewTitle, { color: theme.text }]}>{listing.title}</Text>
                 <Text style={styles.previewPrice}>K{listing.price}/month</Text>
@@ -521,7 +562,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           }}
           renderItem={({ item }) => (
             <TouchableOpacity onPress={() => setShowGallery(true)}>
-              <Image source={{ uri: item }} style={styles.carouselImage} />
+              <RemoteImage uri={item} style={styles.carouselImage} fallbackIcon="home-outline" />
             </TouchableOpacity>
           )}
           keyExtractor={(_, index) => index.toString()}
@@ -594,7 +635,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                   currentImageIndex === index && styles.thumbnailActive
                 ]}
               >
-                <Image source={{ uri: img }} style={styles.thumbnailImage} />
+                <RemoteImage uri={img} style={styles.thumbnailImage} showSpinner={false} />
               </TouchableOpacity>
             ))}
             {images.length > 4 && (
@@ -689,7 +730,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
             {/* Agent Information */}
             {agent && (
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Agent Information</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>BH Assistance Information</Text>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() =>
@@ -731,36 +772,37 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
               </View>
             )}
 
-            {/* Contact Information */}
-            {listing.phone_numbers && listing.phone_numbers.length > 0 && (
-              <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact Information</Text>
-                {listing.phone_numbers.map((phone, index) => (
-                  <View key={index} style={[styles.contactCard, { backgroundColor: theme.surface }]}>
-                    <View style={styles.phoneInfo}>
-                      <Ionicons name="call" size={20} color={colors.primary} />
-                      <Text style={[styles.phoneNumber, { color: theme.text }]}>{phone}</Text>
-                    </View>
-                    <View style={styles.contactButtons}>
-                      <TouchableOpacity
-                        style={styles.contactButton}
-                        onPress={() => handleCall(phone)}
-                      >
-                        <Ionicons name="call" size={18} color={colors.white} />
-                        <Text style={styles.contactButtonText}>Call</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.contactButton, styles.whatsappButton]}
-                        onPress={() => handleWhatsApp(phone)}
-                      >
-                        <Ionicons name="logo-whatsapp" size={18} color={colors.white} />
-                        <Text style={styles.contactButtonText}>WhatsApp</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))}
+            {/* Contact details are the thing the reservation fee buys, so they
+                are not shown here. The database enforces this as well, via
+                get_unlocked_listing_details - hiding them in the UI alone would
+                still leave them readable straight from the REST API. */}
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact Information</Text>
+              <View style={[styles.contactCard, { backgroundColor: theme.surface, alignItems: 'center' }]}>
+                <Ionicons name="lock-closed" size={26} color={colors.gray} />
+                <Text
+                  style={[styles.phoneNumber, { color: theme.text, marginTop: 8, textAlign: 'center' }]}
+                >
+                  Unlocks when you reserve
+                </Text>
+                <Text
+                  style={[
+                    styles.description,
+                    { color: theme.textSecondary, textAlign: 'center', marginTop: 4 },
+                  ]}
+                >
+                  Reserving shows the exact spot on the map and lets you call or message the
+                  BH Assistance directly.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.contactButton, { marginTop: 12, paddingHorizontal: 20 }]}
+                  onPress={() => navigation.navigate('ReserveListing', { listing })}
+                >
+                  <Ionicons name="lock-open" size={16} color={colors.white} />
+                  <Text style={styles.contactButtonText}>Reserve to unlock</Text>
+                </TouchableOpacity>
               </View>
-            )}
+            </View>
 
             {/* Location */}
             <View style={styles.section}>
@@ -790,7 +832,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                     setShowGallery(true);
                   }}
                 >
-                  <Image source={{ uri: img }} style={styles.galleryImage} />
+                  <RemoteImage uri={img} style={styles.galleryImage} fallbackIcon="home-outline" />
                 </TouchableOpacity>
               ))}
             </View>
@@ -811,7 +853,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                 style={[styles.reviewCard, { backgroundColor: theme.surface }]}
               >
                 <View style={styles.reviewHeader}>
-                  <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>Agent Reviews</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>BH Assistance Reviews</Text>
                   <View style={styles.reviewRating}>
                     <Ionicons name="star" size={18} color="#FFB800" />
                     <Text style={[styles.reviewRatingText, { color: theme.text }]}>{(agent.average_rating ?? 0).toFixed(1)}</Text>
@@ -837,36 +879,86 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       {/* Footer with Price and Actions */}
       <View style={[styles.footer, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
         <View style={styles.footerContent}>
+          {/* Calling is part of what the fee unlocks, so these route to the
+              reservation flow until it is paid. Hiding the contact card while
+              leaving a call button here would defeat the point. */}
           <View style={styles.footerLeft}>
             <View style={styles.footerCallButtons}>
               <TouchableOpacity
                 style={[styles.footerCallBtn, { backgroundColor: theme.surface }]}
-                onPress={handleVoiceCallAgent}
+                onPress={() =>
+                  hasPaidReservation
+                    ? handleVoiceCallAgent()
+                    : navigation.navigate('ReserveListing', { listing })
+                }
               >
-                <Ionicons name="call" size={20} color={colors.primary} />
+                <Ionicons
+                  name={hasPaidReservation ? 'call' : 'lock-closed'}
+                  size={20}
+                  color={hasPaidReservation ? colors.primary : colors.gray}
+                />
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.footerCallBtn, { backgroundColor: theme.surface }]}
-                onPress={handleVideoCallAgent}
+                onPress={() =>
+                  hasPaidReservation
+                    ? handleVideoCallAgent()
+                    : navigation.navigate('ReserveListing', { listing })
+                }
               >
-                <Ionicons name="videocam" size={20} color={colors.primary} />
+                <Ionicons
+                  name={hasPaidReservation ? 'videocam' : 'lock-closed'}
+                  size={20}
+                  color={hasPaidReservation ? colors.primary : colors.gray}
+                />
               </TouchableOpacity>
             </View>
           </View>
-          <TouchableOpacity 
-            style={[styles.messageBtn, { borderColor: colors.primary }]}
-            onPress={handleContactAgent}
+          {/* Messaging is gated with calling: an open chat is a direct line to
+              the assistance, so leaving it unlocked would let a student arrange
+              everything without ever paying the fee.
+
+              Unpaid students are not left with a dead button - the same tap
+              opens support instead, where any admin or union leader can pick
+              the conversation up. Questions about a listing still get answered;
+              they just do not go straight to the assistance. */}
+          <TouchableOpacity
+            style={[
+              styles.messageBtn,
+              { borderColor: hasPaidReservation ? colors.primary : theme.border },
+            ]}
+            onPress={() =>
+              hasPaidReservation ? handleContactAgent() : handleMessageAdmin()
+            }
             disabled={chatLoading}
           >
-            <Text style={[styles.messageBtnText, { color: colors.primary }]}>
-              {chatLoading ? 'Loading...' : 'Message'}
+            <Ionicons
+              name={hasPaidReservation ? 'chatbubble-outline' : 'shield-checkmark-outline'}
+              size={14}
+              color={hasPaidReservation ? colors.primary : theme.textSecondary}
+              style={{ marginRight: 5 }}
+            />
+            <Text
+              style={[
+                styles.messageBtnText,
+                { color: hasPaidReservation ? colors.primary : theme.textSecondary },
+              ]}
+            >
+              {/* Naming who the tap reaches. "Message" said nothing about
+                  which of the two very different conversations it opened. */}
+              {chatLoading
+                ? 'Opening…'
+                : hasPaidReservation
+                ? `Message ${agent?.full_name?.split(' ')[0] ?? 'BH Assistance'}`
+                : 'Message Admin'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          {/* Reservation flow: pay the fee, unlock the pin and contact. */}
+          <TouchableOpacity
             style={styles.bookNowBtn}
-            onPress={() => setShowBookingModal(true)}
+            onPress={() => navigation.navigate('ReserveListing', { listing })}
           >
-            <Text style={styles.bookNowBtnText}>Book Now</Text>
+            <Text style={styles.bookNowBtnText}>Reserve</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -1286,6 +1378,7 @@ const styles = StyleSheet.create({
   },
   messageBtn: {
     flex: 1,
+    flexDirection: 'row',
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
     borderRadius: 8,

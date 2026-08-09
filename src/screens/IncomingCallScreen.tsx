@@ -41,6 +41,8 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
 
   const { user } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
+  const callChannelRef = useRef<any>(null);
+  const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Animations
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -91,26 +93,78 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
     channel
       .on('broadcast', { event: 'call_status' }, (payload) => {
         const { status } = payload.payload || {};
-        if (status === 'ended' || status === 'cancelled') {
+        if (status === 'ended' || status === 'cancelled' || status === 'declined' || status === 'missed') {
           Vibration.cancel();
+          dismissIncomingCall();
           navigation.goBack();
         }
       })
       .subscribe();
 
+    callChannelRef.current = channel;
+
+    const scheduleMissedTimeout = async () => {
+      const maxRingDurationMs = 45 * 1000;
+      let remainingMs = maxRingDurationMs;
+
+      try {
+        const { data } = await supabase
+          .from('call_sessions')
+          .select('started_at,status')
+          .eq('id', callId)
+          .maybeSingle();
+
+        if (data?.status && data.status !== 'ringing') {
+          Vibration.cancel();
+          dismissIncomingCall();
+          navigation.goBack();
+          return;
+        }
+
+        if (data?.started_at) {
+          const elapsedMs = Date.now() - new Date(data.started_at).getTime();
+          remainingMs = Math.max(0, maxRingDurationMs - elapsedMs);
+        }
+      } catch (error) {
+        console.warn('[CALL] Timeout pre-check error:', error);
+      }
+
+      if (remainingMs === 0) {
+        await broadcastStatus('missed');
+        await updateCallStatus('missed');
+        Vibration.cancel();
+        dismissIncomingCall();
+        navigation.goBack();
+        return;
+      }
+
+      ringTimeoutRef.current = setTimeout(async () => {
+        await broadcastStatus('missed');
+        await updateCallStatus('missed');
+        Vibration.cancel();
+        dismissIncomingCall();
+        navigation.goBack();
+      }, remainingMs);
+    };
+
+    scheduleMissedTimeout();
+
     return () => {
       Vibration.cancel();
       pulse.stop();
+      if (ringTimeoutRef.current) {
+        clearTimeout(ringTimeoutRef.current);
+      }
       dismissIncomingCall();
+      callChannelRef.current = null;
       supabase.removeChannel(channel);
     };
   }, [callId]);
 
   const broadcastStatus = async (status: string) => {
-    if (!callId) return;
+    if (!callId || !callChannelRef.current) return;
     try {
-      const channel = supabase.channel(`call:${callId}`);
-      await channel.send({
+      await callChannelRef.current.send({
         type: 'broadcast',
         event: 'call_status',
         payload: { status, from: user?.id },
@@ -127,7 +181,7 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
         .from('call_sessions')
         .update({
           status,
-          ended_at: status === 'declined' ? new Date().toISOString() : undefined,
+          ended_at: status === 'declined' || status === 'missed' ? new Date().toISOString() : undefined,
         })
         .eq('id', callId);
     } catch (error) {
@@ -138,14 +192,15 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
   const handleAnswer = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
+    if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     Vibration.cancel();
     dismissIncomingCall();
     
     await broadcastStatus('answered');
     await updateCallStatus('connected');
     
-    // Navigate to ZegoCall screen for real audio/video
-    navigation.replace('ZegoCall', {
+    // Navigate to the in-app call screen
+    navigation.replace('ActiveCall', {
       callId,
       channelId: channelId || callId,
       chatId,
@@ -162,6 +217,7 @@ export const IncomingCallScreen = ({ route, navigation }: IncomingCallScreenProp
   const handleDecline = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
+    if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     Vibration.cancel();
     dismissIncomingCall();
     

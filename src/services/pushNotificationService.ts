@@ -1,13 +1,8 @@
-import * as Notifications from 'expo-notifications';
+﻿import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform, Alert } from 'react-native';
 import { supabase } from '../config/supabase';
-import { 
-  registerForPushNotificationsFirebase, 
-  setupFirebaseMessageHandlers,
-  getFCMToken 
-} from './firebaseNotificationService';
 
 // Configure notification handler
 Notifications.setNotificationHandler({
@@ -19,54 +14,9 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const isExpoGo = () => {
-  try {
-    // `appOwnership === 'expo'` indicates the Expo Go app.
-    // In SDK 53, remote push (device) notifications are not supported in Expo Go on Android.
-    return Constants.appOwnership === 'expo';
-  } catch {
-    return false;
-  }
-};
-
-const maybeSetAndroidNotificationChannel = async () => {
-  if (Platform.OS !== 'android') return;
-
-  try {
-    // Create high-priority channel for important notifications
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'UniHouse Notifications',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#42A5F5',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: false,
-    });
-
-    // Create urgent channel for messages and calls
-    await Notifications.setNotificationChannelAsync('urgent', {
-      name: 'Messages & Calls',
-      description: 'Urgent notifications for messages and calls',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 500, 200, 500],
-      lightColor: '#FF0000',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: true, // Can bypass Do Not Disturb
-    });
-
-    console.log('[PUSH] Android notification channels created');
-  } catch (error) {
-    console.warn('Failed to set Android notification channel', error);
-  }
-};
+import { isExpoGo } from '../utils/expoEnv';
+import { PUSH_DELIVERY_MODE, PUSH_HEALTH_TTL_MS } from '../config/push';
+import { channelIdForType, ensureNotificationChannels } from './notificationPresenter';
 
 /**
  * Check if token is an Expo push token
@@ -134,32 +84,35 @@ const getUserPushTokenBestEffort = async (userId: string): Promise<string | null
 };
 
 /**
- * Register for push notifications and get Expo push token
- * Now also tries Firebase for better reliability
+ * Register for push notifications and get an Expo push token.
+ *
+ * We standardise on Expo push tokens (ExponentPushToken[...]). On Android, Expo
+ * delivers these through Firebase Cloud Messaging using the bundled
+ * google-services.json, so notifications pop up as heads-up banners even when
+ * the app is fully closed â€” no Supabase edge function or FCM server key handling
+ * required on the client.
+ *
+ * Requirements for closed-app delivery (all build-time, not code):
+ *  - A development or production build (NOT Expo Go â€” remote push is disabled
+ *    in Expo Go on Android since SDK 53).
+ *  - FCM credentials uploaded to the Expo project (`eas credentials`), so Expo's
+ *    push service can talk to your Firebase project.
  */
 export const registerForPushNotifications = async (
   userId: string,
   existingToken?: string | null
 ): Promise<string | null> => {
   try {
+    // Always set Android channels first, and before any early return: LOCAL
+    // notifications (the logged-out catch-up, realtime, foreground pushes)
+    // need them even where remote push is unavailable - simulators, Expo Go,
+    // or a device that declines permission.
+    await ensureNotificationChannels();
+
     // Check if device is physical (push notifications don't work on simulator)
     if (!Device.isDevice) {
       console.log('Push notifications only work on physical devices');
       return null;
-    }
-
-    // Always set Android channel so local notifications work reliably.
-    await maybeSetAndroidNotificationChannel();
-
-    // Try Firebase first for better reliability (works when app is closed)
-    try {
-      const fcmToken = await registerForPushNotificationsFirebase(userId);
-      if (fcmToken) {
-        console.log('[PUSH] Registered with Firebase FCM');
-        return fcmToken;
-      }
-    } catch (fcmError) {
-      console.log('[PUSH] Firebase not available, falling back to Expo:', fcmError);
     }
 
     // Expo Go limitation (SDK 53+): remote push is not supported on Android.
@@ -199,12 +152,16 @@ export const registerForPushNotifications = async (
       console.warn('Expo project ID not found. Push token registration may fail.');
     }
 
-    let token = existingToken ?? null;
+    // Reuse the existing token only if it is already an Expo push token.
+    // Anything else (e.g. a legacy raw FCM token) is discarded so we re-fetch
+    // a proper Expo token â€” this migrates old installs onto the new pipeline.
+    let token: string | null =
+      existingToken && looksLikeExpoPushToken(existingToken) ? existingToken : null;
 
     if (token) {
-      console.log('Using existing push token');
+      console.log('Using existing Expo push token');
     } else {
-      // Get Expo push token
+      // Get a fresh Expo push token
       const tokenData = await Notifications.getExpoPushTokenAsync(
         projectId
           ? {
@@ -309,6 +266,91 @@ export const registerForPushNotifications = async (
 };
 
 /**
+ * Should the APP send this push itself?
+ *
+ * Returns true unless the database is confirmed to be delivering these
+ * notifications. Every uncertain case answers true, because the failure
+ * modes are not equal: a duplicate notification is a nuisance, a missing one
+ * is a broken feature. So a missing RPC, an error, a timeout or an
+ * unconfigured trigger all fall back to the app sending.
+ *
+ * The result is cached for PUSH_HEALTH_TTL_MS so this costs one round trip
+ * every few minutes rather than one per notification, and so installing the
+ * trigger starts taking effect without an app restart.
+ */
+let serverPushHealthy: boolean | null = null;
+let serverPushCheckedAt = 0;
+
+export const shouldAppSendPush = async (): Promise<boolean> => {
+  if (PUSH_DELIVERY_MODE === 'client') return true;
+  if (PUSH_DELIVERY_MODE === 'server') return false;
+
+  const fresh = Date.now() - serverPushCheckedAt < PUSH_HEALTH_TTL_MS;
+  if (fresh && serverPushHealthy !== null) return !serverPushHealthy;
+
+  try {
+    const { data, error } = await supabase.rpc('server_push_ready');
+
+    // A missing function (server path never installed) lands here.
+    if (error) throw error;
+
+    serverPushHealthy = data === true;
+  } catch {
+    serverPushHealthy = false;
+  }
+
+  serverPushCheckedAt = Date.now();
+
+  if (!serverPushHealthy) {
+    console.log('[PUSH] Server-side delivery unavailable — sending from the app.');
+  }
+  return !serverPushHealthy;
+};
+
+/** Force the next check to hit the database. Useful right after running the SQL. */
+export const resetPushDeliveryCache = (): void => {
+  serverPushHealthy = null;
+  serverPushCheckedAt = 0;
+};
+
+/**
+ * Watch for FCM/APNs rotating the device push token.
+ *
+ * A rotated token silently invalidates the one stored in Supabase, so the user
+ * stops receiving notifications with no visible error. When rotation happens we
+ * re-fetch a fresh Expo token and persist it. Passing `null` as the existing
+ * token forces a new fetch rather than reusing the stale one.
+ */
+let tokenRotationSubscription: { remove: () => void } | null = null;
+
+export const startPushTokenRotationWatch = (userId: string): void => {
+  // Remote-push APIs throw fatally in Expo Go on Android (SDK 53+).
+  if (Platform.OS === 'android' && isExpoGo()) return;
+
+  stopPushTokenRotationWatch();
+
+  try {
+    tokenRotationSubscription = Notifications.addPushTokenListener(() => {
+      console.log('[PUSH] Device push token rotated â€” re-registering');
+      registerForPushNotifications(userId, null).catch((error) =>
+        console.warn('[PUSH] Failed to re-register after token rotation', error)
+      );
+    });
+  } catch (error) {
+    console.warn('[PUSH] Could not subscribe to push token rotation', error);
+  }
+};
+
+export const stopPushTokenRotationWatch = (): void => {
+  try {
+    tokenRotationSubscription?.remove();
+  } catch {
+    // ignore
+  }
+  tokenRotationSubscription = null;
+};
+
+/**
  * Remove push token from database (on logout)
  */
 export const unregisterPushNotifications = async (userId: string): Promise<void> => {
@@ -350,9 +392,12 @@ export const unregisterPushNotifications = async (userId: string): Promise<void>
 };
 
 /**
- * Send push notification to a user with retry logic
- * Uses multiple approaches for maximum reliability
- * Supports both Expo and FCM tokens
+ * Send a push notification to a user directly via the Expo Push API.
+ *
+ * This is intentionally client-side and Supabase-free: the sender's app posts
+ * to https://exp.host/--/api/v2/push/send with the recipient's Expo push token.
+ * Expo forwards to FCM (Android) / APNs (iOS), so the OS shows a heads-up popup
+ * even when the recipient's app is closed â€” the WhatsApp-style behaviour.
  */
 export const sendPushNotification = async (
   userId: string,
@@ -362,48 +407,10 @@ export const sendPushNotification = async (
   retryCount: number = 0
 ): Promise<boolean> => {
   const MAX_RETRIES = 2;
-  
+
   try {
     console.log(`[PUSH] Sending notification to user: ${userId} (attempt ${retryCount + 1})`);
-    
-    // Method 1: Try server-side via Supabase Edge Function (handles both FCM and Expo)
-    try {
-      const response = await supabase.functions.invoke('send-push-notification', {
-        body: {
-          userId,
-          title,
-          body,
-          data: data || {},
-        },
-      });
-      
-      if (!response.error && response.data?.success) {
-        console.log(`[PUSH] ✅ Sent via Edge Function (${response.data.tokenType})`);
-        return true;
-      }
-      console.log('[PUSH] Edge Function response:', response.data);
-    } catch (edgeFnErr) {
-      console.log('[PUSH] Edge Function not available, trying direct methods');
-    }
 
-    // Method 2: Try server-side via Supabase RPC
-    try {
-      const { data: rpcResult, error: rpcError } = await supabase.rpc('send_push_notification_direct', {
-        p_user_id: userId,
-        p_title: title,
-        p_body: body,
-        p_data: data || {},
-      });
-      
-      if (!rpcError && rpcResult === true) {
-        console.log(`[PUSH] ✅ Sent via server-side RPC`);
-        return true;
-      }
-    } catch (rpcErr) {
-      console.log('[PUSH] Server-side RPC not available, falling back to client-side');
-    }
-
-    // Method 3: Client-side - get token and determine type
     const pushToken = await getUserPushTokenBestEffort(userId);
 
     if (!pushToken) {
@@ -413,47 +420,27 @@ export const sendPushNotification = async (
 
     console.log(`[PUSH] Token found: ${pushToken.substring(0, 40)}...`);
 
-    // Determine token type and send accordingly
     if (looksLikeExpoPushToken(pushToken)) {
-      // Send via Expo Push API
       return await sendViaExpoPushAPI(pushToken, title, body, data, userId, retryCount);
-    } else if (looksLikeFCMToken(pushToken)) {
-      // Send via Edge Function for FCM tokens
-      console.log('[PUSH] FCM token detected, sending via Edge Function...');
-      try {
-        const response = await supabase.functions.invoke('send-push-notification', {
-          body: {
-            token: pushToken,
-            title,
-            body,
-            data: data || {},
-            tokenType: 'fcm',
-          },
-        });
-        
-        if (!response.error && response.data?.success) {
-          console.log(`[PUSH] ✅ Sent FCM notification via Edge Function`);
-          return true;
-        }
-        console.warn('[PUSH] FCM via Edge Function failed:', response.data?.error);
-      } catch (fcmErr) {
-        console.warn('[PUSH] FCM Edge Function error:', fcmErr);
-      }
-      return false;
-    } else {
-      console.warn('[PUSH] Unknown token format, skipping');
-      return false;
     }
+
+    // Legacy: a raw FCM token from an older install. We no longer register these,
+    // and delivering them requires server-side FCM credentials we deliberately
+    // avoid. The recipient gets a fresh Expo token the next time their app opens.
+    console.warn(
+      '[PUSH] Recipient still has a legacy FCM token; skipping. It will be replaced with an Expo token on their next app launch.'
+    );
+    return false;
   } catch (error) {
     console.error('[PUSH] Error:', error);
-    
+
     // Retry on network errors
     if (retryCount < MAX_RETRIES) {
       console.log(`[PUSH] Network error, retrying in 2 seconds...`);
       await new Promise(resolve => setTimeout(resolve, 2000));
       return sendPushNotification(userId, title, body, data, retryCount + 1);
     }
-    
+
     return false;
   }
 };
@@ -470,8 +457,14 @@ const sendViaExpoPushAPI = async (
   retryCount: number
 ): Promise<boolean> => {
   const MAX_RETRIES = 2;
-  
-  // Build message with enhanced settings for reliability
+
+  // Route urgent types (messages/calls) to the high-priority 'urgent' channel so
+  // they pop up as heads-up banners and can bypass Do Not Disturb. Everything
+  // else goes to 'default', which is also MAX importance - so every type pops.
+  const type = (data && (data.type as string)) || '';
+  const channelId = channelIdForType(type);
+
+  // Build message with enhanced settings for reliable closed-app delivery.
   const message = {
     to: pushToken,
     sound: 'default',
@@ -479,9 +472,9 @@ const sendViaExpoPushAPI = async (
     body: body,
     data: data || {},
     priority: 'high',
-    channelId: 'default',
+    channelId,
     android: {
-      channelId: 'default',
+      channelId,
       priority: 'high',
       sound: 'default',
       vibrate: [0, 250, 250, 250],
@@ -518,11 +511,35 @@ const sendViaExpoPushAPI = async (
     (Array.isArray(result?.errors) ? result.errors[0]?.message : undefined) ||
     null;
 
+  const errorCode = ticket?.details?.error ?? null;
+
   if (isSuccess) {
-    console.log(`[PUSH] ✅ Notification sent successfully!`);
+    console.log(`[PUSH] âœ… Notification sent successfully!`);
   } else {
-    console.warn('[PUSH] ❌ Failed:', errorMessage || 'Unknown error');
+    console.warn('[PUSH] âŒ Failed:', errorMessage || 'Unknown error');
     
+    // DeviceNotRegistered means this token is dead - the app was uninstalled,
+    // or the token rotated and we still hold the old one. Retrying cannot
+    // help, and leaving it active silently blocks EVERY future notification
+    // to this user. Retire it; the next app open issues a fresh one.
+    if (errorCode === 'DeviceNotRegistered') {
+      console.warn('[PUSH] Token no longer registered - deactivating it.');
+      try {
+        await supabase
+          .from('user_push_tokens')
+          .update({ active: false })
+          .eq('push_token', pushToken);
+        await supabase
+          .from('users')
+          .update({ push_token: null })
+          .eq('id', userId)
+          .eq('push_token', pushToken);
+      } catch (cleanupError) {
+        console.warn('[PUSH] Could not deactivate dead token', cleanupError);
+      }
+      return false;
+    }
+
     // Retry on failure
     if (retryCount < MAX_RETRIES && !errorMessage?.includes('InvalidCredentials')) {
       console.log(`[PUSH] Retrying in 2 seconds...`);
@@ -551,23 +568,213 @@ const sendViaExpoPushAPI = async (
 };
 
 /**
- * Send push notification to multiple users
+ * Expo accepts up to 100 messages per request, and they do not have to be
+ * identical - each entry carries its own token and data payload.
+ */
+const EXPO_PUSH_BATCH_SIZE = 100;
+
+/** Cap on the size of a single `.in(...)` filter, to keep the URL sane. */
+const TOKEN_LOOKUP_CHUNK = 200;
+
+const chunk = <T,>(items: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+};
+
+/**
+ * Resolve push tokens for many users at once.
+ *
+ * The per-user path (`getUserPushTokenBestEffort`) costs up to three round
+ * trips EACH, which is ruinous for a broadcast. This does the same job for the
+ * whole audience in a couple of queries.
+ */
+const getPushTokensForUsers = async (userIds: string[]): Promise<Map<string, string>> => {
+  const tokens = new Map<string, string>();
+
+  for (const group of chunk(userIds, TOKEN_LOOKUP_CHUNK)) {
+    try {
+      const { data } = await supabase
+        .from('user_push_tokens')
+        .select('user_id, push_token, last_used_at')
+        .in('user_id', group)
+        .eq('active', true)
+        .order('last_used_at', { ascending: false });
+
+      // Ordered newest-first, so the first token seen per user is the freshest.
+      (data || []).forEach((row: any) => {
+        if (row.push_token && !tokens.has(row.user_id)) {
+          tokens.set(row.user_id, row.push_token);
+        }
+      });
+    } catch (error) {
+      console.warn('[PUSH] Bulk token lookup failed for a chunk', error);
+    }
+  }
+
+  // Older deployments only ever wrote users.push_token.
+  const missing = userIds.filter((userId) => !tokens.has(userId));
+
+  for (const group of chunk(missing, TOKEN_LOOKUP_CHUNK)) {
+    try {
+      const { data } = await supabase.from('users').select('id, push_token').in('id', group);
+
+      (data || []).forEach((row: any) => {
+        if (row.push_token) {
+          tokens.set(row.id, row.push_token);
+        }
+      });
+    } catch (error) {
+      console.warn('[PUSH] Bulk fallback token lookup failed for a chunk', error);
+    }
+  }
+
+  return tokens;
+};
+
+export interface BulkPushMessage {
+  userId: string;
+  title: string;
+  body: string;
+  data?: any;
+}
+
+/**
+ * Deliver many push notifications in as few requests as possible.
+ *
+ * Sending a broadcast one recipient at a time meant roughly five sequential
+ * round trips per person (three token lookups, the Expo call, a log insert),
+ * with 2-second sleeps on any retry. For an audience of a few hundred that is
+ * minutes of work - and it ran while the uploader sat on a spinner.
+ *
+ * Messages may differ per recipient, so callers can still give each person
+ * their own `notification_id` for tap-routing and de-duplication.
+ */
+export const sendPushNotificationsBatch = async (
+  messages: BulkPushMessage[]
+): Promise<number> => {
+  const userIds = Array.from(new Set(messages.map((message) => message.userId).filter(Boolean)));
+  if (userIds.length === 0) return 0;
+
+  const tokens = await getPushTokensForUsers(userIds);
+
+  // Legacy raw FCM tokens cannot be delivered client-side; they are replaced
+  // with an Expo token the next time that user opens the app.
+  const deliverable = messages.filter((message) => {
+    const token = tokens.get(message.userId);
+    return Boolean(token && looksLikeExpoPushToken(token));
+  });
+
+  if (deliverable.length === 0) {
+    console.log('[PUSH] Bulk send: no deliverable Expo tokens in this audience');
+    return 0;
+  }
+
+  let successCount = 0;
+
+  for (const batch of chunk(deliverable, EXPO_PUSH_BATCH_SIZE)) {
+    const payloads = batch.map((message) => {
+      const channelId = channelIdForType((message.data?.type as string) || '');
+
+      return {
+        to: tokens.get(message.userId) as string,
+        sound: 'default',
+        title: message.title,
+        body: message.body,
+        data: message.data || {},
+        priority: 'high',
+        channelId,
+        android: {
+          channelId,
+          priority: 'high',
+          sound: 'default',
+          vibrate: [0, 250, 250, 250],
+        },
+        ios: {
+          sound: 'default',
+          _displayInForeground: true,
+        },
+        ttl: 3600,
+      };
+    });
+
+    try {
+      const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-encoding': 'gzip, deflate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payloads),
+      });
+
+      const result = await response.json();
+      const tickets = Array.isArray(result?.data) ? result.data : [];
+
+      const logs: any[] = [];
+      const deadTokens: string[] = [];
+
+      batch.forEach((message, index) => {
+        const token = tokens.get(message.userId) as string;
+        const ticket = tickets[index];
+        const isSuccess = ticket?.status === 'ok';
+        const errorMessage = ticket?.message || ticket?.details?.error || null;
+
+        if (isSuccess) successCount += 1;
+        if (ticket?.details?.error === 'DeviceNotRegistered') deadTokens.push(token);
+
+        logs.push({
+          user_id: message.userId,
+          push_token: token,
+          title: message.title,
+          body: message.body,
+          data: message.data || {},
+          status: isSuccess ? 'sent' : 'failed',
+          error_message: errorMessage,
+          receipt_id: ticket?.id || null,
+        });
+      });
+
+      // A dead token silently blocks EVERY future notification to that user,
+      // so retire it here exactly as the single-send path does.
+      if (deadTokens.length > 0) {
+        try {
+          await supabase
+            .from('user_push_tokens')
+            .update({ active: false })
+            .in('push_token', deadTokens);
+        } catch (cleanupError) {
+          console.warn('[PUSH] Could not deactivate dead tokens', cleanupError);
+        }
+      }
+
+      try {
+        await supabase.from('push_notification_logs').insert(logs);
+      } catch {
+        console.warn('[PUSH] Failed to log batch (non-fatal)');
+      }
+    } catch (error) {
+      console.error('[PUSH] Bulk send failed for a batch', error);
+    }
+  }
+
+  console.log(`[PUSH] Bulk send: ${successCount}/${deliverable.length} delivered`);
+  return successCount;
+};
+
+/**
+ * Send the same push notification to multiple users.
  */
 export const sendBulkPushNotifications = async (
   userIds: string[],
   title: string,
   body: string,
   data?: any
-): Promise<number> => {
-  let successCount = 0;
-
-  for (const userId of userIds) {
-    const success = await sendPushNotification(userId, title, body, data);
-    if (success) successCount++;
-  }
-
-  return successCount;
-};
+): Promise<number> =>
+  sendPushNotificationsBatch(userIds.map((userId) => ({ userId, title, body, data })));
 
 /**
  * Create notification and send push
@@ -605,7 +812,7 @@ export const createNotificationWithPush = async (
  * Handle notification tap (when user taps notification)
  */
 export const handleNotificationResponse = async (
-  response: Notifications.NotificationResponse,
+  response: any,
   navigation: any
 ) => {
   try {
@@ -652,7 +859,11 @@ export const handleNotificationResponse = async (
 
     const type = notificationType;
 
-    let role: 'student' | 'admin' | 'agent' | undefined;
+    // Which stack is mounted IS the role: RootNavigator picks it from
+    // users.role. MinisterMain was missing here, so a union leader tapping
+    // any notification fell through to the generic list instead of the
+    // screen it was about.
+    let role: 'student' | 'admin' | 'agent' | 'minister' | undefined;
     try {
       const rootState = navigation?.getRootState?.();
       const topRoute = rootState?.routes?.[rootState.index ?? 0];
@@ -660,6 +871,8 @@ export const handleNotificationResponse = async (
 
       if (topName === 'AdminMain') {
         role = 'admin';
+      } else if (topName === 'MinisterMain') {
+        role = 'minister';
       } else if (topName === 'AgentMain') {
         role = 'agent';
       } else if (topName === 'StudentMain') {
@@ -668,6 +881,11 @@ export const handleNotificationResponse = async (
     } catch (stateError) {
       console.error('Error resolving role from navigation state:', stateError);
     }
+
+    // Ministers do staff work but their stack registers only some of the
+    // admin screens. Route them where a screen exists and let everything
+    // else fall back to the notification list rather than a dead route.
+    const isStaff = role === 'admin' || role === 'minister';
 
     const safeNavigate = (routeName: string, params?: any) => {
       try {
@@ -695,6 +913,37 @@ export const handleNotificationResponse = async (
 
     if (!type) {
       safeNavigate('Notifications');
+      return;
+    }
+
+    // A payment reference means there is a receipt behind this notification,
+    // and that is what all three roles want when they tap it - proof for the
+    // student, what sold for the assistance, the split for an admin. Handled
+    // before the switch so one branch covers every role. The Receipt screen is
+    // registered on all four stacks.
+    const receiptRef = (payload.reference || data.reference) as string | undefined;
+    if (receiptRef && (type === 'payment' || type === 'booking')) {
+      safeNavigate('Receipt', { reference: receiptRef });
+      return;
+    }
+
+    // A paid student who has heard nothing from their assistance.
+    // A prompt to correct the spaces count.
+    if ((payload.type || data.type) === 'availability') {
+      if (isStaff) {
+        safeNavigate('ManageListings');
+      } else if (role === 'agent') {
+        safeNavigate('AgentManageListings');
+      }
+      return;
+    }
+
+    if ((payload.type || data.type) === 'agent_unresponsive') {
+      if (isStaff) {
+        safeNavigate('AdminUnanswered');
+      } else if (role === 'agent') {
+        safeNavigate('AgentChats');
+      }
       return;
     }
 
@@ -763,14 +1012,14 @@ export const handleNotificationResponse = async (
         const bookingId = payload.booking_id as string | undefined;
         if (role === 'student') {
           if (bookingId) {
-            safeNavigate('Payment', { bookingId });
+            safeNavigate('MyBookings');
           } else {
             safeNavigate('MyBookings');
           }
         } else if (role === 'admin') {
           safeNavigate('ManageBookings');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         } else {
           safeNavigate('Notifications');
         }
@@ -788,7 +1037,7 @@ export const handleNotificationResponse = async (
         } else if (role === 'admin') {
           safeNavigate('ManagePayments');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         } else {
           safeNavigate('Notifications');
         }
@@ -797,10 +1046,33 @@ export const handleNotificationResponse = async (
       case 'listing': {
         if (role === 'student') {
           safeNavigate('Listings');
-        } else if (role === 'admin') {
+        } else if (isStaff) {
+          // Both AdminStack and MinisterStack register ManageListings.
           safeNavigate('ManageListings');
         } else if (role === 'agent') {
           safeNavigate('AgentManageListings');
+        } else {
+          safeNavigate('Notifications');
+        }
+        break;
+      }
+      case 'complaint': {
+        // Only MinisterStack and AdminStack have these.
+        if (isStaff) {
+          const complaintId = payload.complaint_id as string | undefined;
+          if (complaintId) {
+            safeNavigate('ComplaintDetail', { complaintId });
+          } else {
+            safeNavigate('ManageComplaints');
+          }
+        } else {
+          safeNavigate('MyComplaints');
+        }
+        break;
+      }
+      case 'verification': {
+        if (isStaff) {
+          safeNavigate('ManageAgentVerifications');
         } else {
           safeNavigate('Notifications');
         }
@@ -873,8 +1145,20 @@ export const updateBadgeCount = async (userId: string): Promise<void> => {
       user_uuid: userId,
     });
 
-    if (!error && data !== null) {
+    if (!error && typeof data === 'number') {
       await Notifications.setBadgeCountAsync(data);
+      return;
+    }
+
+    // Fallback when RPC is missing or returns invalid data.
+    const { count, error: countError } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('read', false);
+
+    if (!countError) {
+      await Notifications.setBadgeCountAsync(count || 0);
     }
   } catch (error) {
     console.error('Error updating badge count:', error);

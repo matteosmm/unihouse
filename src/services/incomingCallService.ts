@@ -11,7 +11,7 @@
  * - Works when app is in foreground or background
  */
 
-import { AppState, AppStateStatus, Vibration, Platform } from 'react-native';
+import { AppState, Vibration, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { Audio } from 'expo-av';
 import { supabase } from '../config/supabase';
@@ -28,6 +28,7 @@ let isShowingIncomingCall = false;
 
 // Ringtone sound
 let ringtoneSound: Audio.Sound | null = null;
+const CALL_RING_TIMEOUT_MS = 45 * 1000;
 
 /**
  * Initialize incoming call listener for a user
@@ -71,7 +72,12 @@ export const initializeIncomingCallListener = async (userId: string) => {
         },
         (payload) => {
           console.log('[INCOMING_CALL] Call status updated:', payload.new?.status);
-          if (payload.new?.status === 'ended' || payload.new?.status === 'cancelled' || payload.new?.status === 'missed') {
+          if (
+            payload.new?.status === 'ended' ||
+            payload.new?.status === 'cancelled' ||
+            payload.new?.status === 'missed' ||
+            payload.new?.status === 'declined'
+          ) {
             handleCallEnded(payload.new);
           }
         }
@@ -98,6 +104,9 @@ export const initializeIncomingCallListener = async (userId: string) => {
 
   // Listen for app state changes
   appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+
+  // Clean stale ringing calls before checking pending calls
+  await cleanupStaleRingingCalls(userId);
   
   // Check for any pending incoming calls on init
   await checkPendingCalls(userId);
@@ -106,12 +115,38 @@ export const initializeIncomingCallListener = async (userId: string) => {
 /**
  * Handle app state changes
  */
-const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+const handleAppStateChange = async (nextAppState: string) => {
   console.log('[INCOMING_CALL] App state changed to:', nextAppState);
   
   if (nextAppState === 'active' && currentUserId) {
+    await cleanupStaleRingingCalls(currentUserId);
     // App came to foreground, check for pending calls
     await checkPendingCalls(currentUserId);
+  }
+};
+
+const cleanupStaleRingingCalls = async (userId: string) => {
+  try {
+    const staleThreshold = new Date(Date.now() - CALL_RING_TIMEOUT_MS).toISOString();
+    const endedAt = new Date().toISOString();
+
+    // Incoming ringing calls that are too old
+    await supabase
+      .from('call_sessions')
+      .update({ status: 'missed', ended_at: endedAt })
+      .eq('receiver_id', userId)
+      .eq('status', 'ringing')
+      .lt('started_at', staleThreshold);
+
+    // Outgoing ringing calls that are too old
+    await supabase
+      .from('call_sessions')
+      .update({ status: 'missed', ended_at: endedAt })
+      .eq('caller_id', userId)
+      .eq('status', 'ringing')
+      .lt('started_at', staleThreshold);
+  } catch (error) {
+    console.warn('[INCOMING_CALL] Failed stale-call cleanup:', error);
   }
 };
 
@@ -143,11 +178,19 @@ const checkPendingCalls = async (userId: string) => {
       
       console.log('[INCOMING_CALL] Found pending call, age:', ageSeconds, 'seconds');
       
-      // Only show if call is recent (within last 45 seconds)
-      if (ageSeconds < 45) {
+      // Only show if call is recent (within ring timeout)
+      if (ageSeconds < CALL_RING_TIMEOUT_MS / 1000) {
         handleIncomingCall(call);
       } else {
-        console.log('[INCOMING_CALL] Call too old, ignoring');
+        console.log('[INCOMING_CALL] Call too old, marking as missed');
+        await supabase
+          .from('call_sessions')
+          .update({
+            status: 'missed',
+            ended_at: new Date().toISOString(),
+          })
+          .eq('id', call.id)
+          .eq('status', 'ringing');
       }
     } else {
       console.log('[INCOMING_CALL] No pending calls found');

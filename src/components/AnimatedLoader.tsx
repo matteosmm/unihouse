@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, StyleProp, ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, gradients } from '../theme';
@@ -12,7 +12,7 @@ interface AnimatedLoaderProps {
   size?: number;
   variant?: AnimatedLoaderVariant;
   icon?: keyof typeof Ionicons.glyphMap | string;
-  style?: StyleProp<ViewStyle>;
+  style?: any;
 }
 
 export const AnimatedLoader: React.FC<AnimatedLoaderProps> = ({

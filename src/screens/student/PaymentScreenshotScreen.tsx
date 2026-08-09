@@ -89,7 +89,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
     : DEFAULT_ACCEPTED_METHODS;
   const providedByLabel =
     effectivePaywall?.source === 'agent'
-      ? 'Payment details provided by the listing agent'
+      ? 'Payment details provided by the listing BH Assistance'
       : 'Default UniHouse admin payment details';
 
   const acceptedMethodsDisplay = useMemo(() => {
@@ -164,7 +164,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
             'Payment proof submitted successfully! An admin will verify it shortly.',
             [
               {
-                text: 'Rate Agent',
+                text: 'Rate BH Assistance',
                 onPress: () =>
                   navigation.navigate('RateSeller', {
                     sellerId: agentId,

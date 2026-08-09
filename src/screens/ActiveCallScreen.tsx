@@ -53,6 +53,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     isVideoCall = false,
     isCaller = true,
     isAnswering = false,
+    callAlreadySetup = false, // True when the call session already exists
   } = route.params || {};
 
   // Call state
@@ -190,7 +191,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
       console.log('[CALL] Audio mode configured for', isSpeakerOn ? 'speaker' : 'earpiece');
       
       // Note: For actual audio streaming between devices, you need to integrate
-      // a WebRTC SDK like ZegoCloud, Agora, or Daily.co
+      // a WebRTC SDK (no calling provider is currently configured)
       // See REAL_AUDIO_VIDEO_CALLS_SETUP.md for instructions
     } catch (error) {
       console.warn('[CALL] Audio setup error:', error);
@@ -206,8 +207,13 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
         await updateCallStatus('connected');
       } else if (isCaller) {
         // We're initiating the call
-        await createCallRecord();
-        await sendCallNotification();
+        // Skip if call was already set up by the caller flow
+        if (!callAlreadySetup) {
+          await createCallRecord();
+          await sendCallNotification();
+        } else {
+          console.log('[CALL] Call already set up, skipping record creation and notification');
+        }
         setCallState('ringing');
         Vibration.vibrate([0, 500, 500], true);
 
@@ -253,8 +259,11 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
         Vibration.cancel();
         setTimeout(() => navigation.goBack(), 2000);
         break;
+      case 'missed':
+      case 'cancelled':
       case 'ended':
         setCallState('ended');
+        Vibration.cancel();
         setTimeout(() => navigation.goBack(), 1000);
         break;
       case 'muted':
@@ -268,6 +277,18 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
     if (!callId) return;
     
     try {
+      // Check if call session already exists (may have been created by callService)
+      const { data: existing } = await supabase
+        .from('call_sessions')
+        .select('id')
+        .eq('id', callId)
+        .maybeSingle();
+      
+      if (existing) {
+        console.log('[CALL] Call session already exists, skipping creation');
+        return;
+      }
+      
       await supabase.from('call_sessions').insert({
         id: callId,
         caller_id: userId,
@@ -313,6 +334,7 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
   const handleNoAnswer = async () => {
     setCallState('ended');
     Vibration.cancel();
+    await broadcastStatus('missed');
     await updateCallStatus('missed');
     setTimeout(() => navigation.goBack(), 2000);
   };
@@ -340,11 +362,10 @@ export const ActiveCallScreen = ({ route, navigation }: ActiveCallScreenProps) =
   };
 
   const broadcastStatus = async (status: string) => {
-    if (!callId) return;
+    if (!callId || !subscriptionRef.current) return;
     
     try {
-      const channel = supabase.channel(`call:${callId}`);
-      await channel.send({
+      await subscriptionRef.current.send({
         type: 'broadcast',
         event: 'call_status',
         payload: { status, from: userId },

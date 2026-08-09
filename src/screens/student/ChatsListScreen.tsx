@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+﻿import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getUserChats, deleteChat } from '../../services/chatService';
 import { Chat } from '../../types';
+import { LoadingState } from '../../components/LoadingState';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { supabase } from '../../config/supabase';
 
@@ -510,13 +511,20 @@ export const ChatsListScreen = ({ navigation }: any) => {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
         }
-        ListEmptyComponent={!loading ? renderEmptyState : null}
+        ListEmptyComponent={
+          loading ? (
+            <LoadingState shape="list" count={7} style={styles.loadingSkeleton} />
+          ) : (
+            renderEmptyState
+          )
+        }
       />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   container: { flex: 1 },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing['3xl'], paddingBottom: spacing.md },
   headerTitle: { fontSize: typography['2xl'], fontWeight: typography.bold, marginBottom: spacing.md },

@@ -14,7 +14,7 @@ This guide helps you set up Firebase Cloud Messaging (FCM) for reliable push not
 ## Step 2: Add Android App
 
 1. In Firebase Console, click the Android icon
-2. Enter package name: `com.unihome.unihouse`
+2. Enter package name: `com.unihomes.unihouse`
 3. Enter app nickname: `UniHouse`
 4. Click "Register app"
 5. Download `google-services.json`
@@ -23,7 +23,7 @@ This guide helps you set up Firebase Cloud Messaging (FCM) for reliable push not
 ## Step 3: Add iOS App (Optional)
 
 1. In Firebase Console, click "Add app" → iOS
-2. Enter bundle ID: `com.unihome.unihouse`
+2. Enter bundle ID: `com.unihomes.unihouse`
 3. Enter app nickname: `UniHouse`
 4. Click "Register app"
 5. Download `GoogleService-Info.plist`

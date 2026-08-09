@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,15 +17,22 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
 import { getUserHomeAds, getApprovedHomeAds } from '../../services/homeAdService';
 import { HomeAd } from '../../types';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { canAgentUpload } from '../../utils/agentUtils';
 
 const CARD_HEIGHT = 260;
 
 export const AgentAdvertisementsScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
+  // Sits above the map FAB that AgentTabs renders on every agent tab.
+  const fabBottom = useFabOffset(1);
   const [ads, setAds] = useState<HomeAd[]>([]);
   const [featuredAds, setFeaturedAds] = useState<HomeAd[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +83,6 @@ export const AgentAdvertisementsScreen = () => {
     () => canAgentUpload(user) && hasPremiumAdsAccess,
     [user, hasPremiumAdsAccess]
   );
-  const trialStatus = useMemo(() => getTrialStatusInfo(user), [user]);
 
   const fetchAds = useCallback(async () => {
     if (!user?.id) {
@@ -118,39 +123,10 @@ export const AgentAdvertisementsScreen = () => {
 
   const handleUploadPress = () => {
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else if (!hasPremiumAdsAccess && user?.agent_subscription_status !== 'trial') {
-        Alert.alert(
-          'Premium Plan Required',
-          'Upgrade to the 25 ZMW/week premium plan to upload advertisements.',
-          [
-            { text: 'Maybe later', style: 'cancel' },
-            {
-              text: 'Go to Billing',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload advertisements. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload advertisements. Contact support for assistance.'
+      );
       return;
     }
 
@@ -222,11 +198,12 @@ export const AgentAdvertisementsScreen = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
-          <View>
+          {/* flex:1 so the subtitle wraps rather than shoving the icon out. */}
+          <View style={styles.headerTextGroup}>
             <Text style={styles.headerTitle}>Your Adverts</Text>
             <Text style={styles.headerSubtitle}>
               Upgrade to the 25 ZMW/week premium plan to unlock advert uploads.
@@ -247,11 +224,12 @@ export const AgentAdvertisementsScreen = () => {
           style={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={
+          contentContainerStyle={[
             ads.length === 0 && featuredAds.length === 0
               ? styles.emptyContentContainer
-              : styles.contentContainer
-          }
+              : styles.contentContainer,
+            { paddingBottom: tabBarClearance },
+          ]}
         >
           {ads.length === 0 && featuredAds.length === 0 ? (
             <View style={styles.emptyState}>
@@ -264,7 +242,7 @@ export const AgentAdvertisementsScreen = () => {
               </Text>
               <TouchableOpacity
                 style={styles.upgradeButton}
-                onPress={() => navigation.navigate('AgentBilling')}
+                onPress={() => navigation.navigate('AgentEarnings')}
               >
                 <Ionicons name="arrow-up-circle" size={18} color={colors.white} />
                 <Text style={styles.upgradeButtonText}>Upgrade Plan</Text>
@@ -291,13 +269,13 @@ export const AgentAdvertisementsScreen = () => {
       )}
 
       <TouchableOpacity
-        style={[styles.fab, !canUpload && styles.fabDisabled]}
+        style={[styles.fab, { bottom: fabBottom }, !canUpload && styles.fabDisabled]}
         onPress={handleUploadPress}
         activeOpacity={0.85}
       >
         <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -315,6 +293,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerTextGroup: {
+    flex: 1,
   },
   headerTitle: {
     fontSize: typography['2xl'],
@@ -330,6 +312,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    // A fixed circle must never be squashed into an oval by the text beside it.
+    flexShrink: 0,
     backgroundColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -481,8 +465,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: spacing.xl,
-    bottom: spacing['2xl'],
+    right: spacing.lg,
     width: 56,
     height: 56,
     borderRadius: 28,
@@ -499,3 +482,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderGray,
   },
 });
+
+

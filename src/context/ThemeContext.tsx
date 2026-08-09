@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+﻿import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from 'react';
 import * as SecureStore from 'expo-secure-store';
 
 interface ThemeContextType {
@@ -183,20 +183,28 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const toggleTheme = async () => {
-    const newTheme = !isDarkMode;
-    setIsDarkMode(newTheme);
-    try {
-      await SecureStore.setItemAsync('theme_preference', newTheme ? 'dark' : 'light');
-    } catch (error) {
-      console.error('Error saving theme preference:', error);
-    }
-  };
+  const toggleTheme = useCallback(async () => {
+    setIsDarkMode((current) => {
+      const next = !current;
+      SecureStore.setItemAsync('theme_preference', next ? 'dark' : 'light').catch((error) =>
+        console.error('Error saving theme preference:', error)
+      );
+      return next;
+    });
+  }, []);
 
   const theme = isDarkMode ? darkTheme : lightTheme;
 
+  // Memoised for the same reason as the notification context: an inline object
+  // literal here is a new value on every provider render, which re-renders
+  // every screen in the app. This provider sits above everything.
+  const value = useMemo(
+    () => ({ isDarkMode, toggleTheme, theme }),
+    [isDarkMode, toggleTheme, theme]
+  );
+
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleTheme, theme }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

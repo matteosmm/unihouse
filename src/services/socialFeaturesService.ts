@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabase';
 import { sendInstantNotification } from './realtimeNotificationService';
+import { sendPushNotificationsBatch, shouldAppSendPush } from './pushNotificationService';
 
 export interface Comment {
   id: string;
@@ -38,6 +39,18 @@ export interface SocialStats {
   share_count: number;
   user_liked: boolean;
 }
+
+const normalizeCommentUser = (user: any) => {
+  if (Array.isArray(user)) {
+    return user[0] || undefined;
+  }
+  return user || undefined;
+};
+
+const normalizeComment = (row: any): Comment => ({
+  ...row,
+  user: normalizeCommentUser(row?.user),
+});
 
 /**
  * Social Features Service - Comments, Likes, Shares for marketplace items and listings
@@ -112,7 +125,7 @@ export const getComments = async (
       .range(offset, offset + limit - 1);
 
     if (error) throw error;
-    return data || [];
+    return (data || []).map(normalizeComment);
   } catch (error) {
     console.error('Error fetching comments:', error);
     return [];
@@ -158,7 +171,7 @@ export const addComment = async (
     // Notification will be sent automatically by database trigger
     // No need to call sendInstantNotification here
 
-    return data;
+    return normalizeComment(data);
   } catch (error) {
     console.error('Error adding comment:', error);
     return null;
@@ -456,6 +469,48 @@ export const notifyAdminsOfPaymentApproval = async (
 /**
  * Send new listing notification to students
  */
+/**
+ * How many `create_notification` calls are in flight at once.
+ *
+ * The rows still have to go through the RPC one at a time (it is the
+ * SECURITY DEFINER path that gets past RLS), but they do not have to go one
+ * AFTER another. Eight keeps the round trips overlapping without opening
+ * hundreds of concurrent requests on a phone.
+ */
+const NOTIFICATION_WRITE_CONCURRENCY = 8;
+
+const mapWithConcurrency = async <T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>
+): Promise<R[]> => {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index]);
+    }
+  });
+
+  await Promise.all(runners);
+  return results;
+};
+
+/**
+ * Announce a new listing to every student.
+ *
+ * This used to await one `sendInstantNotification` per student, in sequence,
+ * and each of those cost a row insert plus up to three token lookups, an Expo
+ * call and a log write. On an audience of a few hundred that is minutes - and
+ * the upload screens awaited it before showing "Success", so the uploader sat
+ * on a spinner for the whole broadcast.
+ *
+ * Now the rows are written with bounded concurrency and the pushes go out in
+ * one batched pass. Callers should also NOT await this: the listing row is
+ * already saved by the time it runs.
+ */
 export const notifyStudentsOfNewListing = async (
   listingData: {
     listing_id: string;
@@ -474,24 +529,58 @@ export const notifyStudentsOfNewListing = async (
       .eq('role', 'student')
       .neq('id', excludeUserId);
 
-    if (!students) return;
+    if (!students || students.length === 0) return;
 
-    // Send notification to each student
-    for (const student of students) {
-      await sendInstantNotification(
-        student.id,
-        'listing',
-        'New Listing Available',
-        `A new ${listingData.type} is now available near ${listingData.location || 'your area'}`,
-        {
-          listing_id: listingData.listing_id,
-          title: listingData.title,
-          location: listingData.location,
-          type: listingData.type,
-          price: listingData.price,
+    const title = 'New Listing Available';
+    const message = `A new ${listingData.type} is now available near ${listingData.location || 'your area'}`;
+    const payload = {
+      type: 'listing',
+      listing_id: listingData.listing_id,
+      title: listingData.title,
+      location: listingData.location,
+      type_label: listingData.type,
+      price: listingData.price,
+    };
+
+    const created = await mapWithConcurrency(
+      students,
+      NOTIFICATION_WRITE_CONCURRENCY,
+      async (student: any) => {
+        try {
+          const { data: notificationId, error } = await supabase.rpc('create_notification', {
+            p_user_id: student.id,
+            p_type: 'listing',
+            p_title: title,
+            p_message: message,
+            p_data: payload,
+          });
+
+          if (error) throw error;
+          return { userId: student.id as string, notificationId: notificationId ?? null };
+        } catch (error) {
+          console.warn('Failed to create listing notification for a student', error);
+          return null;
         }
-      );
-    }
+      }
+    );
+
+    // Delivered server-side by the notifications trigger when it is installed;
+    // sending here as well would double every one of them.
+    if (!(await shouldAppSendPush())) return;
+
+    const messages = created
+      .filter((entry): entry is { userId: string; notificationId: string | null } => Boolean(entry))
+      .map((entry) => ({
+        userId: entry.userId,
+        title,
+        body: message,
+        // Each recipient keeps their own notification_id so tapping the push
+        // routes and marks read correctly, and so the app can recognise it as
+        // already delivered.
+        data: { ...payload, notification_id: entry.notificationId ?? undefined },
+      }));
+
+    await sendPushNotificationsBatch(messages);
   } catch (error) {
     console.error('Error notifying students of new listing:', error);
   }

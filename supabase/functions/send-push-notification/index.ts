@@ -1,9 +1,18 @@
 // Supabase Edge Function for sending push notifications
 // Supports both Firebase Cloud Messaging (FCM v1 API) and Expo Push
 
+declare const Deno: {
+  env: {
+    get: (key: string) => string | undefined
+  }
+}
+
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { create, getNumericDate } from 'https://deno.land/x/djwt@v2.8/mod.ts'
+// @ts-ignore Edge Functions resolve remote URL imports at runtime in Deno.
+import { create } from 'https://deno.land/x/djwt@v2.8/mod.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,8 +20,8 @@ const corsHeaders = {
 }
 
 // Firebase Service Account credentials (set these as Supabase secrets)
-const FIREBASE_PROJECT_ID = 'unihouse-b981f'
-const FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@unihouse-b981f.iam.gserviceaccount.com'
+const FIREBASE_PROJECT_ID = Deno.env.get('FIREBASE_PROJECT_ID')
+const FIREBASE_CLIENT_EMAIL = Deno.env.get('FIREBASE_CLIENT_EMAIL')
 
 interface NotificationPayload {
   record?: {
@@ -32,7 +41,15 @@ interface NotificationPayload {
   tokenType?: 'fcm' | 'expo'
 }
 
-serve(async (req) => {
+const getTokenType = (token: string): 'fcm' | 'expo' =>
+  token.startsWith('ExponentPushToken') || token.startsWith('ExpoPushToken')
+    ? 'expo'
+    : 'fcm'
+
+const getErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+serve(async (req: Request) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -58,8 +75,7 @@ serve(async (req) => {
       title = payload.title || 'UniHouse'
       body = payload.body || ''
       data = payload.data || {}
-      tokenType = payload.tokenType || 
-        (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+      tokenType = payload.tokenType || getTokenType(pushToken)
     } else if (payload.userId) {
       // Look up token by user ID
       userId = payload.userId
@@ -79,8 +95,8 @@ serve(async (req) => {
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
-        tokenType = tokenData.device_info?.tokenType || 
-          (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+        const resolvedToken = tokenData.push_token
+        tokenType = tokenData.device_info?.tokenType || getTokenType(resolvedToken)
       } else {
         // Fallback to users table
         const { data: userData } = await supabase
@@ -91,7 +107,8 @@ serve(async (req) => {
 
         if (userData?.push_token) {
           pushToken = userData.push_token
-          tokenType = pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm'
+          const resolvedToken = userData.push_token
+          tokenType = getTokenType(resolvedToken)
         }
       }
     } else if (payload.record) {
@@ -114,8 +131,8 @@ serve(async (req) => {
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
-        tokenType = tokenData.device_info?.tokenType || 
-          (pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm')
+        const resolvedToken = tokenData.push_token
+        tokenType = tokenData.device_info?.tokenType || getTokenType(resolvedToken)
       } else {
         // Fallback to users table
         const { data: userData } = await supabase
@@ -126,7 +143,8 @@ serve(async (req) => {
 
         if (userData?.push_token) {
           pushToken = userData.push_token
-          tokenType = pushToken.startsWith('ExponentPushToken') || pushToken.startsWith('ExpoPushToken') ? 'expo' : 'fcm'
+          const resolvedToken = userData.push_token
+          tokenType = getTokenType(resolvedToken)
         }
       }
     }
@@ -180,7 +198,7 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Edge function error:', error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: getErrorMessage(error) }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
@@ -200,6 +218,13 @@ async function sendFCMNotification(
   try {
     // Get Firebase private key from environment
     const privateKey = Deno.env.get('FIREBASE_PRIVATE_KEY')
+    const projectId = FIREBASE_PROJECT_ID
+    const clientEmail = FIREBASE_CLIENT_EMAIL
+
+    if (!projectId || !clientEmail) {
+      console.error('FIREBASE_PROJECT_ID or FIREBASE_CLIENT_EMAIL not configured, falling back to Expo')
+      return await sendExpoNotification(token, title, body, data)
+    }
     
     if (!privateKey) {
       console.error('FIREBASE_PRIVATE_KEY not configured, falling back to Expo')
@@ -207,7 +232,7 @@ async function sendFCMNotification(
     }
 
     // Get OAuth2 access token using service account
-    const accessToken = await getFirebaseAccessToken(privateKey)
+    const accessToken = await getFirebaseAccessToken(privateKey, clientEmail)
     
     if (!accessToken) {
       console.error('Failed to get Firebase access token, falling back to Expo')
@@ -246,7 +271,7 @@ async function sendFCMNotification(
     }
 
     const response = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`,
+      `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
         method: 'POST',
         headers: {
@@ -270,21 +295,21 @@ async function sendFCMNotification(
     }
   } catch (error) {
     console.error('FCM error:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: getErrorMessage(error) }
   }
 }
 
 /**
  * Get Firebase OAuth2 access token using service account JWT
  */
-async function getFirebaseAccessToken(privateKeyPem: string): Promise<string | null> {
+async function getFirebaseAccessToken(privateKeyPem: string, clientEmail: string): Promise<string | null> {
   try {
     const now = Math.floor(Date.now() / 1000)
     
     // Create JWT claims
     const claims = {
-      iss: FIREBASE_CLIENT_EMAIL,
-      sub: FIREBASE_CLIENT_EMAIL,
+      iss: clientEmail,
+      sub: clientEmail,
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600, // 1 hour
@@ -401,6 +426,6 @@ async function sendExpoNotification(
     }
   } catch (error) {
     console.error('Expo error:', error)
-    return { success: false, error: error.message }
+    return { success: false, error: getErrorMessage(error) }
   }
 }

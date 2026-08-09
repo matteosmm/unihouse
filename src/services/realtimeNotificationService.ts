@@ -1,7 +1,8 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import * as Notifications from 'expo-notifications';
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { sendPushNotification, updateBadgeCount } from './pushNotificationService';
+import { sendPushNotification, updateBadgeCount , shouldAppSendPush } from './pushNotificationService';
+import { presentLocalNotification, primePresentedKeys } from './notificationPresenter';
 
 /**
  * Real-time Notification Service - Facebook Messenger-style notifications
@@ -55,14 +56,17 @@ export const initializeRealtimeNotifications = async (
           console.log('New notification received:', payload.new);
           
           const notification = payload.new;
-          
-          // Show local notification immediately
+
+          // Show local notification immediately. The dedupe key stops this
+          // firing a second banner when the remote push for the same row also
+          // lands, and stops the next sign-in catch-up repeating it.
           await showLocalNotification(
             notification.title,
             notification.message,
-            notification.data
+            { ...(notification.data || {}), type: notification.type, notification_id: notification.id },
+            { dedupeKey: `notif:${notification.id}`, type: notification.type, userId }
           );
-          
+
           // Update badge count
           await updateBadgeCount(userId);
           
@@ -118,9 +122,10 @@ export const initializeRealtimeMessages = async (
               type: 'message',
               message_id: message.id,
               sender_id: message.sender_id,
-            }
+            },
+            { dedupeKey: `support:${message.id}`, type: 'message', userId }
           );
-          
+
           // Update badge count
           await updateBadgeCount(userId);
           
@@ -196,27 +201,26 @@ export const sendTypingIndicator = async (
 
 /**
  * Show local notification (appears even when app is in foreground)
+ *
+ * Delegates to the presenter so the notification lands on a real Android
+ * channel - `trigger: null` used to drop it into expo-notifications' silent
+ * fallback channel, where non-message types never popped up - and so it is
+ * suppressed if the remote push for the same row already arrived.
  */
 export const showLocalNotification = async (
   title: string,
   body: string,
-  data?: any
+  data?: any,
+  options?: { dedupeKey?: string | null; type?: string | null; userId?: string | null }
 ) => {
-  try {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: title,
-        body: body,
-        data: data || {},
-        sound: 'default',
-        priority: Notifications.AndroidNotificationPriority.HIGH,
-        vibrate: [0, 250, 250, 250],
-      },
-      trigger: null, // Show immediately
-    });
-  } catch (error) {
-    console.error('Error showing local notification:', error);
-  }
+  await presentLocalNotification({
+    title,
+    body,
+    data: data || {},
+    type: options?.type ?? (data?.type as string | undefined) ?? null,
+    dedupeKey: options?.dedupeKey ?? null,
+    userId: options?.userId ?? null,
+  });
 };
 
 /**
@@ -244,11 +248,14 @@ export const sendInstantNotification = async (
       throw rpcError;
     }
 
-    // Send push notification as backup (for when app is closed)
-    await sendPushNotification(userId, title, message, {
-      ...data,
-      notification_id: notificationId ?? undefined,
-    });
+    // Delivered server-side by the notifications trigger; sending here too
+    // would duplicate it. See src/config/push.ts.
+    if (await shouldAppSendPush()) {
+      await sendPushNotification(userId, title, message, {
+        ...data,
+        notification_id: notificationId ?? undefined,
+      });
+    }
 
     return true;
   } catch (error) {
@@ -424,6 +431,10 @@ export const initializeNotificationSystem = async (
   }
 ): Promise<void> => {
   try {
+    // Load the "already popped" registry before any listener can fire, so the
+    // duplicate check is warm and synchronous from the very first notification.
+    await primePresentedKeys(userId);
+
     // Initialize real-time listeners
     await initializeRealtimeNotifications(userId, callbacks?.onNotificationReceived);
     await initializeRealtimeMessages(userId, callbacks?.onMessageReceived);
