@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { AdBanner } from '../../components/AdBanner';
 import { supabase } from '../../config/supabase';
 import { Listing, OccupancyStatus } from '../../types';
 import { colors, gradients, spacing, typography } from '../../theme';
@@ -307,6 +308,11 @@ export const AgentManageUploadsScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             </View>
           }
+          ListFooterComponent={
+            <View style={styles.adSection}>
+              <AdBanner showLabel={false} />
+            </View>
+          }
         />
       )}
     </AgentScreenLayout>
@@ -351,6 +357,9 @@ const styles = StyleSheet.create({
   overdueText: { flex: 1, fontSize: typography.xs, color: colors.error, fontWeight: typography.semibold },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing['3xl'] },
+  adSection: {
+    paddingTop: spacing.xl,
+  },
   card: {
     backgroundColor: colors.white,
     borderRadius: 18,

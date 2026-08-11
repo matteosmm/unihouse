@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { listAgents } from '../../services/agentAdminService';
@@ -134,6 +135,11 @@ export const ManageAgentsScreen = ({ navigation }: any) => {
             </View>
           ) : null
         }
+        ListFooterComponent={
+          <View style={styles.adSection}>
+            <AdBanner showLabel={false} />
+          </View>
+        }
       />
     </AdminScreenLayout>
   );
@@ -161,6 +167,9 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: typography.base },
   listContent: { padding: spacing.lg, paddingTop: 0 },
+  adSection: {
+    paddingTop: spacing.xl,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

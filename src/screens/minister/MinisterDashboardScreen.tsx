@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AdBanner } from '../../components/AdBanner';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -172,6 +173,10 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           ))}
         </View>
+
+        <View style={styles.adSection}>
+          <AdBanner showLabel={false} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -246,6 +251,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
+  },
+  adSection: {
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.xl,
   },
   actionCard: {
     width: '48%',

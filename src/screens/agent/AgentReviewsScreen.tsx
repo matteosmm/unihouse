@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 import { colors, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { Skeleton } from '../../components/Skeleton';
@@ -225,6 +226,11 @@ export const AgentReviewsScreen = ({ navigation }: any) => {
               }}
             />
           }
+          ListFooterComponent={
+            <View style={styles.adSection}>
+              <AdBanner showLabel={false} />
+            </View>
+          }
         />
       )}
     </AgentScreenLayout>
@@ -295,4 +301,5 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   emptyTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.md },
   emptyBody: { fontSize: typography.sm, textAlign: 'center', lineHeight: 20, marginTop: 6 },
+  adSection: { marginTop: spacing.xl },
 });

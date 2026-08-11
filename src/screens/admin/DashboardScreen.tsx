@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
@@ -618,6 +619,10 @@ export const DashboardScreen = ({ navigation }: any) => {
           )}
           </View>
         </Animated.View>
+
+        <View style={styles.adSection}>
+          <AdBanner showLabel={false} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -632,6 +637,10 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingBottom: spacing['2xl'],
+  },
+  adSection: {
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
   hero: {
     marginHorizontal: spacing.md,

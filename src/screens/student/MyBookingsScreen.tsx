@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { AdBanner } from '../../components/AdBanner';
 import { supabase } from '../../config/supabase';
 import { LoadingState } from '../../components/LoadingState';
 import { colors, typography, spacing, gradients } from '../../theme';
@@ -318,6 +319,10 @@ export const MyBookingsScreen = ({ navigation }: any) => {
             ) : (
               paymentRecords.map(renderPaymentCard)
             )}
+
+            <View style={styles.adSection}>
+              <AdBanner showLabel={false} />
+            </View>
           </>
         )}
       </ScrollView>
@@ -373,6 +378,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: spacing.lg,
+  },
+  adSection: {
+    marginTop: spacing.xl,
   },
   card: {
     backgroundColor: colors.white,

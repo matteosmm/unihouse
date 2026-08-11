@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 import { colors, spacing, typography, shadows } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { Skeleton } from '../../components/Skeleton';
@@ -323,6 +324,10 @@ export const AgentEarningsScreen = ({ navigation }: any) => {
                 );
               })
             )}
+
+            <View style={styles.adSection}>
+              <AdBanner showLabel={false} />
+            </View>
           </>
         )}
       </ScrollView>
@@ -342,6 +347,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: typography.xl, fontWeight: typography.bold },
   content: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
+  adSection: { marginTop: spacing.lg },
   hero: { borderRadius: 22, padding: spacing.lg, ...shadows.sm },
   heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: typography.sm, fontWeight: typography.semibold },
   heroValue: { color: colors.white, fontSize: 34, fontWeight: typography.bold, marginVertical: 2 },

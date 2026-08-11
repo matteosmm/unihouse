@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { getAllComplaints } from '../../services/complaintService';
@@ -171,6 +172,11 @@ export const ManageComplaintsScreen = ({ navigation }: any) => {
             </View>
           ) : null
         }
+        ListFooterComponent={
+          <View style={styles.adSection}>
+            <AdBanner showLabel={false} />
+          </View>
+        }
       />
     </AdminScreenLayout>
   );
@@ -195,6 +201,9 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: typography.sm, fontWeight: typography.semibold },
   listContent: { padding: spacing.lg, paddingTop: 0 },
+  adSection: {
+    paddingTop: spacing.xl,
+  },
   card: {
     borderRadius: 16,
     padding: spacing.md,
