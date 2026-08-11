@@ -8,8 +8,10 @@ import {
   Alert,
   ActivityIndicator,
   TextInput,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +27,7 @@ import {
   searchLandlordContacts,
 } from '../../services/landlordContactsService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminPhoneBookScreen = () => {
   const navigation = useNavigation();
@@ -32,6 +35,7 @@ export const AdminPhoneBookScreen = () => {
   const { theme, isDarkMode } = useTheme();
   const [contacts, setContacts] = useState<LandlordContact[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingContact, setEditingContact] = useState<LandlordContact | null>(null);
@@ -111,21 +115,26 @@ export const AdminPhoneBookScreen = () => {
       return;
     }
 
-    if (formData.phone_numbers.filter(phone => phone.trim()).length === 0) {
+    const validPhones = formData.phone_numbers.filter(phone => phone.trim());
+    if (validPhones.length === 0) {
       Alert.alert('Error', 'Please enter at least one phone number');
       return;
     }
 
+    setSaving(true);
+    
     try {
       const contactData = {
         name: formData.name.trim(),
-        phone_numbers: formData.phone_numbers.filter(phone => phone.trim()),
+        phone_numbers: validPhones,
         email: formData.email.trim() || undefined,
         location: formData.location.trim() || undefined,
-        property_count: formData.property_count,
+        property_count: formData.property_count || 0,
         notes: formData.notes.trim() || undefined,
         created_by: user?.id,
       };
+
+      console.log('[CONTACTS] Saving contact:', contactData);
 
       if (editingContact) {
         const success = await updateLandlordContact(editingContact.id, contactData);
@@ -133,6 +142,8 @@ export const AdminPhoneBookScreen = () => {
           Alert.alert('Success', 'Contact updated successfully');
           resetForm();
           await fetchContacts();
+        } else {
+          Alert.alert('Error', 'Failed to update contact. Please try again.');
         }
       } else {
         const newContact = await createLandlordContact(contactData);
@@ -140,10 +151,15 @@ export const AdminPhoneBookScreen = () => {
           Alert.alert('Success', 'Contact added successfully');
           resetForm();
           await fetchContacts();
+        } else {
+          Alert.alert('Error', 'Failed to save contact. Please try again.');
         }
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to save contact');
+      console.error('[CONTACTS] Save error:', error);
+      Alert.alert('Error', 'Failed to save contact. Please check your connection and try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -253,96 +269,160 @@ export const AdminPhoneBookScreen = () => {
   );
 
   const renderAddForm = () => (
-    <View style={styles.formContainer}>
-      <View style={styles.formHeader}>
-        <Text style={styles.formTitle}>
+    <KeyboardAvoidingView 
+      style={[styles.formContainer, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <View style={[styles.formHeader, { borderBottomColor: theme.border }]}>
+        <Text style={[styles.formTitle, { color: theme.text }]}>
           {editingContact ? 'Edit Contact' : 'Add New Contact'}
         </Text>
-        <TouchableOpacity onPress={resetForm}>
+        <TouchableOpacity onPress={resetForm} disabled={saving}>
           <Ionicons name="close" size={24} color={theme.text} />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.formContent}>
+      <ScrollView 
+        style={styles.formScrollView}
+        contentContainerStyle={styles.formContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Full Name *</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Full Name *"
+          style={[styles.input, { 
+            backgroundColor: theme.card, 
+            borderColor: theme.border,
+            color: theme.text 
+          }]}
+          placeholder="Enter landlord's full name"
+          placeholderTextColor={theme.textSecondary}
           value={formData.name}
           onChangeText={(value) => setFormData(prev => ({ ...prev, name: value }))}
+          editable={!saving}
         />
 
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Phone Numbers *</Text>
         {formData.phone_numbers.map((phone, index) => (
           <View key={index} style={styles.phoneInputRow}>
             <TextInput
-              style={[styles.input, { flex: 1 }]}
-              placeholder={`Phone Number ${index + 1} *`}
+              style={[styles.input, { 
+                flex: 1, 
+                backgroundColor: theme.card, 
+                borderColor: theme.border,
+                color: theme.text 
+              }]}
+              placeholder={`Phone Number ${index + 1}`}
+              placeholderTextColor={theme.textSecondary}
               value={phone}
               onChangeText={(value) => updatePhoneNumber(index, value)}
               keyboardType="phone-pad"
+              editable={!saving}
             />
             {formData.phone_numbers.length > 1 && (
               <TouchableOpacity
                 style={styles.removePhoneButton}
                 onPress={() => removePhoneNumber(index)}
+                disabled={saving}
               >
-                <Ionicons name="remove-circle" size={20} color={colors.error} />
+                <Ionicons name="remove-circle" size={24} color={colors.error} />
               </TouchableOpacity>
             )}
           </View>
         ))}
 
-        <TouchableOpacity style={styles.addPhoneButton} onPress={addPhoneNumber}>
+        <TouchableOpacity 
+          style={styles.addPhoneButton} 
+          onPress={addPhoneNumber}
+          disabled={saving}
+        >
           <Ionicons name="add-circle" size={20} color={colors.primary} />
           <Text style={styles.addPhoneText}>Add another phone number</Text>
         </TouchableOpacity>
 
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Email (optional)</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Email (optional)"
+          style={[styles.input, { 
+            backgroundColor: theme.card, 
+            borderColor: theme.border,
+            color: theme.text 
+          }]}
+          placeholder="email@example.com"
+          placeholderTextColor={theme.textSecondary}
           value={formData.email}
           onChangeText={(value) => setFormData(prev => ({ ...prev, email: value }))}
           keyboardType="email-address"
           autoCapitalize="none"
+          editable={!saving}
         />
 
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Location (optional)</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Location (optional)"
+          style={[styles.input, { 
+            backgroundColor: theme.card, 
+            borderColor: theme.border,
+            color: theme.text 
+          }]}
+          placeholder="e.g., Lusaka, Ndola"
+          placeholderTextColor={theme.textSecondary}
           value={formData.location}
           onChangeText={(value) => setFormData(prev => ({ ...prev, location: value }))}
+          editable={!saving}
         />
 
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Number of Properties</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Property Count"
-          value={formData.property_count.toString()}
+          style={[styles.input, { 
+            backgroundColor: theme.card, 
+            borderColor: theme.border,
+            color: theme.text 
+          }]}
+          placeholder="0"
+          placeholderTextColor={theme.textSecondary}
+          value={formData.property_count > 0 ? formData.property_count.toString() : ''}
           onChangeText={(value) => setFormData(prev => ({
             ...prev,
             property_count: parseInt(value) || 0
           }))}
           keyboardType="numeric"
+          editable={!saving}
         />
 
+        <Text style={[styles.inputLabel, { color: theme.text }]}>Notes (optional)</Text>
         <TextInput
-          style={[styles.input, styles.textArea]}
-          placeholder="Notes (optional)"
+          style={[styles.input, styles.textArea, { 
+            backgroundColor: theme.card, 
+            borderColor: theme.border,
+            color: theme.text 
+          }]}
+          placeholder="Any additional notes about this contact"
+          placeholderTextColor={theme.textSecondary}
           value={formData.notes}
           onChangeText={(value) => setFormData(prev => ({ ...prev, notes: value }))}
           multiline
           numberOfLines={3}
+          editable={!saving}
         />
 
-        <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-          <Text style={styles.saveButtonText}>
-            {editingContact ? 'Update Contact' : 'Save Contact'}
-          </Text>
+        <TouchableOpacity 
+          style={[styles.saveButton, saving && styles.saveButtonDisabled]} 
+          onPress={handleSave}
+          disabled={saving}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" color={colors.white} />
+          ) : (
+            <Text style={styles.saveButtonText}>
+              {editingContact ? 'Update Contact' : 'Save Contact'}
+            </Text>
+          )}
         </TouchableOpacity>
-      </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>
@@ -408,7 +488,7 @@ export const AdminPhoneBookScreen = () => {
           />
         )}
       </View>
-    </SafeAreaView>
+    </AdminScreenLayout>
   );
 };
 
@@ -582,10 +662,20 @@ const styles = StyleSheet.create({
     fontWeight: typography.bold,
     color: colors.black,
   },
-  formContent: {
+  formScrollView: {
     flex: 1,
+  },
+  formContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.sm,
+    paddingBottom: spacing['3xl'],
+  },
+  inputLabel: {
+    fontSize: typography.sm,
+    fontWeight: typography.medium,
+    color: colors.black,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
   },
   input: {
     borderWidth: 1,
@@ -624,7 +714,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: spacing.lg,
+    minHeight: 48,
+  },
+  saveButtonDisabled: {
+    backgroundColor: colors.gray,
+    opacity: 0.7,
   },
   saveButtonText: {
     fontSize: typography.base,

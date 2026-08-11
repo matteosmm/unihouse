@@ -11,10 +11,14 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreenNative from 'expo-splash-screen';
 import { handleNotificationResponse } from './src/services/pushNotificationService';
+import { markPresentedKeys } from './src/services/notificationPresenter';
 import { handleIncomingCallNotification } from './src/services/incomingCallService';
 import { navigationRef } from './src/navigation/navigationRef';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { InAppNotificationToast } from './src/components/InAppNotificationToast';
+import { UpdateBanner } from './src/components/UpdateBanner';
+import { initializeGoogleMobileAds } from './src/services/admobService';
+import { prepareInterstitialAds } from './src/services/interstitialAdService';
 import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -112,6 +116,17 @@ const AppContent = () => {
   }, []);
 
   useEffect(() => {
+    const bootstrapAds = async () => {
+      const initialized = await initializeGoogleMobileAds();
+      if (initialized) {
+        prepareInterstitialAds();
+      }
+    };
+
+    bootstrapAds();
+  }, []);
+
+  useEffect(() => {
     // Set up Expo notification response listener (when user taps notification)
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       console.log('[APP] Notification tapped, response:', JSON.stringify(response?.notification?.request?.content?.data));
@@ -141,7 +156,18 @@ const AppContent = () => {
       const content = notification?.request?.content;
       const data = content?.data as any;
       console.log('[APP] Foreground notification received, type:', data?.type);
-      
+
+      // The OS has shown this one. Record it so neither the realtime listener
+      // nor the next sign-in catch-up raises a duplicate for the same row.
+      const deliveredKeys: string[] = [];
+      if (data?.notification_id) deliveredKeys.push(`notif:${data.notification_id}`);
+      if (data?.message_id) {
+        deliveredKeys.push(data.chat_id ? `msg:${data.message_id}` : `support:${data.message_id}`);
+      }
+      if (deliveredKeys.length > 0) {
+        void markPresentedKeys(deliveredKeys);
+      }
+
       // Show in-app toast for all foreground notifications
       if (content?.title || content?.body) {
         setToastNotification({
@@ -192,6 +218,8 @@ const AppContent = () => {
         <NavigationContainer ref={navigationRef}>
           <StatusBar style={isDarkMode ? "light" : "dark"} />
           <RootNavigator />
+          {/* Update banner - checks for new versions */}
+          <UpdateBanner />
           {/* In-app notification toast */}
           <InAppNotificationToast
             notification={toastNotification}

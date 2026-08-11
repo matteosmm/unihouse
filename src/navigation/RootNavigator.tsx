@@ -5,7 +5,7 @@ import { AuthStack } from './AuthStack';
 import { StudentStack } from './StudentStack';
 import { AdminStack } from './AdminStack';
 import { AgentStack } from './AgentStack';
-import { WelcomeModal } from '../components/WelcomeModal';
+import { MinisterStack } from './MinisterStack';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
@@ -17,22 +17,10 @@ const Stack = createStackNavigator();
 type AgentVerificationStatus = 'pending' | 'approved' | 'rejected' | 'none';
 
 export const RootNavigator = () => {
-  const { user, loading, showWelcomeModal, setShowWelcomeModal } = useAuth();
+  const { user, loading } = useAuth();
   const { theme } = useTheme();
   const [agentVerificationStatus, setAgentVerificationStatus] = useState<AgentVerificationStatus | null>(null);
   const [checkingAgentVerification, setCheckingAgentVerification] = useState(false);
-
-  const handleWelcomeClose = async () => {
-    setShowWelcomeModal(false);
-    
-    // Mark user as having seen welcome modal
-    if (user?.id) {
-      await supabase
-        .from('users')
-        .update({ has_seen_welcome: true })
-        .eq('id', user.id);
-    }
-  };
 
   const refreshAgentVerification = async () => {
     if (!user || user.role !== 'agent') {
@@ -96,6 +84,8 @@ export const RootNavigator = () => {
           <Stack.Screen name="Auth" component={AuthStack} />
         ) : user.role === 'admin' ? (
           <Stack.Screen name="AdminMain" component={AdminStack} />
+        ) : user.role === 'minister' ? (
+          <Stack.Screen name="MinisterMain" component={MinisterStack} />
         ) : user.role === 'agent' ? (
           <Stack.Screen name="AgentMain">
             {() =>
@@ -113,15 +103,6 @@ export const RootNavigator = () => {
           <Stack.Screen name="StudentMain" component={StudentStack} />
         )}
       </Stack.Navigator>
-
-      {/* Welcome Modal for first-time users */}
-      {user && showWelcomeModal && (
-        <WelcomeModal
-          visible={showWelcomeModal}
-          userName={user.full_name || 'Student'}
-          onClose={handleWelcomeClose}
-        />
-      )}
     </>
   );
 };
@@ -137,18 +118,18 @@ const AgentVerificationPendingScreen: React.FC<AgentVerificationPendingScreenPro
   const { user } = useAuth();
   const { theme } = useTheme();
 
-  let title = 'Agent Verification Pending';
+  let title = 'BH Assistance Verification Pending';
   let description =
-    'Your agent account is awaiting manual verification by UniHouse admins. To protect students from scams, you cannot access agent tools until your account is approved.';
+    'Your BH Assistance account is awaiting manual verification by UniHouse admins. To protect students from scams, you cannot access BH Assistance tools until your account is approved.';
 
   if (status === 'rejected') {
-    title = 'Agent Verification Rejected';
+    title = 'BH Assistance Verification Rejected';
     description =
-      'Your agent verification request was rejected. Please contact UniHouse support to resolve this or submit a new verification request.';
+      'Your BH Assistance verification request was rejected. Please contact UniHouse support to resolve this or submit a new verification request.';
   } else if (status === 'none') {
     title = 'Verification Required';
     description =
-      'We have not yet received your agent verification details. Please contact UniHouse support so they can help you complete verification.';
+      'We have not yet received your BH Assistance verification details. Please contact UniHouse support so they can help you complete verification.';
   }
 
   return (

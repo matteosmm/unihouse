@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Firebase Cloud Messaging (FCM) Notification Service
  * 
  * This service handles push notifications using Firebase for reliable
@@ -11,6 +11,27 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from '../config/supabase';
 import { handleIncomingCallNotification } from './incomingCallService';
+import { ensureNotificationChannels, presentLocalNotification } from './notificationPresenter';
+
+const resolveExpoProjectId = () => {
+  return (
+    Constants.expoConfig?.extra?.eas?.projectId ||
+    Constants.expoConfig?.extra?.expoProjectId ||
+    Constants.expoConfig?.extra?.projectId ||
+    Constants.easConfig?.projectId ||
+    Constants.expoConfig?.extra?.EXPO_PROJECT_ID ||
+    (typeof process !== 'undefined'
+      ? process?.env?.EXPO_PROJECT_ID ?? process?.env?.EAS_PROJECT_ID
+      : null) ||
+    null
+  );
+};
+
+// In Expo Go (SDK 53+), any remote-push API â€” getDevicePushTokenAsync,
+// getExpoPushTokenAsync, addPushTokenListener â€” THROWS a fatal error, crashing
+// the app to a red screen. Remote push requires a development build. We detect
+// Expo Go and skip those calls so the app still loads there for UI testing.
+import { isExpoGo } from '../utils/expoEnv';
 
 // Configure notification handler for foreground notifications
 Notifications.setNotificationHandler({
@@ -45,40 +66,9 @@ const initializeFirebase = async () => {
  * Set up Android notification channel for high priority notifications
  */
 const setupAndroidChannel = async () => {
-  if (Platform.OS !== 'android') return;
-
-  try {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'UniHouse Notifications',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#42A5F5',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: false,
-    });
-
-    await Notifications.setNotificationChannelAsync('messages', {
-      name: 'Messages',
-      description: 'Chat messages and calls',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 500, 200, 500],
-      lightColor: '#FF0000',
-      sound: 'default',
-      enableVibrate: true,
-      enableLights: true,
-      showBadge: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      bypassDnd: true,
-    });
-
-    console.log('[FCM] Android notification channels created');
-  } catch (error) {
-    console.warn('[FCM] Failed to create notification channels:', error);
-  }
+  // Channels are defined once in notificationPresenter so pushes and local
+  // notifications cannot drift onto differently-configured channels.
+  await ensureNotificationChannels();
 };
 
 /**
@@ -124,30 +114,38 @@ export const requestNotificationPermissions = async (): Promise<boolean> => {
 };
 
 /**
- * Get FCM token for the device
+ * Get an Expo push token for the device.
+ *
+ * We standardise on Expo push tokens even though Firebase is the underlying
+ * Android transport. Raw FCM tokens are intentionally NOT used, because
+ * delivering to them needs server-side FCM credentials; Expo tokens are sent
+ * client-side via the Expo Push API and still arrive when the app is closed.
+ * (Name kept as getFCMToken for backwards compatibility with existing callers.)
  */
 export const getFCMToken = async (): Promise<string | null> => {
   try {
-    const firebaseAvailable = await initializeFirebase();
-
-    if (firebaseAvailable && messaging) {
-      // Get Firebase token
-      const fcmToken = await messaging().getToken();
-      console.log('[FCM] Firebase token obtained:', fcmToken?.substring(0, 30) + '...');
-      return fcmToken;
-    } else {
-      // Fallback to Expo push token - get project ID dynamically
-      const projectId = 
-        Constants.expoConfig?.extra?.eas?.projectId ||
-        Constants.easConfig?.projectId ||
-        '97c89677-ba13-4fba-a1af-f305d5b72032';
-      
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId,
-      });
-      console.log('[FCM] Expo token obtained:', tokenData.data?.substring(0, 30) + '...');
-      return tokenData.data;
+    // Never touch remote-push APIs in Expo Go â€” they throw fatally there.
+    if (Platform.OS === 'android' && isExpoGo()) {
+      console.warn(
+        '[FCM] Skipping push token in Expo Go (SDK 53+). Use a development build for push.'
+      );
+      return null;
     }
+
+    const projectId = resolveExpoProjectId();
+    if (!projectId) {
+      console.warn('[FCM] Expo project ID not found; token registration may fail.');
+    }
+
+    const tokenData = await Notifications.getExpoPushTokenAsync(
+      projectId
+        ? {
+            projectId,
+          }
+        : undefined
+    );
+    console.log('[FCM] Expo token obtained:', tokenData.data?.substring(0, 30) + '...');
+    return tokenData.data;
   } catch (error) {
     console.error('[FCM] Error getting token:', error);
     return null;
@@ -249,14 +247,13 @@ export const setupFirebaseMessageHandlers = (navigation: any) => {
         console.log('[FCM] Foreground message:', remoteMessage);
         
         // Show local notification for foreground messages
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: remoteMessage.notification?.title || 'UniHouse',
-            body: remoteMessage.notification?.body || '',
-            data: remoteMessage.data || {},
-            sound: 'default',
-          },
-          trigger: null, // Show immediately
+        const payload = remoteMessage.data || {};
+        await presentLocalNotification({
+          title: remoteMessage.notification?.title || 'UniHouse',
+          body: remoteMessage.notification?.body || '',
+          data: payload,
+          type: payload.type ?? null,
+          dedupeKey: payload.notification_id ? `notif:${payload.notification_id}` : null,
         });
       });
 
@@ -324,7 +321,7 @@ const handleNotificationNavigation = (data: any, navigation: any) => {
       break;
     case 'booking':
       if (data.booking_id) {
-        navigation.navigate('Payment', { bookingId: data.booking_id });
+        navigation.navigate('MyBookings');
       } else {
         navigation.navigate('MyBookings');
       }
@@ -502,14 +499,11 @@ export const showLocalNotification = async (
   body: string,
   data?: any
 ): Promise<void> => {
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title,
-      body,
-      data: data || {},
-      sound: 'default',
-    },
-    trigger: null,
+  await presentLocalNotification({
+    title,
+    body,
+    data: data || {},
+    type: data?.type ?? null,
   });
 };
 

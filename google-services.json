@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "99548610288",
-    "project_id": "unihouse-b6066",
-    "storage_bucket": "unihouse-b6066.firebasestorage.app"
+    "project_number": "292333272112",
+    "project_id": "unih-2ca28",
+    "storage_bucket": "unih-2ca28.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:99548610288:android:4cfa5574344df7ca8d8c35",
+        "mobilesdk_app_id": "1:292333272112:android:a1ff921ac12ea42e0381f5",
         "android_client_info": {
-          "package_name": "com.unihome.unihouse"
+          "package_name": "com.unihomes.unihouse"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDwv99wHKd5CO2Kgbq2gxGin8DvFBpbgOk"
+          "current_key": "AIzaSyCNb_DO1sTbbt5KWqm0qL9nDCkE0vZ5UGo"
         }
       ],
       "services": {

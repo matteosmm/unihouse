@@ -73,11 +73,11 @@ export const diagnoseNotifications = async (userId: string) => {
       
       if (funcError) {
         console.log(`   ❌ Error: ${funcError.message}`);
-        console.log('   ⚠️  Run SQL file: supabase/SETUP_PUSH_AND_ADS.sql');
+        console.log('   ⚠️  Run SQL file: FIX_PUSH_NOTIFICATIONS_SQL.sql');
       }
     } catch (error: any) {
       console.log(`   ❌ SQL functions not found`);
-      console.log('   ⚠️  Run SQL file: supabase/SETUP_PUSH_AND_ADS.sql');
+      console.log('   ⚠️  Run SQL file: FIX_PUSH_NOTIFICATIONS_SQL.sql');
     }
     
     // 5. Check unread notification count

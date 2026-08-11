@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,7 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Listing, User } from '../../types';
+import { RemoteImage } from '../../components/RemoteImage';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface RouteParams {
   listingId: string;
@@ -132,7 +134,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={[styles.header, { paddingTop: insets.top + spacing.lg }]}> 
         <View style={styles.headerBar}>
@@ -158,9 +160,10 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imageCarousel}>
           {listing.images?.map((image, index) => (
-            <Image
+            <RemoteImage
               key={`${image}-${index}`}
-              source={{ uri: image }}
+              uri={image}
+              fallbackIcon="home-outline"
               style={styles.carouselImage}
             />
           ))}
@@ -258,7 +261,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -493,3 +496,6 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
 });
+
+
+

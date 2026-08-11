@@ -95,8 +95,17 @@ export const LoginScreen = ({ navigation }: any) => {
     try {
       await signIn(sanitizedEmail, password, rememberMe);
     } catch (error: any) {
-      // Generic error message to prevent user enumeration
-      Alert.alert('Login Failed', 'Invalid email or password');
+      const message = (error?.message || '').toLowerCase();
+
+      if (message.includes('invalid login credentials')) {
+        Alert.alert('Login Failed', 'Invalid email or password');
+      } else if (message.includes('email not confirmed')) {
+        Alert.alert('Email Not Confirmed', 'Please confirm your email address first, then try logging in.');
+      } else if (message.includes('profile is still being set up')) {
+        Alert.alert('Account Setup In Progress', error.message);
+      } else {
+        Alert.alert('Login Failed', error?.message || 'Could not log in right now. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

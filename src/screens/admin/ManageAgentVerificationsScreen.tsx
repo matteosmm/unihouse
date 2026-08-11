@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 interface AgentVerificationRequest {
   id: string;
@@ -28,7 +29,7 @@ interface AgentVerificationRequest {
   users?: {
     full_name: string;
     email: string;
-    university: 'CBU' | 'Northrise';
+    university: string;
     phone?: string | null;
   } | null;
 }
@@ -97,11 +98,11 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
       await sendInstantNotification(
         request.user_id,
         'system',
-        'Agent Verification Approved',
+        'BH Assistance Verification Approved',
         'Your UniHouse agent account has been verified. You can now confidently use your agent tools.'
       );
 
-      Alert.alert('Success', 'Agent verification approved');
+      Alert.alert('Success', 'BH Assistance verification approved');
       fetchRequests();
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to approve verification');
@@ -133,7 +134,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
               await sendInstantNotification(
                 request.user_id,
                 'system',
-                'Agent Verification Rejected',
+                'BH Assistance Verification Rejected',
                 'Your agent verification request was rejected. Please contact support or resubmit with correct details.'
               );
 
@@ -163,7 +164,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
       <View style={[styles.card, { backgroundColor: theme.card }]}>
         <View style={styles.cardHeader}>
           <View style={styles.userInfo}>
-            <Text style={[styles.userName, { color: theme.text }]}>{item.users?.full_name || 'Unknown Agent'}</Text>
+            <Text style={[styles.userName, { color: theme.text }]}>{item.users?.full_name || 'Unknown BH Assistance'}</Text>
             <Text style={[styles.userEmail, { color: theme.textSecondary }]}>{item.users?.email}</Text>
             <View style={styles.metaRow}>
               <View style={styles.metaItem}>
@@ -226,13 +227,13 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Agent Verifications</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>BH Assistance Verifications</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -286,7 +287,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
           ) : null
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -445,3 +446,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

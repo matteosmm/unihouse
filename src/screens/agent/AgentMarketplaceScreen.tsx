@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,10 +17,14 @@ import { useNavigation } from '@react-navigation/native';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { MarketplaceItem } from '../../types';
+import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, gradients, spacing, typography } from '../../theme';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
+import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
+import { canAgentUpload } from '../../utils/agentUtils';
 
-const FALLBACK_IMAGE = 'https://via.placeholder.com/400x300.png?text=Marketplace+Item';
+const FALLBACK_IMAGE = require('../../../assets/icon.png');
 
 const categories: { id: MarketplaceItem['category'] | null; name: string; icon: any }[] = [
   { id: null, name: 'All', icon: 'grid' },
@@ -33,8 +36,13 @@ const categories: { id: MarketplaceItem['category'] | null; name: string; icon: 
 ];
 
 export const AgentMarketplaceScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation();
   const { user } = useAuth();
+  // Floating tab bar is ~65px + bottom inset tall; without this the last
+  // row sits underneath it.
+  const tabBarClearance = useTabBarClearance();
+  // Sits above the map FAB that AgentTabs renders on every agent tab.
+  const fabBottom = useFabOffset(1);
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,7 +50,6 @@ export const AgentMarketplaceScreen = () => {
   const [viewMode, setViewMode] = useState<'my' | 'all'>('my');
 
   const canUpload = useMemo(() => canAgentUpload(user), [user]);
-  const trialStatus = useMemo(() => getTrialStatusInfo(user), [user]);
 
   const fetchItems = useCallback(async () => {
     if (!user?.id) {
@@ -97,27 +104,10 @@ export const AgentMarketplaceScreen = () => {
 
   const handleAddItem = () => {
     if (!canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Marketplace uploads are restricted for your account. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Marketplace uploads are restricted for your account. Contact support for assistance.'
+      );
       return;
     }
 
@@ -133,7 +123,7 @@ export const AgentMarketplaceScreen = () => {
         activeOpacity={0.9}
         onPress={() => navigation.navigate('AgentMarketplaceDetail', { itemId: item.id })}
       >
-        <Image source={{ uri: item.images?.[0] || FALLBACK_IMAGE }} style={styles.cardImage} />
+        <RemoteImage uri={firstImage(item.images, 'marketplace')} style={styles.cardImage} fallbackIcon="cube-outline" />
         <View style={styles.cardInfo}>
           <View style={styles.cardTitleRow}>
             <Text style={styles.cardTitle} numberOfLines={2}>
@@ -181,7 +171,7 @@ export const AgentMarketplaceScreen = () => {
   ) : null;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <AgentScreenLayout backgroundColor={colors.surface}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerRow}>
@@ -254,22 +244,27 @@ export const AgentMarketplaceScreen = () => {
             keyExtractor={(item) => item.id}
             numColumns={1}
             renderItem={renderItem}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
             showsVerticalScrollIndicator={false}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             ListEmptyComponent={listEmptyComponent}
+            ListFooterComponent={
+              <View style={styles.adBannerContainer}>
+                <AdBanner showLabel={false} />
+              </View>
+            }
           />
         )}
       </View>
 
       <TouchableOpacity
-        style={[styles.fab, !canUpload && styles.fabDisabled]}
+        style={[styles.fab, { bottom: fabBottom }, !canUpload && styles.fabDisabled]}
         activeOpacity={0.85}
         onPress={handleAddItem}
       >
         <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </AgentScreenLayout>
   );
 };
 
@@ -306,6 +301,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
+    // A fixed circle must never be squashed into an oval by the text beside it.
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.25)',
@@ -376,6 +373,9 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
+  },
+  adBannerContainer: {
+    marginBottom: spacing.lg,
   },
   card: {
     backgroundColor: colors.white,
@@ -472,8 +472,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: spacing.xl,
-    bottom: spacing['2xl'],
+    right: spacing.lg,
     width: 56,
     height: 56,
     borderRadius: 28,
@@ -490,3 +489,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderGray,
   },
 });
+
+

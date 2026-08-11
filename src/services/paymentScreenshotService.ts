@@ -1,7 +1,7 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import { uploadImage } from './imageUploadService';
 import { PaymentScreenshot } from '../types';
-import { sendPushNotification } from './pushNotificationService';
+import { sendPushNotification , shouldAppSendPush } from './pushNotificationService';
 
 /**
  * Payment Screenshot Service - Handle screenshot payment proofs
@@ -158,13 +158,16 @@ export const verifyPaymentScreenshot = async (
           p_data: { screenshot_id: screenshotId, reference_type: screenshot.reference_type },
         });
         
-        // Send push notification
-        await sendPushNotification(
-          screenshot.user_id,
-          '✅ Payment Approved',
-          `Your payment of K${screenshot.amount} has been approved!`,
-          { type: 'approval', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
-        );
+        // Delivered server-side by the notifications trigger; sending here
+        // too would duplicate it. See src/config/push.ts.
+        if (await shouldAppSendPush()) {
+          await sendPushNotification(
+            screenshot.user_id,
+            'âœ… Payment Approved',
+            `Your payment of K${screenshot.amount} has been approved!`,
+            { type: 'approval', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
+          );
+        }
       }
     } else {
       // Send rejection notification
@@ -184,13 +187,15 @@ export const verifyPaymentScreenshot = async (
           p_data: { screenshot_id: screenshotId, reference_type: screenshot.reference_type },
         });
         
-        // Send push notification
-        await sendPushNotification(
-          screenshot.user_id,
-          '❌ Payment Rejected',
-          `Your payment has been rejected. ${adminNotes || 'Please contact support.'}`,
-          { type: 'rejection', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
-        );
+        // Delivered server-side by the notifications trigger.
+        if (await shouldAppSendPush()) {
+          await sendPushNotification(
+            screenshot.user_id,
+            'âŒ Payment Rejected',
+            `Your payment has been rejected. ${adminNotes || 'Please contact support.'}`,
+            { type: 'rejection', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
+          );
+        }
       }
     }
 
@@ -252,13 +257,15 @@ const updateRelatedPaymentStatus = async (
             p_data: { item_id: referenceId },
           });
           
-          // Send push notification
-          await sendPushNotification(
-            item.seller_id,
-            '🎉 Item Approved',
-            `Your item "${item.title}" is now live in the marketplace!`,
-            { type: 'marketplace', item_id: referenceId }
-          );
+          // Delivered server-side by the notifications trigger.
+          if (await shouldAppSendPush()) {
+            await sendPushNotification(
+              item.seller_id,
+              'ðŸŽ‰ Item Approved',
+              `Your item "${item.title}" is now live in the marketplace!`,
+              { type: 'marketplace', item_id: referenceId }
+            );
+          }
         }
         break;
 

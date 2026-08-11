@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -23,11 +23,19 @@ import {
   SupportMessage,
 } from '../../services/supportChatService';
 import { colors, gradients, spacing, typography } from '../../theme';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 export const AdminSupportChatScreen = ({ route, navigation }: any) => {
   const { conversationId } = route.params;
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard(undefined, { insetHandledByParent: true });
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -138,12 +146,13 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    >
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+    <AdminScreenLayout backgroundColor={theme.background}>
+      <KeyboardAvoidingView
+        style={[styles.container, { paddingBottom: keyboardOffset }]}
+        behavior={kbBehavior}
+        keyboardVerticalOffset={kbOffset}
+      >
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -175,7 +184,7 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
         />
       )}
 
-      <View style={[styles.inputContainer, { backgroundColor: theme.card }]}>
+        <View style={[styles.inputContainer, { backgroundColor: theme.card, paddingBottom: spacing.md + inputBottomPadding }]}>
         <TextInput
           style={[styles.input, { color: theme.text, backgroundColor: theme.surface }]}
           placeholder="Type your reply..."
@@ -196,8 +205,9 @@ export const AdminSupportChatScreen = ({ route, navigation }: any) => {
             color={inputText.trim() && !sending ? colors.white : colors.gray}
           />
         </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
+        </View>
+      </KeyboardAvoidingView>
+    </AdminScreenLayout>
   );
 };
 

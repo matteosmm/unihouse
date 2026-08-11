@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
+import { sendPushNotification } from '../../services/pushNotificationService';
 import { User } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { LoadingState } from '../../components/LoadingState';
 
 export const ManageStudentsScreen = ({ navigation }: any) => {
   const { user: currentUser } = useAuth();
@@ -76,6 +79,14 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
         read: false,
       });
 
+      // The row alone only shows in-app; push is what makes it pop.
+      await sendPushNotification(
+        studentId,
+        'Marketplace Access Approved!',
+        'You can now upload items to the marketplace.',
+        { type: 'marketplace' }
+      );
+
       Alert.alert('Success', `Marketplace access granted to ${studentName}`);
       fetchStudents();
     } catch (error: any) {
@@ -117,8 +128,8 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
 
   const deleteAccount = async (studentId: string, studentName: string) => {
     Alert.alert(
-      '⚠️ Delete Account',
-      `Are you sure you want to permanently delete ${studentName}'s account?\n\nThis will:\n• Delete all their data\n• Remove their bookings\n• Delete their marketplace items\n• Remove their chat messages\n\nThis action cannot be undone!`,
+      'âš ï¸ Delete Account',
+      `Are you sure you want to permanently delete ${studentName}'s account?\n\nThis will:\nâ€¢ Delete all their data\nâ€¢ Remove their bookings\nâ€¢ Delete their marketplace items\nâ€¢ Remove their chat messages\n\nThis action cannot be undone!`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -268,7 +279,7 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -317,19 +328,22 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
           }} />
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="people-outline" size={64} color={theme.textTertiary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No students found</Text>
             </View>
-          ) : null
+          )
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -490,3 +504,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

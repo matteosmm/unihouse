@@ -9,6 +9,7 @@ import { MarketplaceScreen } from '../screens/student/MarketplaceScreen';
 import { ChatsListScreen } from '../screens/student/ChatsListScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { useTheme } from '../context/ThemeContext';
+import { spacing } from '../theme';
 
 const Tab = createBottomTabNavigator();
 
@@ -108,9 +109,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: spacing.lg,
   },
   tabBarOuter: {
+    width: '100%',
     borderRadius: 50,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
@@ -119,6 +121,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   tabBarContainer: {
+    width: '100%',
     flexDirection: 'row',
     paddingVertical: 10,
     paddingHorizontal: 12,
