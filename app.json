@@ -3,6 +3,7 @@
     "name": "unihouse",
     "slug": "unihouse",
     "version": "1.0.1",
+    "scheme": "unihouse",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,6 +18,10 @@
         {
           "ios": {
             "deploymentTarget": "15.1"
+          },
+          "android": {
+            "usesCleartextTraffic": false,
+            "allowBackup": false
           }
         }
       ],

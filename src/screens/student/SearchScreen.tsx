@@ -302,7 +302,7 @@ export const SearchScreen = () => {
         nativeInserted += 1;
         listingResults.push(
           <View key={`search-listings-native-${index}`} style={styles.inlineNativeAd}>
-            <NativeFeedAd showLabel={false} />
+            <NativeFeedAd />
           </View>
         );
       }
@@ -341,7 +341,7 @@ export const SearchScreen = () => {
         nativeInserted += 1;
         marketplaceResults.push(
           <View key={`search-market-native-${index}`} style={styles.inlineNativeAd}>
-            <NativeFeedAd showLabel={false} />
+            <NativeFeedAd />
           </View>
         );
       }

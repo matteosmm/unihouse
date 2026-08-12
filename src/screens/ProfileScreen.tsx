@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing } from '../theme';
+import { AdBanner } from '../components/AdBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarClearance } from '../hooks/useTabBarClearance';
 
@@ -212,6 +213,12 @@ export const ProfileScreen = ({ navigation }: any) => {
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Joined</Text>
             </View>
           </View>
+        </View>
+
+        {/* Directly under the profile card, well clear of Sign Out and Delete
+            Account at the bottom of the menu. */}
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
         </View>
 
         <View style={styles.section}>
@@ -413,6 +420,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#E8F0EE',
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   header: {
     flexDirection: 'row',

@@ -68,6 +68,45 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, 'Content-Type': 'application/json' },
   });
 
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+/** Length-independent comparison, so a bad token cannot be found byte by byte. */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const bearer = (req: Request): string =>
+  (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+
+/**
+ * This function moves real money OUT, and it runs with the service role, which
+ * bypasses RLS entirely. Supabase's own JWT gate is disabled here (the sibling
+ * bila-payments must accept unauthenticated webhooks from Bila), so without
+ * this check the endpoint is open to the whole internet - and `run` defaults on
+ * an empty body, meaning a bare POST would sweep every pending payout.
+ *
+ * Two callers are legitimate and nothing else is:
+ *   run     - internal only: triggerPayout in bila-payments, and the scheduled
+ *             sweep. Both hold the service role key. A user JWT is never
+ *             acceptable here; no end user may choose when money leaves.
+ *   resolve - an agent confirming their own mobile money account name before
+ *             saving it. A normal signed-in user, so a valid JWT is enough.
+ */
+const isServiceRole = (req: Request): boolean => {
+  const token = bearer(req);
+  return Boolean(SERVICE_ROLE_KEY) && Boolean(token) && safeEqual(token, SERVICE_ROLE_KEY);
+};
+
+async function isSignedIn(req: Request): Promise<boolean> {
+  const token = bearer(req);
+  if (!token) return false;
+  const { data, error } = await admin().auth.getUser(token);
+  return !error && Boolean(data?.user);
+}
+
 /**
  * Accepts the action from an "action" body field or a trailing path segment.
  * A Supabase function slug cannot contain "/", so relying on the path alone
@@ -86,8 +125,17 @@ serve(async (req: Request) => {
     const pathAction = last === 'bila-payouts' ? '' : last;
     const action = body?.action || pathAction || 'run';
 
-    if (action === 'run') return await run(body);
-    if (action === 'resolve') return await resolve(body);
+    if (action === 'run') {
+      if (!isServiceRole(req)) return json({ error: 'Forbidden' }, 403);
+      return await run(body);
+    }
+
+    if (action === 'resolve') {
+      if (!isServiceRole(req) && !(await isSignedIn(req))) {
+        return json({ error: 'Sign in and retry.' }, 401);
+      }
+      return await resolve(body);
+    }
     return json({ error: 'Unknown action. Send { "action": "run" } or { "action": "resolve" }.' }, 404);
   } catch (e) {
     console.error('[bila-payouts] unhandled', e);

@@ -361,7 +361,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           if ('__nativeAdId' in item) {
             return (
               <View style={styles.nativeAdContainer}>
-                <NativeFeedAd showLabel={false} />
+                <NativeFeedAd />
               </View>
             );
           }

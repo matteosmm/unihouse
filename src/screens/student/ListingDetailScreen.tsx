@@ -26,6 +26,7 @@ import { colors, typography, spacing, gradients } from '../../theme';
 import { Button } from '../../components/Button';
 import { RemoteImage } from '../../components/RemoteImage';
 import { Input } from '../../components/Input';
+import { AdBanner } from '../../components/AdBanner';
 import { resolvePaywallForBooking, ResolvedPaywallSettings } from '../../services/agentPaywallService';
 import { getReservationForListing, getReservationFee } from '../../services/reservationService';
 import { checkChatExists, createChat, getOrCreateChat } from '../../services/chatService';
@@ -873,6 +874,12 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           </View>
         )}
 
+        {/* Sits above the 120px spacer that clears the fixed action footer, so
+            the banner never ends up adjacent to Reserve/Call. */}
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
+        </View>
+
         <View style={{ height: 120 }} />
       </ScrollView>
 
@@ -973,6 +980,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   imageSection: {
     height: 440,

@@ -5,6 +5,7 @@ import { IntroScreen } from '../screens/auth/IntroScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
+import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { AgentVerificationFormScreen } from '../screens/auth/AgentVerificationFormScreen';
 import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
 
@@ -23,6 +24,7 @@ export const AuthStack = () => {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Register" component={RegisterScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="AgentVerification" component={AgentVerificationFormScreen} />
       <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
     </Stack.Navigator>

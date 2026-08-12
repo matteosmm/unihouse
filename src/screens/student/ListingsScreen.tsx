@@ -215,7 +215,7 @@ export const ListingsScreen = ({ navigation, route }: any) => {
             if (item.type === 'native') {
               return (
                 <View style={styles.nativeAdItem}>
-                  <NativeFeedAd showLabel={false} />
+                  <NativeFeedAd />
                 </View>
               );
             }

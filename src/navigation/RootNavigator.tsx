@@ -6,11 +6,13 @@ import { StudentStack } from './StudentStack';
 import { AdminStack } from './AdminStack';
 import { AgentStack } from './AgentStack';
 import { MinisterStack } from './MinisterStack';
-import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
+import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
+import { getInitialLink, isRecoveryLink, parseRecoveryLink } from '../utils/authLinks';
 
 const Stack = createStackNavigator();
 
@@ -21,6 +23,56 @@ export const RootNavigator = () => {
   const { theme } = useTheme();
   const [agentVerificationStatus, setAgentVerificationStatus] = useState<AgentVerificationStatus | null>(null);
   const [checkingAgentVerification, setCheckingAgentVerification] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+
+  /**
+   * Password recovery arrives as a deep link, not as a screen the user can
+   * navigate to.
+   *
+   * Supabase verifies the emailed token on its own domain and then redirects to
+   * unihouse://reset-password with a REAL session in the fragment. Handing that
+   * to setSession signs the user in, which on its own would send them straight
+   * past the reset form and into the app with a password they still do not
+   * know. `recovering` pins them on the reset screen until the new password is
+   * saved.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    const handleUrl = async (url: string | null) => {
+      if (!url || !isRecoveryLink(url)) return;
+
+      const { tokens, error } = parseRecoveryLink(url);
+
+      if (error) {
+        Alert.alert('Reset link problem', error);
+        return;
+      }
+      if (!tokens || cancelled) return;
+
+      setRecovering(true);
+
+      const { error: sessionError } = await supabase.auth.setSession(tokens);
+      if (sessionError) {
+        setRecovering(false);
+        Alert.alert(
+          'Reset link problem',
+          'This link is no longer valid. Request a new reset email and try again.'
+        );
+      }
+    };
+
+    // Cold start: the link is what launched the app.
+    void getInitialLink().then(handleUrl);
+
+    // Already running: the link arrives as an event.
+    const subscription = Linking.addEventListener('url', ({ url }) => void handleUrl(url));
+
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, []);
 
   const refreshAgentVerification = async () => {
     if (!user || user.role !== 'agent') {
@@ -74,6 +126,18 @@ export const RootNavigator = () => {
       <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
+    );
+  }
+
+  // Takes precedence over the role switch below: a recovery session must not
+  // be treated as a normal sign-in.
+  if (recovering) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="ResetPassword">
+          {(props) => <ResetPasswordScreen {...props} onDone={() => setRecovering(false)} />}
+        </Stack.Screen>
+      </Stack.Navigator>
     );
   }
 

@@ -18,6 +18,7 @@ import { LoadingState } from '../components/LoadingState';
 import { useNotifications } from '../context/NotificationContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing, gradients } from '../theme';
+import { AdBanner } from '../components/AdBanner';
 
 interface Notification {
   id: string;
@@ -439,6 +440,13 @@ export const NotificationScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           ))
         )}
+
+        {/* Only under a populated list - the empty state should stay clean. */}
+        {filteredNotifications.length > 0 && (
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -447,6 +455,11 @@ export const NotificationScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    marginBottom: spacing['2xl'],
   },
   loadingContainer: {
     flex: 1,

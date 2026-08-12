@@ -17,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { colors, spacing, typography } from '../../theme';
 import { Skeleton } from '../../components/Skeleton';
+import { AdBanner } from '../../components/AdBanner';
 import { getMyReservations, formatKwacha } from '../../services/reservationService';
 
 const STATUS_TONE: Record<string, { bg: string; fg: string; label: string }> = {
@@ -170,6 +171,11 @@ export const MyReservationsScreen = ({ navigation }: any) => {
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
           contentContainerStyle={{ padding: spacing.lg }}
+          ListFooterComponent={
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
+            </View>
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -187,6 +193,7 @@ export const MyReservationsScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  adBannerContainer: { marginTop: spacing.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,11 @@
 import React, { createContext, useState, useContext, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
+// The auto-login copy of the session holds a refresh token, so it belongs in
+// the Keystore alongside the one supabase-js manages - not in AsyncStorage.
+// The chunking in this adapter is what removes the size limit that the copy
+// was originally written to AsyncStorage to avoid.
+import { secureSessionStorage } from '../config/secureSessionStorage';
 import { User, UserRole } from '../types';
 import { Session, RealtimeChannel, User as SupabaseAuthUser } from '@supabase/supabase-js';
 import {
@@ -74,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (session) {
         // Store minimal session data for auto-login (avoid SecureStore size limit)
         try {
-          await AsyncStorage.setItem('user_session', JSON.stringify({
+          await secureSessionStorage.setItem('user_session', JSON.stringify({
             access_token: session.access_token,
             refresh_token: session.refresh_token,
           }));
@@ -86,7 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchUserProfile(session.user.id);
       } else {
         // Clear stored session on logout
-        await AsyncStorage.removeItem('user_session');
+        await secureSessionStorage.removeItem('user_session');
         await AsyncStorage.removeItem('logged_in_user_id');
         setUser(null);
         setLoading(false);
@@ -160,7 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const rememberMe = await AsyncStorage.getItem('remember_me');
         
         // Check for stored session
-        const storedSession = await AsyncStorage.getItem('user_session');
+        const storedSession = await secureSessionStorage.getItem('user_session');
         
         if (storedSession && rememberMe !== 'false') {
           try {
@@ -180,18 +185,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } else if (error) {
               // Clear invalid session
               console.log('Stored session invalid, clearing:', error.message);
-              await AsyncStorage.removeItem('user_session');
+              await secureSessionStorage.removeItem('user_session');
               await AsyncStorage.removeItem('remember_me');
               await AsyncStorage.removeItem('logged_in_user_id');
             }
           } catch (parseError) {
             console.warn('Failed to parse stored session:', parseError);
-            await AsyncStorage.removeItem('user_session');
+            await secureSessionStorage.removeItem('user_session');
             await AsyncStorage.removeItem('logged_in_user_id');
           }
         } else if (rememberMe === 'false') {
           // User chose not to remember, clear session data
-          await AsyncStorage.removeItem('user_session');
+          await secureSessionStorage.removeItem('user_session');
           await AsyncStorage.removeItem('logged_in_user_id');
         }
 
@@ -215,7 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 10s race above - silently signed the user out and sent them back to
       // the login screen with no explanation.
       if (!timedOut) {
-        await AsyncStorage.removeItem('user_session');
+        await secureSessionStorage.removeItem('user_session');
         await AsyncStorage.removeItem('logged_in_user_id');
       }
 
@@ -526,7 +531,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Always store session for push notifications to work when app is closed
     // The rememberMe flag controls whether we auto-login on app restart
     if (data.session) {
-      await AsyncStorage.setItem('user_session', JSON.stringify({
+      await secureSessionStorage.setItem('user_session', JSON.stringify({
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
       }));
@@ -658,7 +663,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
     
     // Clear all stored session data
-    await AsyncStorage.removeItem('user_session');
+    await secureSessionStorage.removeItem('user_session');
     await AsyncStorage.removeItem('remember_me');
     await AsyncStorage.removeItem('logged_in_user_id');
   };

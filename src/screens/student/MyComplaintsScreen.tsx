@@ -14,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { colors, typography, spacing } from '../../theme';
+import { AdBanner } from '../../components/AdBanner';
 import { getMyComplaints } from '../../services/complaintService';
 import { Complaint, ComplaintStatus } from '../../types';
 
@@ -101,6 +102,13 @@ export const MyComplaintsScreen = ({ navigation }: any) => {
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        ListFooterComponent={
+          complaints.length ? (
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
+            </View>
+          ) : null
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -133,6 +141,7 @@ export const MyComplaintsScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  adBannerContainer: { marginTop: spacing.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -168,10 +168,20 @@ serve(async (req: Request) => {
   try {
     const { action, raw } = await resolveAction(req);
 
-    if (action === 'config') return config();
-    if (action === 'wallets') return await wallets();
-    if (action === 'initiate') return await initiate(raw);
-    if (action === 'verify') return await verify(raw);
+    // config and wallets report merchant configuration and the live account
+    // list. Neither is needed by the app at runtime; both are operator
+    // diagnostics, so they are service-role only.
+    if (action === 'config') {
+      if (!isServiceRole(req)) return json({ error: 'Forbidden' }, 403);
+      return config();
+    }
+    if (action === 'wallets') {
+      if (!isServiceRole(req)) return json({ error: 'Forbidden' }, 403);
+      return await wallets();
+    }
+
+    if (action === 'initiate') return await initiate(raw, req);
+    if (action === 'verify') return await verify(raw, req);
     if (action === 'subscribe_marketplace') return await subscribeMarketplace(raw, req);
     if (action === 'verify_marketplace') return await verifyMarketplace(raw, req);
     if (action === 'webhook') return await webhook(req, raw);
@@ -297,12 +307,20 @@ async function wallets(): Promise<Response> {
 // POST /bila-payments/initiate
 // Body: { reservation_id, msisdn, network }
 // ------------------------------------------------------------
-async function initiate(raw: string): Promise<Response> {
+async function initiate(raw: string, req: Request): Promise<Response> {
   const { reservation_id, msisdn, network, kind = 'reservation' } = JSON.parse(raw || '{}');
 
   if (!reservation_id || !msisdn || !network) {
     return json({ error: 'reservation_id, msisdn and network are required' }, 400);
   }
+
+  // Who is asking. Without this the endpoint was open to the internet: anyone
+  // could push a real mobile money debit prompt to any handset in Zambia by
+  // supplying someone else's msisdn, and insert unbounded payment rows while
+  // doing it.
+  const internal = isServiceRole(req);
+  const caller = internal ? null : await callerId(req);
+  if (!internal && !caller) return json({ error: 'Sign in and retry.' }, 401);
   if (kind !== 'reservation' && kind !== 'balance') {
     return json({ error: 'kind must be reservation or balance' }, 400);
   }
@@ -318,6 +336,12 @@ async function initiate(raw: string): Promise<Response> {
     .single();
 
   if (resErr || !reservation) return json({ error: 'Reservation not found' }, 404);
+
+  // Only the student who made the reservation may pay for it. 404 rather than
+  // 403 so this cannot be used to test whether a reservation id exists.
+  if (caller && reservation.student_id !== caller) {
+    return json({ error: 'Reservation not found' }, 404);
+  }
 
   // The two payments have opposite preconditions: the K10 requires an unpaid
   // reservation, the K240 requires a paid one.
@@ -498,7 +522,7 @@ async function initiate(raw: string): Promise<Response> {
 // Settlement runs through the same idempotent RPC as the webhook, so a
 // verify and a webhook arriving together cannot double-settle or double-pay.
 // ------------------------------------------------------------
-async function verify(raw: string): Promise<Response> {
+async function verify(raw: string, req: Request): Promise<Response> {
   const { reservation_id, reference: suppliedRef } = JSON.parse(raw || '{}');
 
   if (!reservation_id && !suppliedRef) {
@@ -506,8 +530,39 @@ async function verify(raw: string): Promise<Response> {
   }
   if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
 
+  const internal = isServiceRole(req);
+  const caller = internal ? null : await callerId(req);
+  if (!internal && !caller) return json({ error: 'Sign in and retry.' }, 401);
+
   const db = admin();
   let reference = suppliedRef;
+
+  // Settlement is real: a successful verify releases the house and queues the
+  // outbound transfer. Confirm the caller owns the reservation being settled,
+  // whether they addressed it by id or by payment reference.
+  if (caller) {
+    const owningId = reservation_id
+      ? reservation_id
+      : (
+          await db
+            .from('reservation_payments')
+            .select('reservation_id')
+            .eq('reference', suppliedRef)
+            .maybeSingle()
+        ).data?.reservation_id;
+
+    if (!owningId) return json({ status: 'no_payment' });
+
+    const { data: owner } = await db
+      .from('reservations')
+      .select('student_id')
+      .eq('id', owningId)
+      .maybeSingle();
+
+    if (!owner || owner.student_id !== caller) {
+      return json({ error: 'Reservation not found' }, 404);
+    }
+  }
 
   if (!reference) {
     const { data: payment } = await db
@@ -591,6 +646,19 @@ async function callerId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+/**
+ * True only for our own server-to-server callers (triggerPayout, the sweep,
+ * operator tooling). Supabase's JWT gate is disabled on this function because
+ * Bila's webhook cannot present one, so every other action has to authenticate
+ * itself - this is how the internal ones do it.
+ */
+const isServiceRole = (req: Request): boolean => {
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  return Boolean(SERVICE_ROLE_KEY) && Boolean(token) && safeEqual(token, SERVICE_ROLE_KEY);
+};
+
 async function subscribeMarketplace(raw: string, req?: Request): Promise<Response> {
   const { msisdn, network, user_id: bodyUserId } = JSON.parse(raw || '{}');
 
@@ -602,8 +670,11 @@ async function subscribeMarketplace(raw: string, req?: Request): Promise<Respons
 
   // Prefer the JWT. Fall back to the body only so a service-role caller (a
   // retry script, an admin tool) can still settle on someone's behalf.
+  // The body fallback is for service-role callers only. Honouring it for an
+  // anonymous request let anyone name a user_id and push a real debit prompt
+  // to any msisdn they liked.
   const tokenUser = req ? await callerId(req) : null;
-  const userId = tokenUser ?? bodyUserId;
+  const userId = tokenUser ?? (req && isServiceRole(req) ? bodyUserId : null);
 
   if (!userId) return json({ error: 'Sign in again and retry.' }, 401);
 
@@ -751,7 +822,7 @@ async function verifyMarketplace(raw: string, req?: Request): Promise<Response> 
 
   if (!reference) {
     const tokenUser = req ? await callerId(req) : null;
-    const userId = tokenUser ?? bodyUserId;
+    const userId = tokenUser ?? (req && isServiceRole(req) ? bodyUserId : null);
     if (!userId) return json({ error: 'reference or a signed-in caller is required' }, 400);
 
     const { data: payment } = await db
@@ -844,8 +915,15 @@ const CANDIDATE_SIGNATURE_HEADERS = [
 
 async function verifySignature(req: Request, raw: string): Promise<boolean> {
   if (!BILA_WEBHOOK_SECRET) {
-    console.warn('[bila] BILA_WEBHOOK_SECRET unset - webhook NOT verified. Set it.');
-    return true; // allow only while unconfigured, so sandbox can be wired up
+    // Fails CLOSED, as the header of this file requires. Returning true here
+    // meant that unsetting or rotating away the secret silently turned the one
+    // path that can mark a reservation paid into an open endpoint: anyone who
+    // knew the URL could POST a "successful" collection, release a house for
+    // free, and trigger the K240 outbound transfer that follows settlement.
+    // A missing secret is a deployment fault; refusing every webhook makes it
+    // loud and costs nothing but a retry once the secret is set.
+    console.error('[bila] BILA_WEBHOOK_SECRET unset - refusing webhook. Set the secret.');
+    return false;
   }
 
   const present = CANDIDATE_SIGNATURE_HEADERS

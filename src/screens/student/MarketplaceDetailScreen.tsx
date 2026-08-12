@@ -19,6 +19,7 @@ import { MarketplaceItem, User } from '../../types';
 import { StarRating } from '../../components/StarRating';
 import { RemoteImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
+import { AdBanner } from '../../components/AdBanner';
 import { useFocusEffect } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
@@ -386,6 +387,12 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
           </View>
         )}
 
+        {/* Above the 100px spacer that clears the fixed action footer, so the
+            banner is never adjacent to Buy/Message. */}
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
+        </View>
+
         <View style={{ height: 100 }} />
       </ScrollView>
 
@@ -418,6 +425,10 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   loadingContainer: {
     flex: 1,
