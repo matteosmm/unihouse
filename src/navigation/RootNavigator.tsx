@@ -30,30 +30,42 @@ export const RootNavigator = () => {
    * navigate to.
    *
    * Supabase verifies the emailed token on its own domain and then redirects to
-   * unihouse://reset-password with a REAL session in the fragment. Handing that
-   * to setSession signs the user in, which on its own would send them straight
-   * past the reset form and into the app with a password they still do not
-   * know. `recovering` pins them on the reset screen until the new password is
-   * saved.
+   * unihouse://reset-password. The current PKCE flow returns an authorization
+   * code; older builds may return a session in the fragment. Exchanging either
+   * proof signs the user in, which on its own would send them straight past the
+   * reset form and into the app with a password they still do not know.
+   * `recovering` pins them on the reset screen until the new password is saved.
    */
   useEffect(() => {
     let cancelled = false;
+    const handledRecoveryUrls = new Set<string>();
 
     const handleUrl = async (url: string | null) => {
       if (!url || !isRecoveryLink(url)) return;
+      if (handledRecoveryUrls.has(url)) return;
+      handledRecoveryUrls.add(url);
 
-      const { tokens, error } = parseRecoveryLink(url);
+      const { code, tokens, error } = parseRecoveryLink(url);
 
       if (error) {
         Alert.alert('Reset link problem', error);
         return;
       }
-      if (!tokens || cancelled) return;
+      if ((!code && !tokens) || cancelled) return;
 
       setRecovering(true);
 
-      const { error: sessionError } = await supabase.auth.setSession(tokens);
-      if (sessionError) {
+      // This app's Supabase client uses PKCE, so current recovery emails return
+      // an authorization code. Keep accepting implicit tokens as well so links
+      // created by an older app build do not fail during rollout.
+      try {
+        const { error: sessionError } = code
+          ? await supabase.auth.exchangeCodeForSession(code)
+          : await supabase.auth.setSession(tokens!);
+
+        if (sessionError) throw sessionError;
+      } catch {
+        if (cancelled) return;
         setRecovering(false);
         Alert.alert(
           'Reset link problem',

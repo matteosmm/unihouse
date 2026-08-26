@@ -24,7 +24,7 @@
     "@react-navigation/core": "6.4.17",
     "@react-navigation/native": "^6.1.18",
     "@react-navigation/stack": "^6.4.1",
-    "@supabase/supabase-js": "^2.39.0",
+    "@supabase/supabase-js": "2.100.1",
     "@types/react": "~19.2.10",
     "axios": "^1.13.2",
     "base64-arraybuffer": "^1.0.2",

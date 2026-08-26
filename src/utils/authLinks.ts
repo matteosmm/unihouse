@@ -15,24 +15,32 @@ export type RecoveryTokens = {
   refresh_token: string;
 };
 
+export type RecoveryLinkResult = {
+  /** Authorization code returned by Supabase when the client uses PKCE. */
+  code: string | null;
+  /** Legacy implicit-flow tokens retained for older links/builds. */
+  tokens: RecoveryTokens | null;
+  error: string | null;
+};
+
 /**
- * Pull the recovery tokens out of a link Supabase sent us.
+ * Pull the recovery proof out of a link Supabase sent us.
  *
  * Supabase verifies the emailed token on its own domain and then redirects to
- * `redirectTo` with the real session attached. Which part of the URL carries it
- * depends on the flow:
+ * `redirectTo`. PKCE sends a short-lived authorization code that the app must
+ * exchange; older implicit-flow links carry session tokens directly.
  *
+ *   PKCE      unihouse://reset-password?code=...
  *   implicit  unihouse://reset-password#access_token=...&refresh_token=...&type=recovery
  *   errors    unihouse://reset-password#error=...&error_description=...
  *
- * The fragment is used rather than the query string precisely so the tokens are
- * never sent to a server, so both are checked but the fragment is what normally
- * carries them.
+ * Both query and fragment parameters are accepted during the rollout so links
+ * requested by older app builds continue to work.
  */
 export const parseRecoveryLink = (
   url: string
-): { tokens: RecoveryTokens | null; error: string | null } => {
-  if (!url) return { tokens: null, error: null };
+): RecoveryLinkResult => {
+  if (!url) return { code: null, tokens: null, error: null };
 
   const hashIndex = url.indexOf('#');
   const queryIndex = url.indexOf('?');
@@ -51,15 +59,18 @@ export const parseRecoveryLink = (
   if (errorDescription) {
     // Expired links are the common case here and the message Supabase returns
     // ("Email link is invalid or has expired") is already user-readable.
-    return { tokens: null, error: errorDescription.replace(/\+/g, ' ') };
+    return { code: null, tokens: null, error: errorDescription.replace(/\+/g, ' ') };
   }
+
+  const code = read('code');
+  if (code) return { code, tokens: null, error: null };
 
   const access_token = read('access_token');
   const refresh_token = read('refresh_token');
 
-  if (!access_token || !refresh_token) return { tokens: null, error: null };
+  if (!access_token || !refresh_token) return { code: null, tokens: null, error: null };
 
-  return { tokens: { access_token, refresh_token }, error: null };
+  return { code: null, tokens: { access_token, refresh_token }, error: null };
 };
 
 /** True when the link is the password recovery one rather than any other. */
