@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { AdminTabs } from './AdminTabs';
 import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
@@ -15,12 +15,24 @@ import { EditListingScreen } from '../screens/admin/EditListingScreen';
 import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
 import { ManageHomeAdsScreen } from '../screens/admin/ManageHomeAdsScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
+import { ReceiptScreen } from '../screens/ReceiptScreen';
+import { AdminUnansweredScreen } from '../screens/admin/AdminUnansweredScreen';
+import { ChatScreen } from '../screens/student/ChatScreen';
 import { AdminPhoneBookScreen } from '../screens/admin/AdminPhoneBookScreen';
 import { TestNotificationsScreen } from '../screens/admin/TestNotificationsScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVerificationsScreen';
 import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
+import { AddAgentScreen } from '../screens/minister/AddAgentScreen';
+import { AdminListingsMapScreen } from '../screens/admin/AdminListingsMapScreen';
+import { ManageUnionLeadersScreen } from '../screens/admin/ManageUnionLeadersScreen';
+import { ManageAgentsScreen } from '../screens/minister/ManageAgentsScreen';
+import { AgentDetailScreen } from '../screens/minister/AgentDetailScreen';
+import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
+import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen';
+import { ManageTransportProvidersScreen } from '../screens/transport/ManageTransportProvidersScreen';
 
 const Stack = createStackNavigator();
 
@@ -42,10 +54,29 @@ export const AdminStack = () => {
       <Stack.Screen name="UploadAd" component={UploadAdScreen} />
       <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
+      <Stack.Screen name="Receipt" component={ReceiptScreen} />
+      <Stack.Screen name="AdminUnanswered" component={AdminUnansweredScreen} />
+      {/* Staff need a real chat screen to message an assistance; it was only
+          ever registered on the student and assistance stacks. */}
+      <Stack.Screen name="Chat" component={ChatScreen} />
       <Stack.Screen name="AdminPhoneBook" component={AdminPhoneBookScreen} />
       <Stack.Screen name="TestNotifications" component={TestNotificationsScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
+      <Stack.Screen name="AddAgent" component={AddAgentScreen} />
+      <Stack.Screen
+        name="AddMinister"
+        component={AddAgentScreen}
+        initialParams={{ lockedRole: 'minister' }}
+      />
+      <Stack.Screen name="ManageUnionLeaders" component={ManageUnionLeadersScreen} />
+      <Stack.Screen name="AdminListingsMap" component={AdminListingsMapScreen} />
+      <Stack.Screen name="ManageAgents" component={ManageAgentsScreen} />
+      <Stack.Screen name="AgentDetail" component={AgentDetailScreen} />
+      <Stack.Screen name="ManageComplaints" component={ManageComplaintsScreen} />
+      <Stack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} />
+      <Stack.Screen name="ManageTransportProviders" component={ManageTransportProvidersScreen} />
+      <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
       <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </Stack.Navigator>

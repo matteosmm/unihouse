@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { colors, spacing, typography } from '../../theme';
 import { sanitizeEmail, isValidEmail } from '../../utils/security';
+import { RESET_PASSWORD_REDIRECT } from '../../utils/authLinks';
 
 export const ForgotPasswordScreen = ({ navigation }: any) => {
   const [email, setEmail] = useState('');
@@ -59,8 +60,17 @@ export const ForgotPasswordScreen = ({ navigation }: any) => {
 
     setLoading(true);
     try {
+      // WITHOUT a redirectTo, Supabase sends the user to the project's Site
+      // URL - the marketing website, which has no page that understands a
+      // recovery token. The link "worked" and then dropped the user on a page
+      // that could do nothing with them. This sends them back into the app.
+      //
+      // NOTE: unihouse://reset-password must also be listed under
+      // Authentication > URL Configuration > Redirect URLs in the Supabase
+      // dashboard. Anything not on that allow-list is silently replaced with
+      // the Site URL, which is the behaviour above.
       const { error } = await supabase.auth.resetPasswordForEmail(sanitizedEmail, {
-        redirectTo: undefined,
+        redirectTo: RESET_PASSWORD_REDIRECT,
       });
 
       if (error) {

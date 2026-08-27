@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,14 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
+import { UpdateBanner } from '../../components/UpdateBanner';
+import { AdBanner } from '../../components/AdBanner';
+import { RemoteImage, firstImage } from '../../components/RemoteImage';
+import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
+import { Skeleton } from '../../components/Skeleton';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
@@ -50,23 +57,129 @@ interface HomeAd {
   created_at: string;
 }
 
+/**
+ * A single horizontal listing card.
+ *
+ * Hoisted out of HomeScreen and memoised. It used to be a function declared
+ * inside the component, so every render rebuilt all twenty cards - twenty
+ * remote images, eighty absolutely-positioned overlay pills and their shadows.
+ * The screen re-renders on any notification arriving, on a tab focus, on a
+ * category tap; on a mid-range phone that is what the scrolling lag was, and
+ * repeatedly re-decoding the same images is what eventually exhausted memory.
+ *
+ * `onPress` is passed pre-bound from a useCallback so the memo actually holds.
+ */
+const HomeListingCard = React.memo(
+  ({
+    item,
+    badgeIcon,
+    badgeText,
+    cardBackground,
+    textColor,
+    subTextColor,
+    onPress,
+  }: {
+    item: Listing;
+    badgeIcon: 'star' | 'flame';
+    badgeText: string;
+    cardBackground: string;
+    textColor: string;
+    subTextColor: string;
+    onPress: (listing: Listing) => void;
+  }) => {
+    const availableRooms = Math.max(0, item.available_rooms ?? 0);
+    const totalRooms = Math.max(1, item.total_rooms ?? 1);
+    const propertyType = item.type ? item.type.replace(/_/g, ' ') : 'property';
+    const proximity = item.university_proximity || 'Campus area';
+
+    return (
+      <TouchableOpacity
+        style={[styles.listingCardHorizontal, { backgroundColor: cardBackground }]}
+        onPress={() => onPress(item)}
+        activeOpacity={0.9}
+      >
+        <View style={styles.cardImageContainerHorizontal}>
+          {/* RemoteImage carries the Android downsampling that used to be
+              spelled out here, and additionally handles an empty images array,
+              a bare storage path, and a request that simply fails. */}
+          <RemoteImage
+            uri={firstImage(item.images)}
+            style={styles.cardImage}
+            resizeMode="cover"
+            fallbackIcon="home-outline"
+          />
+
+          {/* Availability tick, top-left */}
+          {item.available && (
+            <View style={styles.cardVerified}>
+              <Ionicons name="checkmark" size={12} color={colors.white} />
+            </View>
+          )}
+
+          {/* Price pill, top-right */}
+          <View style={styles.cardPricePill}>
+            <Text style={styles.cardPricePillText} numberOfLines={1}>
+              K{item.price?.toLocaleString() || '0'}
+              <Text style={styles.cardPricePillUnit}> / Month</Text>
+            </Text>
+          </View>
+
+          {/* Highlight pill, bottom-left */}
+          <View style={styles.cardRatingPill}>
+            <Ionicons name={badgeIcon} size={11} color="#F59E0B" />
+            <Text style={styles.cardRatingPillText}>{badgeText}</Text>
+          </View>
+
+          {/* Rooms free, bottom-right */}
+          <View style={styles.cardRoomsPill}>
+            <Ionicons name="bed" size={11} color={colors.primary} />
+            <Text style={styles.cardRoomsPillText}>
+              {availableRooms}/{totalRooms}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.cardContentNew}>
+          <Text style={[styles.cardTitle, { color: textColor }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+
+          <View style={styles.cardLocationRow}>
+            <Ionicons name="location-outline" size={13} color={colors.gray} />
+            <Text style={[styles.cardLocation, { color: subTextColor }]} numberOfLines={1}>
+              {item.location}
+            </Text>
+          </View>
+
+          <Text style={[styles.cardMetaLine, { color: subTextColor }]} numberOfLines={1}>
+            {propertyType} Â· near {proximity}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+);
+HomeListingCard.displayName = 'HomeListingCard';
+
 export const HomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const tabBarClearance = useTabBarClearance();
   const [listings, setListings] = useState<Listing[]>([]);
+  const [popularListings, setPopularListings] = useState<Listing[]>([]);
   const [notices, setNotices] = useState<AdminNotice[]>([]);
   const [homeAds, setHomeAds] = useState<HomeAd[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     fetchListings();
+    fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
-    fetchUnreadCount();
   }, []);
 
   const fetchListings = async () => {
@@ -89,6 +202,24 @@ export const HomeScreen = ({ navigation }: any) => {
     }
   };
 
+  const fetchPopularListings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('available', true)
+        .order('total_rooms', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (error) throw error;
+      setPopularListings(data || []);
+    } catch (error) {
+      console.error('Error fetching popular listings:', error);
+      setPopularListings([]);
+    }
+  };
+
   const fetchNotices = async () => {
     try {
       const { data, error } = await supabase.rpc('get_active_notices');
@@ -96,21 +227,6 @@ export const HomeScreen = ({ navigation }: any) => {
       setNotices(data || []);
     } catch (error) {
       console.error('Error fetching notices:', error);
-    }
-  };
-
-  const fetchUnreadCount = async () => {
-    if (!user?.id) return;
-    try {
-      const { count, error } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('read', false);
-      if (error) throw error;
-      setUnreadCount(count || 0);
-    } catch (error) {
-      console.error('Error fetching unread count:', error);
     }
   };
 
@@ -148,9 +264,9 @@ export const HomeScreen = ({ navigation }: any) => {
     setRefreshing(true);
     setError(null);
     fetchListings();
+    fetchPopularListings();
     fetchNotices();
     fetchHomeAds();
-    fetchUnreadCount();
   };
 
   const categories = [
@@ -160,59 +276,84 @@ export const HomeScreen = ({ navigation }: any) => {
     { id: 'room', name: 'Room', icon: 'bed' },
   ];
 
+  // Stable across renders, so HomeListingCard's memo is not defeated by a
+  // fresh onPress on every pass.
+  const openListing = useCallback(
+    (listing: Listing) => navigation.navigate('ListingDetail', { listing }),
+    [navigation]
+  );
+
+  const cardBackground = isDarkMode ? theme.card : colors.white;
+
+  const renderHomeListingCard = (
+    item: Listing,
+    badgeIcon: 'star' | 'flame',
+    badgeText: string
+  ) => (
+    <HomeListingCard
+      key={`${badgeText.toLowerCase()}-${item.id}`}
+      item={item}
+      badgeIcon={badgeIcon}
+      badgeText={badgeText}
+      cardBackground={cardBackground}
+      textColor={theme.text}
+      subTextColor={theme.textSecondary}
+      onPress={openListing}
+    />
+  );
+
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   return (
     <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
+      <MinisterWelcomeModal navigation={navigation} />
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <UpdateBanner />
       
       {/* Header Section */}
       <View style={[styles.headerContainer, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
         <View style={styles.header}>
+          {/* Top row: location chip + actions */}
           <View style={styles.headerTop}>
-            {/* Profile and Greeting */}
-            <TouchableOpacity 
-              style={styles.profileSection}
-              onPress={() => navigation.navigate('Profile')}
-              activeOpacity={0.8}
-            >
-              {user?.avatar_url ? (
-                <Image source={{ uri: user.avatar_url }} style={styles.profileAvatar} />
-              ) : (
-                <View style={[styles.profileAvatarPlaceholder, { backgroundColor: colors.primaryMuted }]}>
-                  <Text style={styles.profileInitials}>
-                    {user?.full_name?.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'U'}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.greetingContainer}>
-                <Text style={[styles.greetingText, { color: theme.text }]}>
-                  Hi, {user?.full_name?.split(' ')[0] || 'Student'}
-                </Text>
-                <TouchableOpacity style={styles.locationButton}>
-                  <Text style={[styles.locationText, { color: theme.textSecondary }]}>
-                    Zambia
-                  </Text>
-                  <Ionicons name="chevron-down" size={14} color={theme.textSecondary} />
-                </TouchableOpacity>
-              </View>
+            <TouchableOpacity style={[styles.locationChip, { backgroundColor: isDarkMode ? theme.card : colors.white }]} activeOpacity={0.85}>
+              <Ionicons name="location-outline" size={15} color={colors.primary} />
+              <Text style={[styles.locationChipText, { color: theme.text }]} numberOfLines={1}>Zambia</Text>
+              <Ionicons name="chevron-down" size={13} color={theme.textSecondary} />
             </TouchableOpacity>
 
-            {/* Notification Bell */}
-            <TouchableOpacity
-              style={[styles.notificationBtn, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
-              onPress={() => navigation.navigate('Notifications')}
-            >
-              <Ionicons name="notifications-outline" size={22} color={theme.text} />
-              {unreadCount > 0 && (
-                <View style={styles.notificationBadge}>
-                  <Text style={styles.notificationBadgeText}>
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
+            <View style={styles.headerIcons}>
+              <TouchableOpacity
+                style={[styles.iconCircle, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
+                onPress={() => navigation.navigate('Notifications')}
+                accessibilityLabel="Notifications"
+              >
+                <Ionicons name="notifications-outline" size={20} color={theme.text} />
+                {unreadCount > 0 && (
+                  <View style={styles.notificationBadge}>
+                    <Text style={styles.notificationBadgeText}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => navigation.navigate('Profile')} activeOpacity={0.85} accessibilityLabel="Profile">
+                {user?.avatar_url ? (
+                  <Image source={{ uri: user.avatar_url }} style={styles.profileAvatar} />
+                ) : (
+                  <View style={[styles.profileAvatarPlaceholder, { backgroundColor: colors.primaryMuted }]}>
+                    <Text style={styles.profileInitials}>
+                      {user?.full_name?.split(' ').filter(Boolean).slice(0, 2).map((pt) => pt[0]?.toUpperCase()).join('') || 'U'}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
+
+          {/* Headline */}
+          <Text style={[styles.discoverLine, { color: theme.textSecondary }]}>Discover</Text>
+          <Text style={[styles.discoverTitle, { color: theme.text }]}>Your New Home</Text>
 
           {/* Search Bar */}
           <TouchableOpacity
@@ -270,7 +411,7 @@ export const HomeScreen = ({ navigation }: any) => {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabBarClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
@@ -289,22 +430,22 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        {/* Featured Listings Section */}
+        {/* Popular Listings Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Listings</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular Listings</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
               <Text style={styles.viewAll}>View All</Text>
             </TouchableOpacity>
           </View>
           
-          {listings.length === 0 && !loading ? (
+          {popularListings.length === 0 && !loading ? (
             <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
               <View style={styles.emptyIconContainer}>
-                <Ionicons name="home-outline" size={48} color={colors.primary} />
+                <Ionicons name="trending-up" size={48} color={colors.primary} />
               </View>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings available</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for more properties</Text>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No popular listings yet</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for trending properties</Text>
             </View>
           ) : loading ? (
             <ScrollView 
@@ -314,80 +455,22 @@ export const HomeScreen = ({ navigation }: any) => {
             >
               {[1, 2, 3].map((i) => (
                 <View key={i} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-                  <View style={[styles.skeleton, { height: 140, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                  <Skeleton height={140} radius={16} />
                   <View style={styles.cardContentNew}>
-                    <View style={[styles.skeleton, { height: 16, width: '70%', backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
-                    <View style={[styles.skeleton, { height: 12, width: '50%', marginTop: 8, backgroundColor: isDarkMode ? theme.background : '#E5E7EB' }]} />
+                    <Skeleton height={16} width="70%" radius={6} />
+                    <Skeleton height={12} width="50%" radius={6} style={{ marginTop: 8 }} />
                   </View>
                 </View>
               ))}
             </ScrollView>
           ) : (
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={false} 
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
               contentContainerStyle={styles.listingsScrollContainer}
             >
-              {listings.map((item) => (
-                <TouchableOpacity 
-                  key={item.id} 
-                  style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
-                  onPress={() => navigation.navigate('ListingDetail', { listing: item })}
-                  activeOpacity={0.9}
-                >
-                  {/* Card Image */}
-                  <View style={styles.cardImageContainerHorizontal}>
-                    <Image
-                      source={{ uri: item.images?.[0] || 'https://via.placeholder.com/400x250' }}
-                      style={styles.cardImage}
-                      resizeMode="cover"
-                    />
-                    {/* Type Badge */}
-                    <View style={styles.typeBadgeNew}>
-                      <View style={styles.typeBadgeDot} />
-                      <Text style={styles.typeBadgeText}>
-                        {item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ') : 'Property'}
-                      </Text>
-                    </View>
-                    {/* Rating Badge */}
-                    <View style={styles.ratingBadge}>
-                      <Ionicons name="star" size={12} color="#FFB800" />
-                      <Text style={styles.ratingText}>4.5</Text>
-                    </View>
-                  </View>
-                  
-                  {/* Card Content */}
-                  <View style={styles.cardContentNew}>
-                    <View style={styles.cardTitleRow}>
-                      <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.cardPrice}>
-                        K{item.price?.toLocaleString() || '0'}
-                      </Text>
-                    </View>
-                    <Text style={[styles.cardLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {item.location}
-                    </Text>
-                    
-                    {/* Features Row */}
-                    <View style={styles.featuresRow}>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="bed-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bedrooms || 0} Beds</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="water-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.bathrooms || 0} Baths</Text>
-                      </View>
-                      <View style={[styles.featureChip, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
-                        <Ionicons name="home-outline" size={14} color={theme.textSecondary} />
-                        <Text style={[styles.featureText, { color: theme.textSecondary }]}>{item.total_rooms || 1} Rooms</Text>
-                      </View>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              ))}
+              {popularListings.map((item) => renderHomeListingCard(item, 'flame', 'Popular'))}
             </ScrollView>
           )}
         </View>
@@ -409,6 +492,67 @@ export const HomeScreen = ({ navigation }: any) => {
               </LinearGradient>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            style={[styles.transportCta, shadows.md]}
+            onPress={() => navigation.navigate('TransportHome')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient colors={['#0F766E', '#0EA5E9']} style={styles.transportCtaGradient}>
+              <View style={styles.transportCtaIcon}>
+                <Ionicons name="bus" size={27} color={colors.white} />
+              </View>
+              <View style={styles.transportCtaCopy}>
+                <Text style={styles.transportCtaTitle}>Student Transport</Text>
+                <Text style={styles.transportCtaSubtitle}>Find a verified ride or offer transport</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={24} color={colors.white} />
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+
+        {/* Featured Listings Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Listings</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
+              <Text style={styles.viewAll}>View All</Text>
+            </TouchableOpacity>
+          </View>
+
+          {listings.length === 0 && !loading ? (
+            <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+              <View style={styles.emptyIconContainer}>
+                <Ionicons name="home-outline" size={48} color={colors.primary} />
+              </View>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings available</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for more properties</Text>
+            </View>
+          ) : loading ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {[1, 2, 3].map((i) => (
+                <View key={`featured-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+                  <Skeleton height={140} radius={16} />
+                  <View style={styles.cardContentNew}>
+                    <Skeleton height={16} width="70%" radius={6} />
+                    <Skeleton height={12} width="50%" radius={6} style={{ marginTop: 8 }} />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              removeClippedSubviews
+              contentContainerStyle={styles.listingsScrollContainer}
+            >
+              {listings.map((item) => renderHomeListingCard(item, 'star', 'Featured'))}
+            </ScrollView>
+          )}
         </View>
 
         {notices.length > 0 && (
@@ -422,7 +566,15 @@ export const HomeScreen = ({ navigation }: any) => {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.noticesScroll}>
               {notices.map((notice) => (
                 <TouchableOpacity key={notice.id} style={[styles.noticeCard, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.card]} onPress={() => handleNoticePress(notice)} activeOpacity={0.9}>
-                  {notice.image_url && <Image source={{ uri: notice.image_url }} style={styles.noticeImage} />}
+                  {notice.image_url && (
+                    <RemoteImage
+                      uri={notice.image_url}
+                      bucket="notices"
+                      style={styles.noticeImage}
+                      resizeMode="cover"
+                      showSpinner={false}
+                    />
+                  )}
                   <View style={styles.noticeContent}>
                     <Text style={[styles.noticeTitle, { color: theme.text }]} numberOfLines={2}>{notice.title}</Text>
                     <Text style={[styles.noticeText, { color: theme.textSecondary }]} numberOfLines={2}>{notice.content}</Text>
@@ -446,7 +598,12 @@ export const HomeScreen = ({ navigation }: any) => {
             ) : (
               homeAds.map((ad) => (
                 <TouchableOpacity key={ad.id} style={[styles.adCard, shadows.lg]} onPress={() => handleAdPress(ad)} activeOpacity={0.95}>
-                  <Image source={{ uri: ad.media_url }} style={styles.adImage} />
+                  <RemoteImage
+                    uri={ad.media_url}
+                    bucket="advertisements"
+                    style={styles.adImage}
+                    resizeMode="cover"
+                  />
                   <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.adOverlay}>
                     <Text style={styles.adTitle} numberOfLines={2}>{ad.title}</Text>
                     {ad.description && <Text style={styles.adDescription} numberOfLines={1}>{ad.description}</Text>}
@@ -457,6 +614,10 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
+        <View style={styles.adBannerSection}>
+          <AdBanner />
+        </View>
+
         <View style={styles.section}>
           <TouchableOpacity style={[styles.advertiseCta, { backgroundColor: colors.primaryMuted }, shadows.sm]} onPress={() => navigation.navigate('ApplyAdvertising')} activeOpacity={0.9}>
             <View style={[styles.advertiseIcon, { backgroundColor: colors.white }]}>
@@ -464,7 +625,7 @@ export const HomeScreen = ({ navigation }: any) => {
             </View>
             <View style={styles.advertiseText}>
               <Text style={[styles.advertiseTitle, { color: colors.primary }]}>Advertise Your Business</Text>
-              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students • FREE</Text>
+              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students â€¢ FREE</Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={colors.primary} />
           </TouchableOpacity>
@@ -475,8 +636,8 @@ export const HomeScreen = ({ navigation }: any) => {
                 <Ionicons name="briefcase" size={28} color={colors.white} />
               </View>
               <View style={styles.becomeAgentText}>
-                <Text style={styles.becomeAgentTitle}>Become an Agent</Text>
-                <Text style={styles.becomeAgentSubtitle}>List properties & earn • FREE</Text>
+                <Text style={styles.becomeAgentTitle}>Become a BH Assistance</Text>
+                <Text style={styles.becomeAgentSubtitle}>List properties & earn â€¢ FREE</Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={colors.white} />
             </LinearGradient>
@@ -498,7 +659,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     justifyContent: 'space-between', 
     alignItems: 'center', 
-    marginBottom: spacing.lg 
+    marginBottom: spacing.md 
+  },
+  locationChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    maxWidth: '60%',
+    ...shadows.sm,
+  },
+  locationChipText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  discoverLine: {
+    fontSize: 26,
+    fontWeight: typography.semibold,
+    lineHeight: 31,
+  },
+  discoverTitle: {
+    fontSize: 26,
+    fontWeight: typography.bold,
+    lineHeight: 31,
+    marginBottom: spacing.md,
   },
   profileSection: { 
     flexDirection: 'row', 
@@ -506,16 +697,16 @@ const styles = StyleSheet.create({
     gap: spacing.md 
   },
   profileAvatar: { 
-    width: 50, 
-    height: 50, 
-    borderRadius: 25, 
+    width: 42, 
+    height: 42, 
+    borderRadius: 21, 
     borderWidth: 2, 
     borderColor: colors.white 
   },
   profileAvatarPlaceholder: { 
-    width: 50, 
-    height: 50, 
-    borderRadius: 25, 
+    width: 42, 
+    height: 42, 
+    borderRadius: 21, 
     alignItems: 'center', 
     justifyContent: 'center' 
   },
@@ -537,13 +728,18 @@ const styles = StyleSheet.create({
   locationText: { 
     fontSize: typography.sm 
   },
-  notificationBtn: { 
-    width: 44, 
-    height: 44, 
-    borderRadius: 22, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    ...shadows.sm 
+  headerIcons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  notificationBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm
   },
   notificationBadge: { 
     position: 'absolute', 
@@ -567,10 +763,10 @@ const styles = StyleSheet.create({
   searchBar: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    borderRadius: borderRadius['2xl'], 
-    paddingVertical: spacing.sm, 
+    borderRadius: 999, 
+    paddingVertical: 9, 
     paddingLeft: spacing.md, 
-    paddingRight: spacing.xs, 
+    paddingRight: 6, 
     gap: spacing.sm, 
     ...shadows.sm 
   },
@@ -608,8 +804,12 @@ const styles = StyleSheet.create({
     color: colors.white 
   },
   content: { flex: 1 },
-  contentContainer: { paddingTop: spacing.lg, paddingBottom: 100 },
+  contentContainer: { paddingTop: spacing.lg },
   section: { marginBottom: spacing.xl },
+  adBannerSection: {
+    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+  },
   sectionHeader: { 
     flexDirection: 'row', 
     justifyContent: 'space-between', 
@@ -643,6 +843,8 @@ const styles = StyleSheet.create({
     width: 320,
     borderRadius: borderRadius.xl,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.18)',
     ...shadows.md,
   },
   cardImageContainer: { 
@@ -653,10 +855,70 @@ const styles = StyleSheet.create({
     position: 'relative',
     height: 200,
   },
-  cardImage: { 
-    width: '100%', 
-    height: '100%' 
+  cardImageGradient: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
+  cardImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 18,
+  },
+  // --- Findora-style card overlays --------------------------------------
+  cardVerified: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardPricePill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    maxWidth: '64%',
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  cardPricePillText: { fontSize: 11, fontWeight: typography.bold, color: colors.black },
+  cardPricePillUnit: { fontSize: 9, fontWeight: typography.semibold, color: colors.secondaryText },
+  cardRatingPill: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  cardRatingPillText: { fontSize: 10, fontWeight: typography.bold, color: colors.black },
+  cardRoomsPill: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  cardRoomsPillText: { fontSize: 10, fontWeight: typography.bold, color: colors.black },
+  cardLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 2 },
+  cardMetaLine: { fontSize: typography.xs, textTransform: 'capitalize' },
   typeBadgeNew: { 
     position: 'absolute', 
     top: spacing.md, 
@@ -668,6 +930,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row', 
     alignItems: 'center', 
     gap: 6 
+  },
+  cardActionsRail: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
+    gap: spacing.sm,
+  },
+  cardActionBubble: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
   },
   typeBadgeDot: { 
     width: 6, 
@@ -697,9 +975,46 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold, 
     color: colors.white 
   },
-  cardContentNew: { 
-    padding: spacing.md,
-    paddingBottom: spacing.lg,
+  cardContentNew: {
+    paddingHorizontal: 6,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  metricStrip: {
+    marginTop: spacing.md,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metricStripCell: {
+    flex: 1,
+    paddingHorizontal: spacing.xs,
+  },
+  metricStripCellCenter: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+  },
+  metricStripLabel: {
+    fontSize: typography.xs,
+    marginBottom: 2,
+  },
+  metricStripValue: {
+    fontSize: typography.sm,
+    fontWeight: typography.bold,
+  },
+  cardBadgeBottom: {
+    marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardBadgeBottomText: {
+    fontSize: typography.xs,
+    fontWeight: typography.semibold,
+    color: '#B45309',
   },
   cardTitleRow: { 
     flexDirection: 'row', 
@@ -708,11 +1023,10 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     gap: spacing.md,
   },
-  cardTitle: { 
-    fontSize: typography.base, 
-    fontWeight: typography.bold, 
-    flex: 1,
-    maxWidth: '55%',
+  cardTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+    marginBottom: 3,
   },
   cardPrice: { 
     fontSize: typography.base, 
@@ -722,9 +1036,9 @@ const styles = StyleSheet.create({
     minWidth: 80,
     textAlign: 'right',
   },
-  cardLocation: { 
-    fontSize: typography.sm, 
-    marginBottom: spacing.sm 
+  cardLocation: {
+    fontSize: typography.sm,
+    flex: 1,
   },
   featuresRow: { 
     flexDirection: 'row', 
@@ -775,6 +1089,29 @@ const styles = StyleSheet.create({
     color: colors.white, 
     opacity: 0.8 
   },
+  transportCta: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+  },
+  transportCtaGradient: {
+    minHeight: 86,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  transportCtaIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  transportCtaCopy: { flex: 1, marginHorizontal: spacing.md },
+  transportCtaTitle: { color: colors.white, fontSize: typography.lg, fontWeight: typography.bold },
+  transportCtaSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: typography.xs, marginTop: 2 },
   noticesScroll: { 
     paddingHorizontal: spacing.lg, 
     gap: spacing.md 

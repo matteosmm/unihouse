@@ -1,6 +1,6 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle, View } from 'react-native';
-import { LinearGradient, LinearGradientPoint } from 'expo-linear-gradient';
+import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography, spacing, borderRadius, shadows } from '../theme';
 import { AnimatedLoader } from './AnimatedLoader';
 
@@ -11,15 +11,15 @@ interface ButtonProps {
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: any;
+  textStyle?: any;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
   fullWidth?: boolean;
   rounded?: boolean;
   gradientColors?: readonly [string, string] | readonly [string, string, string] | readonly [string, string, string, string];
-  gradientStart?: LinearGradientPoint;
-  gradientEnd?: LinearGradientPoint;
+  gradientStart?: { x: number; y: number };
+  gradientEnd?: { x: number; y: number };
 }
 
 export const Button: React.FC<ButtonProps> = ({

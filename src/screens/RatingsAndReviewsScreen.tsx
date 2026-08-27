@@ -247,7 +247,7 @@ export const RatingsAndReviewsScreen = ({ navigation, route }: any) => {
                   <Text style={styles.replyAuthor}>{reply.commenter?.full_name || 'User'}</Text>
                   {reply.commenter?.role === 'agent' && (
                     <View style={[styles.replyBadge, styles.replyBadgeAgent]}>
-                      <Text style={styles.replyBadgeText}>Agent</Text>
+                      <Text style={styles.replyBadgeText}>BH Assistance</Text>
                     </View>
                   )}
                   {reply.commenter?.role === 'student' && (

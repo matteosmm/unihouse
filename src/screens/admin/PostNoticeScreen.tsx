@@ -20,6 +20,7 @@ import { uploadImage } from '../../services/imageUploadService';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { colors, typography, spacing, gradients } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 
 const PRIORITY_OPTIONS = [
   { value: 'low', label: 'Low', color: colors.gray, icon: 'information-circle' },
@@ -109,7 +110,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -226,7 +227,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -356,3 +357,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
 });
+
+
+

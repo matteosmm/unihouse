@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { supabase } from '../../config/supabase';
 import { useTheme } from '../../context/ThemeContext';
 import { Booking } from '../../types';
 import { colors, typography, spacing } from '../../theme';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { LoadingState } from '../../components/LoadingState';
 
 export const ManageBookingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -196,7 +198,7 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
@@ -218,19 +220,22 @@ export const ManageBookingsScreen = ({ navigation }: any) => {
           }} />
         }
         ListEmptyComponent={
-          !loading ? (
+          loading ? (
+            <LoadingState shape="list" count={6} style={styles.loadingSkeleton} />
+          ) : (
             <View style={styles.emptyState}>
               <Ionicons name="calendar-outline" size={64} color={theme.textTertiary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No bookings found</Text>
             </View>
-          ) : null
+          )
         }
       />
-    </View>
+    </AdminScreenLayout>
   );
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, paddingTop: spacing.md },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -362,3 +367,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
 });
+
+
+

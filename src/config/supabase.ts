@@ -1,6 +1,6 @@
-import 'react-native-url-polyfill/auto';
+﻿import 'react-native-url-polyfill/auto';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureSessionStorage } from './secureSessionStorage';
 
 /**
  * Supabase Configuration
@@ -12,18 +12,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  * - Never expose the service_role key on the client
  */
 const supabaseUrl = 'https://zyfingxkfudtltmdljgb.supabase.co';
+
+/**
+ * Exported so a bare storage path can be turned into a public URL without
+ * reaching for the client during render. See RemoteImage.resolveUri.
+ */
+export const SUPABASE_URL = supabaseUrl;
 const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5ZmluZ3hrZnVkdGx0bWRsamdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIyMDU4MzksImV4cCI6MjA3Nzc4MTgzOX0.8IPVfNiNqibsqC5Ilsc6SIDE6jFrE19Rt_3OgiE-lfM';
 
 /**
  * Supabase client with security configurations
  * 
  * - autoRefreshToken: Automatically refreshes JWT tokens
- * - persistSession: Stores session securely in AsyncStorage
+ * - persistSession: session is held in the Android Keystore / iOS keychain via
+ *   secureSessionStorage, not in plaintext AsyncStorage. The refresh token is a
+ *   bearer credential for the whole account, payments included.
  * - detectSessionInUrl: Disabled to prevent URL-based session hijacking
  */
 export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: AsyncStorage,
+    storage: secureSessionStorage,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

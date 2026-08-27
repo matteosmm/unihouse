@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Video, ResizeMode } from 'expo-av';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { colors, typography, spacing, gradients } from '../../theme';
@@ -62,6 +63,12 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
   const { advertisement } = route.params;
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
+  const {
+    behavior: kbBehavior,
+    keyboardVerticalOffset: kbOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
 
   const [stats, setStats] = useState<AdvertisementStatsState>({
     likes_count: 0,
@@ -75,8 +82,8 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [submittingComment, setSubmittingComment] = useState(false);
-  const scrollViewRef = useRef<ScrollView | null>(null);
-  const commentInputRef = useRef<TextInput | null>(null);
+  const scrollViewRef = useRef<any>(null);
+  const commentInputRef = useRef<any>(null);
 
   const ownerId = advertisement.owner_id || advertisement.user_id;
   const isOwner = user?.id && ownerId && user.id === ownerId;
@@ -541,8 +548,9 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.container, { paddingBottom: keyboardOffset }]}
+      behavior={kbBehavior}
+      keyboardVerticalOffset={kbOffset}
     >
       <StatusBar style="light" />
       
@@ -710,7 +718,10 @@ export const AdvertisementDetailScreen = ({ route, navigation }: any) => {
       <View
         style={[
           styles.commentInputContainer,
-          { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          // The gesture-bar inset is only reserved while the keyboard is DOWN.
+          // Keeping it while the keyboard is up left a strip of empty space
+          // between the keyboard and the comment box.
+          { paddingBottom: Math.max(inputBottomPadding, spacing.md) },
         ]}
       >
         <View style={styles.commentInputWrapper}>

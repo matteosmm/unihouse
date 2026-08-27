@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,12 +13,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { ListingCard } from '../../components/Card';
+import { AdBanner } from '../../components/AdBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { LoadingState } from '../../components/LoadingState';
 import { getUserFavorites, removeFavorite, Favorite } from '../../services/favoritesService';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 export const FavoritesScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [favorites, setFavorites] = useState<Favorite[]>([]);
@@ -112,16 +116,13 @@ export const FavoritesScreen = ({ navigation }: any) => {
       </View>
 
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading favorites...</Text>
-        </View>
+        <LoadingState shape="list" count={5} style={styles.loadingSkeleton} />
       ) : (
         <FlatList
           data={favorites}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
@@ -142,6 +143,11 @@ export const FavoritesScreen = ({ navigation }: any) => {
               >
                 <Text style={styles.exploreButtonText}>Explore Listings</Text>
               </TouchableOpacity>
+            </View>
+          }
+          ListFooterComponent={
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
             </View>
           }
         />
@@ -173,9 +179,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   countText: { fontSize: typography.sm, fontWeight: typography.semibold },
-  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   loadingText: { marginTop: spacing.md, fontSize: typography.base },
-  listContent: { padding: spacing.lg, paddingBottom: 100 },
+  listContent: { padding: spacing.lg },
+  adBannerContainer: { marginTop: spacing.sm },
   cardContainer: { position: 'relative', marginBottom: spacing.md },
   removeButton: {
     position: 'absolute',

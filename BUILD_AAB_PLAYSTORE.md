@@ -400,13 +400,16 @@ Before publishing, complete:
 ### **Store Listing Info:**
 ```
 App Name: UniHouse
-Short Description: Find student accommodation near CBU & Northrise
+Short Description: Find student housing near campus; agent tools are for approved accounts only.
 Category: House & Home
 Content Rating: Everyone
 Price: Free
 In-app purchases: No (or Yes if you add payments)
 Ads: No (or Yes if you add ads)
 ```
+
+Role-gated listing rule:
+- If you mention agent/landlord features in your full description, clearly state they are for approved agent accounts only.
 
 ### **Privacy Policy:**
 

@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../config/supabase';
 import { colors, spacing, typography, gradients } from '../theme';
 import { StarRating } from '../components/StarRating';
+import { AdBanner } from '../components/AdBanner';
 
 interface SellerRating {
   id: string;
@@ -145,6 +146,13 @@ export const UserReviewsScreen = ({ navigation }: any) => {
           contentContainerStyle={styles.listContent}
           renderItem={renderReview}
           ListEmptyComponent={emptyState}
+          ListFooterComponent={
+            reviews.length ? (
+              <View style={styles.adBannerContainer}>
+                <AdBanner showLabel={false} />
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -165,6 +173,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
+  },
+  adBannerContainer: {
+    marginTop: spacing.lg,
   },
   header: {
     paddingTop: spacing['3xl'],

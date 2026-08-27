@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+﻿import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,9 +14,11 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { LoadingState } from '../components/LoadingState';
 import { useNotifications } from '../context/NotificationContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing, gradients } from '../theme';
+import { AdBanner } from '../components/AdBanner';
 
 interface Notification {
   id: string;
@@ -66,6 +68,50 @@ export const NotificationScreen = ({ navigation }: any) => {
       }
     };
 
+    // A payment reference on the notification means there is a receipt behind
+    // it, and the receipt is the most useful thing to open for every role -
+    // the student wants proof, the assistance wants to know what sold and for
+    // how much, the admin wants the split. Checked ahead of the type switch so
+    // one branch serves all three rather than three branches agreeing.
+    const receiptRef = (data.reference || data.receipt_reference) as string | undefined;
+    if (receiptRef && (type === 'payment' || type === 'booking')) {
+      safeNavigate('Receipt', { reference: receiptRef });
+      return;
+    }
+
+    // A prompt to correct the spaces count. Both the assistance and an admin
+    // can act on it, so both are taken to a screen where they can.
+    if (data.type === 'availability') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('ManageListings');
+      } else if (role === 'agent') {
+        safeNavigate('AgentManageListings');
+      }
+      return;
+    }
+
+    // A paid student who has heard nothing from their assistance. Staff get
+    // taken to the list they can act on; the assistance gets their own chats.
+    if (data.type === 'agent_unresponsive') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('AdminUnanswered');
+      } else if (role === 'agent') {
+        safeNavigate('AgentChats');
+      }
+      return;
+    }
+
+    if (data.module === 'transport') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('ManageTransportProviders');
+      } else if (data.audience === 'provider') {
+        safeNavigate(data.provider_status ? 'TransportProviderApplication' : 'TransportProviderDashboard');
+      } else {
+        safeNavigate('TransportBookings');
+      }
+      return;
+    }
+
     switch (type) {
       case 'message': {
         const chatId = (data.chat_id || data.chatId) as string | undefined;
@@ -96,14 +142,14 @@ export const NotificationScreen = ({ navigation }: any) => {
         const bookingId = data.booking_id as string | undefined;
         if (role === 'student') {
           if (bookingId) {
-            safeNavigate('Payment', { bookingId });
+            safeNavigate('MyBookings');
           } else {
             safeNavigate('MyBookings');
           }
         } else if (role === 'admin') {
           safeNavigate('ManageBookings');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         }
         break;
       }
@@ -119,7 +165,7 @@ export const NotificationScreen = ({ navigation }: any) => {
         } else if (role === 'admin') {
           safeNavigate('ManagePayments');
         } else if (role === 'agent') {
-          safeNavigate('AgentBilling');
+          safeNavigate('AgentEarnings');
         }
         break;
       }
@@ -252,13 +298,10 @@ export const NotificationScreen = ({ navigation }: any) => {
     filter === 'all' ? true : !n.read
   );
 
-  if (loading) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
-  }
+  // No early return for loading. Replacing the whole screen with a centred
+  // spinner threw away the header and filter chips, so the chrome vanished and
+  // then snapped back when the data landed. The skeleton goes inside the list
+  // instead, below, and everything around it stays put.
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -314,7 +357,9 @@ export const NotificationScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {filteredNotifications.length === 0 ? (
+        {loading && filteredNotifications.length === 0 ? (
+          <LoadingState shape="list" count={7} style={styles.loadingList} />
+        ) : filteredNotifications.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons
               name="notifications-outline"
@@ -406,6 +451,13 @@ export const NotificationScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           ))
         )}
+
+        {/* Only under a populated list - the empty state should stay clean. */}
+        {filteredNotifications.length > 0 && (
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -414,6 +466,11 @@ export const NotificationScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    marginBottom: spacing['2xl'],
   },
   loadingContainer: {
     flex: 1,
@@ -514,6 +571,7 @@ const styles = StyleSheet.create({
   notificationTime: {
     fontSize: typography.xs,
   },
+  loadingList: { paddingHorizontal: 0, paddingTop: 4 },
   emptyState: {
     flex: 1,
     alignItems: 'center',

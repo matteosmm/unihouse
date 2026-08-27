@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,16 +12,19 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../../context/ThemeContext';
+import { LoadingState, EmptyState } from '../../components/LoadingState';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
 import { MarketplaceItem, User } from '../../types';
 import { StarRating } from '../../components/StarRating';
+import { RemoteImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
+import { AdBanner } from '../../components/AdBanner';
 import { useFocusEffect } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
 
-const fallbackImage = 'https://via.placeholder.com/400x300/cccccc/666666?text=No+Image';
+
 
 export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   const { itemId } = route.params;
@@ -31,7 +34,7 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   const [seller, setSeller] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [imageErrors, setImageErrors] = useState<Set<number>>(new Set());
+
   const [sellerReviews, setSellerReviews] = useState<any[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
 
@@ -170,13 +173,30 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
     );
   };
 
-  if (loading || !item) {
+  if (loading) {
+    // Was the bare word "Loading..." on an otherwise blank screen. The
+    // skeleton lays out the hero image, title and price where they will
+    // actually appear, so the page assembles rather than pops into place.
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-        <View style={styles.loadingContainer}>
-          <Text style={[styles.loadingText, { color: theme.text }]}>Loading...</Text>
-        </View>
+        <LoadingState shape="detail" />
+      </View>
+    );
+  }
+
+  // Loaded, but there is no such item. Previously this rendered the same
+  // "Loading..." forever - a deleted or sold-out item left the user waiting
+  // for something that was never going to arrive.
+  if (!item) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+        <EmptyState
+          icon="cart-outline"
+          title="Item not available"
+          body="This item has been removed or is no longer for sale."
+        />
       </View>
     );
   }
@@ -199,22 +219,16 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
             setCurrentImageIndex(index);
           }}
         >
-          {item.images.map((image, index) => {
-            const hasError = imageErrors.has(index);
-
-            return (
-              <Image
-                key={index}
-                source={{ uri: hasError ? fallbackImage : image }}
-                style={styles.image}
-                resizeMode="cover"
-                onError={() => {
-                  console.warn(`Failed to load image ${index}: ${image}`);
-                  setImageErrors((prev) => new Set(prev).add(index));
-                }}
-              />
-            );
-          })}
+          {item.images.map((image, index) => (
+            <RemoteImage
+              key={index}
+              uri={image}
+              bucket="marketplace"
+              style={styles.image}
+              resizeMode="cover"
+              fallbackIcon="cube-outline"
+            />
+          ))}
         </ScrollView>
 
         {/* Image Indicator */}
@@ -373,6 +387,12 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
           </View>
         )}
 
+        {/* Above the 100px spacer that clears the fixed action footer, so the
+            banner is never adjacent to Buy/Message. */}
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
+        </View>
+
         <View style={{ height: 100 }} />
       </ScrollView>
 
@@ -405,6 +425,10 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   loadingContainer: {
     flex: 1,

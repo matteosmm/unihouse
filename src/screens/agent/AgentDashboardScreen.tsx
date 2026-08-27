@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,8 +13,11 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
-import { colors, typography, spacing, gradients } from '../../theme';
+import { colors, typography, spacing, gradients, shadows } from '../../theme';
 import { useTheme } from '../../context/ThemeContext';
+import { AdBanner } from '../../components/AdBanner';
+import { Skeleton } from '../../components/Skeleton';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 interface BookingSummary {
   id: string;
@@ -33,7 +35,8 @@ interface AgentStats {
   unreadMessages: number;
 }
 
-const PREMIUM_HEADER_GRADIENT = ['#020617', '#0f172a', '#1f2937'] as const;
+// The dark premium header gradient was dropped when the portal moved to a
+// light theme; premium is now signalled by the gold pill and card accents.
 const PREMIUM_STAT_GRADIENTS = [
   ['#F59E0B', '#D97706'] as const,
   ['#FBBF24', '#F59E0B'] as const,
@@ -66,6 +69,9 @@ const DEFAULT_QUICK_ACTION_GRADIENTS = [
 export const AgentDashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme } = useTheme();
+  // The floating tab bar is absolutely positioned and ~65px + the bottom
+  // inset tall, so a fixed 48px of padding left the last card under it.
+  const tabBarClearance = useTabBarClearance();
   const [stats, setStats] = useState<AgentStats>({
     totalListings: 0,
     activeListings: 0,
@@ -202,8 +208,23 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
         <View style={[styles.statIcon, isPremium && styles.premiumStatIcon]}>
           <Ionicons name={icon} size={24} color={isPremium ? PREMIUM_ACCENT : colors.white} />
         </View>
-        <Text style={[styles.statValue, isPremium && styles.premiumStatValue]}>{value}</Text>
-        <Text style={[styles.statTitle, isPremium && styles.premiumStatTitle]}>{title}</Text>
+        {/* Earnings can run to "K1,234,567.00" in a half-width card. Shrinking
+            it to fit keeps every card one line tall; wrapping made the grid
+            ragged and pushed the label out of the card. */}
+        <Text
+          style={[styles.statValue, isPremium && styles.premiumStatValue]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {value}
+        </Text>
+        <Text
+          style={[styles.statTitle, isPremium && styles.premiumStatTitle]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
       </LinearGradient>
     </View>
   );
@@ -225,48 +246,34 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
     disabled?: boolean;
     isPremium?: boolean;
   }) => {
-    const gradientColors: GradientStops = disabled
-      ? (['#E5E7EB', '#E5E7EB'] as const)
-      : (gradient ?? (isPremium ? PREMIUM_QUICK_ACTION_GRADIENTS[0] : ([color, color] as const)));
-
-    const iconColor = disabled ? colors.secondaryText : isPremium ? PREMIUM_ACCENT : colors.white;
+    // White card with a colour-chip icon, mirroring the Minister portal.
+    // `gradient` is still accepted so no call site had to change; it is only
+    // used to tint the icon chip when an explicit colour was not supplied.
+    const chipColor = disabled
+      ? colors.lightGray
+      : color || (gradient ? gradient[0] : colors.primary);
 
     return (
       <TouchableOpacity
         style={[
-          styles.quickActionWrapper,
-          disabled && styles.quickActionWrapperDisabled,
-          isPremium && styles.premiumQuickActionWrapper,
+          styles.actionCard,
+          { backgroundColor: theme.card, borderColor: theme.border },
+          disabled && styles.actionCardDisabled,
+          isPremium && styles.actionCardPremium,
         ]}
         onPress={onPress}
         disabled={disabled}
         activeOpacity={0.85}
       >
-        <LinearGradient
-          colors={toLinearGradientColors(gradientColors)}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.quickAction, disabled && styles.quickActionDisabled, isPremium && styles.premiumQuickAction]}
+        <View style={[styles.actionIcon, { backgroundColor: chipColor }]}>
+          <Ionicons name={icon} size={20} color={disabled ? colors.secondaryText : colors.white} />
+        </View>
+        <Text
+          style={[styles.actionTitle, { color: disabled ? colors.secondaryText : theme.text }]}
+          numberOfLines={2}
         >
-          <View
-            style={[
-              styles.quickActionIcon,
-              disabled && styles.quickActionIconDisabled,
-              isPremium && styles.premiumQuickActionIcon,
-            ]}
-          >
-            <Ionicons name={icon} size={24} color={iconColor} />
-          </View>
-          <Text
-            style={[
-              styles.quickActionText,
-              disabled && styles.quickActionTextDisabled,
-              isPremium && styles.premiumQuickActionText,
-            ]}
-          >
-            {title}
-          </Text>
-        </LinearGradient>
+          {title}
+        </Text>
       </TouchableOpacity>
     );
   };
@@ -286,7 +293,6 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
 
   const isRestricted = subscriptionStatus === 'past_due' || subscriptionStatus === 'inactive';
   const hasPremiumAccess = subscriptionStatus === 'active' || subscriptionStatus === 'trial';
-  const headerGradient: GradientStops = hasPremiumAccess ? PREMIUM_HEADER_GRADIENT : gradients.primary;
   const renewalDateText = renewAt
     ? renewAt.toLocaleDateString(undefined, {
         day: 'numeric',
@@ -299,120 +305,95 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
     maximumFractionDigits: 2,
   })}`;
 
-  const banner = (() => {
-    switch (subscriptionStatus) {
-      case 'trial':
-        return null; // Hide trial banner, keep counting in background
-      case 'past_due':
-        return {
-          backgroundColor: theme.badgeBackground,
-          textColor: theme.badgeText,
-          icon: 'alert',
-          message: 'Your subscription is past due. Settle payment to reactivate your agent tools.',
-        };
-      case 'inactive':
-        return {
-          backgroundColor: theme.card,
-          textColor: theme.text,
-          icon: 'information-circle',
-          message: 'Activate an agent plan to unlock listings, marketplace, and bookings tools.',
-        };
-      case 'active':
-      default:
-        if (renewalDaysLeft && renewalDaysLeft <= 3) {
-          return {
-            backgroundColor: '#FEF3C7',
-            textColor: '#92400E',
-            icon: 'warning',
-            message: 'Renewal is due soon. Submit proof of payment to avoid interruption.',
-          };
-        }
-        return null;
-    }
-  })();
-
-  const premiumRenewalCard = hasPremiumAccess && renewalDateText ? (
-    <View style={styles.premiumRenewalCard}>
-      <View style={styles.premiumRenewalRow}>
-        <Ionicons name="sparkles" size={18} color={PREMIUM_ACCENT} />
-        <Text style={styles.premiumRenewalTitle}>Premium Subscription Active</Text>
-      </View>
-      <Text style={styles.premiumRenewalText}>Your subscription will renew on</Text>
-      <Text style={styles.premiumRenewalDate}>{renewalDateText}</Text>
-      <TouchableOpacity
-        style={styles.premiumRenewalAction}
-        onPress={() => navigation.navigate('AgentBilling')}
-        activeOpacity={0.85}
-      >
-        <Text style={styles.premiumRenewalActionText}>Manage</Text>
-        <Ionicons name="arrow-forward" size={16} color={PREMIUM_ACCENT} />
-      </TouchableOpacity>
-    </View>
-  ) : null;
+  // No subscription banner any more. There is nothing for an assistance to
+  // buy, settle or renew - the platform takes K10 out of each K250
+  // reservation, so a banner telling someone their plan is "past due" or
+  // asking them to "activate a plan" was describing a product that no longer
+  // exists. `subscriptionStatus` is kept only because the premium styling on
+  // this screen still reads it.
+  const banner = null;
+  const premiumRenewalCard = null;
 
   return (
     <SafeAreaView
       style={[styles.container, hasPremiumAccess && styles.premiumContainer]}
       edges={['top', 'bottom']}
     >
-      <StatusBar style="light" />
-      <LinearGradient
-        colors={toLinearGradientColors(headerGradient)}
-        style={[styles.header, hasPremiumAccess && styles.premiumHeader]}
-      >
-        <View style={styles.headerContent}>
-          <View>
-            <Text style={[styles.greeting, hasPremiumAccess && styles.premiumGreeting]}>Agent Dashboard</Text>
-            <Text style={[styles.subGreeting, hasPremiumAccess && styles.premiumSubGreeting]}>
-              Welcome back, {user?.full_name || 'Agent'}
+      <StatusBar style="dark" />
+      {/* White hero card — same structure as the Minister portal, light theme */}
+      <View style={[styles.hero, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <View style={styles.heroRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.heroTitle, { color: theme.text }]}>BH Assistance Portal</Text>
+            <Text style={[styles.heroSub, { color: theme.textSecondary }]} numberOfLines={1}>
+              Welcome, {user?.full_name || 'BH Assistance'}
             </Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('AgentProfile')}>
-            <View style={styles.avatarPlaceholder}>
-              <Ionicons name="person" size={24} color={colors.white} />
-            </View>
-          </TouchableOpacity>
+
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={[styles.iconCircle, { backgroundColor: theme.background }]}
+              onPress={() => navigation.navigate('Notifications')}
+              accessibilityLabel="Notifications"
+            >
+              <Ionicons name="notifications-outline" size={20} color={theme.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AgentProfile')}
+              accessibilityLabel="Profile"
+            >
+              <View style={styles.heroAvatar}>
+                <Ionicons name="person" size={20} color={colors.white} />
+              </View>
+            </TouchableOpacity>
+          </View>
         </View>
-      </LinearGradient>
+
+        <View
+          style={[
+            styles.heroPill,
+            hasPremiumAccess ? styles.heroPillPremium : styles.heroPillStandard,
+          ]}
+        >
+          <Ionicons
+            name={hasPremiumAccess ? 'star' : 'business-outline'}
+            size={13}
+            color={hasPremiumAccess ? '#92400E' : colors.primary}
+          />
+          <Text
+            style={[
+              styles.heroPillText,
+              { color: hasPremiumAccess ? '#92400E' : colors.primary },
+            ]}
+          >
+            {hasPremiumAccess ? 'Premium · Boarding House Management' : 'Boarding House Management'}
+          </Text>
+        </View>
+      </View>
 
       {loading && !refreshing ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <View style={styles.skelRow}>
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+          </View>
+          <View style={styles.skelRow}>
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+            <Skeleton height={92} radius={20} style={{ flex: 1 }} />
+          </View>
+          <Skeleton height={120} radius={20} style={{ marginTop: 4 }} />
         </View>
       ) : (
         <ScrollView
           style={styles.content}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={[styles.scrollContent, hasPremiumAccess && styles.premiumScrollContent]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            hasPremiumAccess && styles.premiumScrollContent,
+            { paddingBottom: tabBarClearance },
+          ]}
         >
-          {premiumRenewalCard}
-          {banner && (
-            <View
-              style={[styles.statusBanner, { backgroundColor: banner.backgroundColor }]}
-            >
-              <View style={styles.statusBannerHeader}>
-                <View style={styles.statusBannerIcon}>
-                  <Ionicons
-                    name={banner.icon as any}
-                    size={20}
-                    color={banner.textColor}
-                  />
-                </View>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('AgentBilling')}
-                  style={styles.statusBannerLink}
-                >
-                  <Text style={[styles.statusBannerLinkText, { color: banner.textColor }]}>Manage Billing</Text>
-                  <Ionicons name="arrow-forward" size={16} color={banner.textColor} />
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.statusBannerText, { color: banner.textColor }]}>
-                {banner.message}
-              </Text>
-            </View>
-          )}
-
           <View style={[styles.statsContainer, hasPremiumAccess && styles.premiumStatsContainer]}>
             <StatCard
               title="Total Listings"
@@ -461,6 +442,22 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
           <View style={[styles.section, hasPremiumAccess && styles.premiumSection]}>
             <Text style={[styles.sectionTitle, hasPremiumAccess && styles.premiumSectionTitle]}>Quick Actions</Text>
             <View style={styles.quickActionsGrid}>
+              {/* Not gated by isRestricted: money already earned must stay
+                  visible even when uploads are suspended. */}
+              <QuickAction
+                title="Earnings"
+                icon="wallet"
+                color={colors.accent}
+                onPress={() => navigation.navigate('AgentEarnings')}
+                isPremium={hasPremiumAccess}
+              />
+              <QuickAction
+                title="Reviews"
+                icon="star"
+                color={colors.warning}
+                onPress={() => navigation.navigate('AgentReviews')}
+                isPremium={hasPremiumAccess}
+              />
               <QuickAction
                 title="Add Listing"
                 icon="add-circle"
@@ -498,6 +495,13 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 isPremium={hasPremiumAccess}
               />
               <QuickAction
+                title="Transport"
+                icon="bus"
+                color="#0F766E"
+                onPress={() => navigation.navigate('TransportProviderDashboard')}
+                isPremium={hasPremiumAccess}
+              />
+              <QuickAction
                 title="Support Chat"
                 icon="chatbubbles"
                 color={colors.lavender}
@@ -522,12 +526,14 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 disabled={isRestricted}
                 isPremium={hasPremiumAccess}
               />
+              {/* Was "Billing". There is nothing to bill - what an assistance
+                  actually wants here is what they have been paid. */}
               <QuickAction
-                title="Billing"
-                icon="card"
+                title="Earnings"
+                icon="wallet"
                 color={colors.primaryDark}
                 gradient={hasPremiumAccess ? PREMIUM_QUICK_ACTION_GRADIENTS[6] : gradients.midnight}
-                onPress={() => navigation.navigate('AgentBilling')}
+                onPress={() => navigation.navigate('AgentEarnings')}
                 isPremium={hasPremiumAccess}
               />
             </View>
@@ -559,6 +565,10 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
               ))
             )}
           </View>
+
+          <View style={styles.adBannerContainer}>
+            <AdBanner showLabel={false} />
+          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -566,12 +576,78 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  // --- White hero card (Minister portal structure, light theme) ---------
+  hero: {
+    margin: spacing.md,
+    borderRadius: 24,
+    padding: spacing.lg,
+    borderWidth: 1,
+    ...shadows.sm,
+  },
+  heroRow: { flexDirection: 'row', alignItems: 'center' },
+  heroTitle: { fontSize: typography['2xl'], fontWeight: typography.bold },
+  heroSub: { fontSize: typography.sm, marginTop: 4 },
+  heroAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  heroPillStandard: { backgroundColor: colors.primaryMuted },
+  heroPillPremium: { backgroundColor: '#FEF3C7' },
+  heroPillText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // --- White quick-action cards -----------------------------------------
+  actionCard: {
+    width: '48%',
+    borderRadius: 18,
+    padding: spacing.md,
+    borderWidth: 1,
+    minHeight: 110,
+    justifyContent: 'space-between',
+  },
+  actionCardDisabled: { opacity: 0.55 },
+  actionCardPremium: { borderColor: PREMIUM_ACCENT, borderWidth: 1.5 },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTitle: {
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+    marginTop: spacing.sm,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
   },
   premiumContainer: {
-    backgroundColor: '#020617',
+    // Premium used to flip the whole dashboard to near-black (#020617).
+    // The portal is a light theme now, so premium stays light and is
+    // signalled by the gold pill and card accents instead.
+    backgroundColor: colors.backgroundGray,
   },
   header: {
     paddingTop: spacing['3xl'],
@@ -618,9 +694,11 @@ const styles = StyleSheet.create({
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
   },
+  skelRow: { flexDirection: 'row', gap: spacing.md },
   content: {
     flex: 1,
   },
@@ -630,11 +708,17 @@ const styles = StyleSheet.create({
   premiumScrollContent: {
     paddingBottom: spacing['3xl'],
   },
+  adBannerContainer: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+  },
   statsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: spacing.md,
-    marginTop: -spacing.xl,
+    // The old value pulled the grid up under a full-bleed gradient header.
+    // The hero is now an inset card, so overlapping it would clip the pill.
+    marginTop: 0,
   },
   premiumStatsContainer: {
     paddingHorizontal: spacing.lg,
@@ -649,6 +733,10 @@ const styles = StyleSheet.create({
   statGradient: {
     borderRadius: 16,
     padding: spacing.lg,
+    // Fixes the grid to a uniform card height so the two columns line up
+    // whatever the length of the value or label.
+    minHeight: 150,
+    justifyContent: 'flex-start',
     shadowColor: colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,

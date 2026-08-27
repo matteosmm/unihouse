@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
+import { AdBanner } from '../../components/AdBanner';
 import { supabase } from '../../config/supabase';
+import { LoadingState } from '../../components/LoadingState';
 import { colors, typography, spacing, gradients } from '../../theme';
 
 interface Booking {
@@ -26,9 +28,14 @@ interface Booking {
   payment_status: string;
   created_at: string;
   listings: {
+    // id and owner_id are needed to start a reservation from an unpaid
+    // booking; the reservation flow creates a row against the listing.
+    id: string;
+    owner_id: string;
     title: string;
     location: string;
     images: string[];
+    price: number;
   };
 }
 
@@ -61,16 +68,20 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         .select(`
           *,
           listings (
+            id,
+            owner_id,
             title,
             location,
-            images
+            images,
+            price
           )
         `)
         .eq('student_id', user?.id)
         .order('created_at', { ascending: false });
 
       if (bookingsError) throw bookingsError;
-      setBookings(bookingsData || []);
+      const nextBookings = bookingsData || [];
+      setBookings(nextBookings);
 
       // Fetch payment records
       const { data: paymentsData, error: paymentsError } = await supabase
@@ -135,11 +146,22 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         : booking.total_price;
     const amountLabel = isPaid ? 'Total Amount' : 'Amount Due';
 
+    // Unpaid bookings go through the Bila reservation flow now. Both older
+    // gateways are gone: the mobile-money method picker and the manual
+    // proof-upload. The student picks a reporting date, then pays the fee by
+    // mobile money and the location unlocks automatically.
+    const openPayment = () =>
+      navigation.navigate('ReserveListing', {
+        listing: { ...booking.listings, id: booking.listings?.id ?? booking.listing_id },
+      });
+
     return (
       <TouchableOpacity
         key={booking.id}
         style={styles.card}
-        onPress={() => navigation.navigate('BookingDetail', { bookingId: booking.id })}
+        onPress={() => {
+          if (booking.payment_status !== 'paid') openPayment();
+        }}
       >
         <View style={styles.cardHeader}>
           <Text style={styles.cardTitle} numberOfLines={1}>
@@ -177,12 +199,9 @@ export const MyBookingsScreen = ({ navigation }: any) => {
           </View>
 
           {booking.payment_status !== 'paid' && (
-            <TouchableOpacity
-              style={styles.payButton}
-              onPress={() => navigation.navigate('Payment', { bookingId: booking.id })}
-            >
+            <TouchableOpacity style={styles.payButton} onPress={openPayment}>
               <LinearGradient colors={gradients.primary} style={styles.payButtonGradient}>
-                <Text style={styles.payButtonText}>Make Payment</Text>
+                <Text style={styles.payButtonText}>Reserve &amp; pay by mobile money</Text>
                 <Ionicons name="arrow-forward" size={20} color={colors.white} />
               </LinearGradient>
             </TouchableOpacity>
@@ -267,7 +286,11 @@ export const MyBookingsScreen = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {activeTab === 'bookings' ? (
+        {/* The first fetch drew nothing at all here - an empty screen the user
+            could not tell from "you have no bookings". */}
+        {loading ? (
+          <LoadingState shape="list" count={4} style={styles.loadingSkeleton} />
+        ) : activeTab === 'bookings' ? (
           <>
             {bookings.length === 0 ? (
               <View style={styles.emptyState}>
@@ -296,6 +319,10 @@ export const MyBookingsScreen = ({ navigation }: any) => {
             ) : (
               paymentRecords.map(renderPaymentCard)
             )}
+
+            <View style={styles.adSection}>
+              <AdBanner showLabel={false} />
+            </View>
           </>
         )}
       </ScrollView>
@@ -304,6 +331,7 @@ export const MyBookingsScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
+  loadingSkeleton: { flex: 1, padding: spacing.lg },
   container: {
     flex: 1,
     backgroundColor: colors.backgroundGray,
@@ -350,6 +378,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: spacing.lg,
+  },
+  adSection: {
+    marginTop: spacing.xl,
   },
   card: {
     backgroundColor: colors.white,

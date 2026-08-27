@@ -24,7 +24,7 @@ import { sanitizeFullName, sanitizePhone, isValidFullName, isValidPhone, formatZ
 const UNIVERSITY_OPTIONS: string[] = [
   'CBU', 'CBU-SOM', 'Northrise', 'Mukuba',
   'UNZA', 'ZAOU', 'Cavendish', 'UNILUS', 'LAMU', 'ZCAS', 'Chalimbana', 'LMMU', 'DMI', 'Texila',
-  'Mulungushi', 'VFUT', 'KNU', 'Mansa', 'ZCU', 'ICU', 'ZESCO', 'Other'
+  'Mulungushi', 'VFUT', 'KNU', 'Mansa', 'ZCU', 'ICU', 'ZUT', 'ZESCO', 'Other'
 ];
 
 export const EditProfileScreen = ({ navigation }: any) => {

@@ -2,36 +2,52 @@
   "expo": {
     "name": "unihouse",
     "slug": "unihouse",
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "scheme": "unihouse",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1a1a2e"
+      "backgroundColor": "#000000"
     },
     "plugins": [
       [
         "expo-build-properties",
         {
-          "android": {
-            "compileSdkVersion": 35,
-            "targetSdkVersion": 35,
-            "minSdkVersion": 24
-          },
           "ios": {
             "deploymentTarget": "15.1"
+          },
+          "android": {
+            "usesCleartextTraffic": false,
+            "allowBackup": false
           }
         }
       ],
+      "react-native-google-mobile-ads",
       "expo-splash-screen",
-      "@react-native-community/datetimepicker"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "enableBackgroundRemoteNotifications": true
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "UniHouse uses your location to capture and pin the exact position of boarding houses on the map."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.unihome.unihouse",
+      "bundleIdentifier": "com.unihomes.unihouse",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
@@ -44,15 +60,20 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#42A5F5"
       },
-      "edgeToEdgeEnabled": true,
-      "package": "com.unihome.unihouse",
+      "softwareKeyboardLayoutMode": "resize",
+      "package": "com.unihomes.unihouse",
       "googleServicesFile": "./google-services.json",
       "permissions": [
+        "com.google.android.gms.permission.AD_ID",
         "NOTIFICATIONS",
         "VIBRATE",
         "RECEIVE_BOOT_COMPLETED",
         "WAKE_LOCK",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -61,14 +82,14 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "owner": "tre3nt",
     "extra": {
       "eas": {
-        "projectId": "383b419f-ad16-446f-9be7-89a08c842008"
+        "projectId": "b3f77cfd-2068-46fc-aecb-e022c068498d"
       }
     },
-    "owner": "zenexalabs",
     "updates": {
-      "url": "https://u.expo.dev/97c89677-ba13-4fba-a1af-f305d5b72032"
+      "url": "https://u.expo.dev/b3f77cfd-2068-46fc-aecb-e022c068498d"
     }
   }
 }

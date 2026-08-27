@@ -1,9 +1,20 @@
-import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useState, useContext, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
+// The auto-login copy of the session holds a refresh token, so it belongs in
+// the Keystore alongside the one supabase-js manages - not in AsyncStorage.
+// The chunking in this adapter is what removes the size limit that the copy
+// was originally written to AsyncStorage to avoid.
+import { secureSessionStorage } from '../config/secureSessionStorage';
 import { User, UserRole } from '../types';
-import { Session, RealtimeChannel } from '@supabase/supabase-js';
-import { registerForPushNotifications, unregisterPushNotifications, sendPushNotification } from '../services/pushNotificationService';
+import { Session, RealtimeChannel, User as SupabaseAuthUser } from '@supabase/supabase-js';
+import {
+  registerForPushNotifications,
+  unregisterPushNotifications,
+  sendPushNotification,
+  startPushTokenRotationWatch,
+  stopPushTokenRotationWatch,
+} from '../services/pushNotificationService';
 import { 
   initializeNotificationSystem, 
   cleanupRealtimeSubscriptions,
@@ -13,6 +24,7 @@ import {
   initializeIncomingCallListener,
   cleanupIncomingCallListener,
 } from '../services/incomingCallService';
+import { replayMissedNotifications } from '../services/missedNotificationService';
 
 interface AuthContextType {
   user: User | null;
@@ -55,6 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const initializedForUserRef = useRef<string | null>(null);
   const profileChannelRef = useRef<RealtimeChannel | null>(null);
   const profileChannelUserRef = useRef<string | null>(null);
+  const signupRetryAfterRef = useRef(0);
 
   useEffect(() => {
     // Initialize auth state
@@ -66,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (session) {
         // Store minimal session data for auto-login (avoid SecureStore size limit)
         try {
-          await AsyncStorage.setItem('user_session', JSON.stringify({
+          await secureSessionStorage.setItem('user_session', JSON.stringify({
             access_token: session.access_token,
             refresh_token: session.refresh_token,
           }));
@@ -78,7 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchUserProfile(session.user.id);
       } else {
         // Clear stored session on logout
-        await AsyncStorage.removeItem('user_session');
+        await secureSessionStorage.removeItem('user_session');
         await AsyncStorage.removeItem('logged_in_user_id');
         setUser(null);
         setLoading(false);
@@ -133,10 +146,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const initializeAuth = async () => {
+    // A timeout means the network was slow. It does NOT mean the stored
+    // session is bad, so it must not trigger the cleanup below - see the catch.
+    let timedOut = false;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
     try {
       // Add a timeout to prevent hanging indefinitely
       const timeoutPromise = new Promise<void>((_, reject) => {
-        setTimeout(() => reject(new Error('Auth initialization timeout')), 10000);
+        timeoutHandle = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('Auth initialization timeout'));
+        }, 10000);
       });
 
       const authPromise = async () => {
@@ -144,7 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const rememberMe = await AsyncStorage.getItem('remember_me');
         
         // Check for stored session
-        const storedSession = await AsyncStorage.getItem('user_session');
+        const storedSession = await secureSessionStorage.getItem('user_session');
         
         if (storedSession && rememberMe !== 'false') {
           try {
@@ -164,18 +185,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             } else if (error) {
               // Clear invalid session
               console.log('Stored session invalid, clearing:', error.message);
-              await AsyncStorage.removeItem('user_session');
+              await secureSessionStorage.removeItem('user_session');
               await AsyncStorage.removeItem('remember_me');
               await AsyncStorage.removeItem('logged_in_user_id');
             }
           } catch (parseError) {
             console.warn('Failed to parse stored session:', parseError);
-            await AsyncStorage.removeItem('user_session');
+            await secureSessionStorage.removeItem('user_session');
             await AsyncStorage.removeItem('logged_in_user_id');
           }
         } else if (rememberMe === 'false') {
           // User chose not to remember, clear session data
-          await AsyncStorage.removeItem('user_session');
+          await secureSessionStorage.removeItem('user_session');
           await AsyncStorage.removeItem('logged_in_user_id');
         }
 
@@ -193,10 +214,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await Promise.race([authPromise(), timeoutPromise]);
     } catch (error) {
       console.error('Error initializing auth:', error);
-      // Clear potentially corrupted session data
-      await AsyncStorage.removeItem('user_session');
-      await AsyncStorage.removeItem('logged_in_user_id');
+
+      // Only discard the stored session when it is genuinely unusable.
+      // Clearing it on ANY error meant a slow connection - which trips the
+      // 10s race above - silently signed the user out and sent them back to
+      // the login screen with no explanation.
+      if (!timedOut) {
+        await secureSessionStorage.removeItem('user_session');
+        await AsyncStorage.removeItem('logged_in_user_id');
+      }
+
       setLoading(false);
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
     }
   };
 
@@ -206,10 +236,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const notifyAdminsAboutNewUser = async (
+    newUserId: string,
+    fullName: string,
+    role: UserRole,
+    university: string,
+    title: string = 'New User Registration',
+    type: string = 'new_user'
+  ) => {
+    try {
+      // Ministers (union leaders) verify BH Assistances too, so they must
+      // receive registration and verification notifications alongside admins.
+      const { data: admins } = await supabase
+        .from('users')
+        .select('id')
+        .in('role', ['admin', 'minister']);
+
+      if (!admins || admins.length === 0) {
+        return;
+      }
+
+      for (const admin of admins) {
+        const message = `${fullName} (${role}) has joined UniHouse from ${university}`;
+
+        await supabase.rpc('create_notification', {
+          p_user_id: admin.id,
+          p_type: type,
+          p_title: title,
+          p_message: message,
+          p_data: { user_id: newUserId, role, university },
+        });
+
+        await sendPushNotification(
+          admin.id,
+          title,
+          message,
+          { type, user_id: newUserId, role, university }
+        );
+      }
+    } catch (notifyError) {
+      console.warn('Failed to notify admins about new user:', notifyError);
+    }
+  };
+
+  const ensureProfileAndAgentVerification = async (authUser: SupabaseAuthUser) => {
+    const metadata = (authUser.user_metadata || {}) as Record<string, any>;
+    const role = (metadata.role || 'student') as UserRole;
+    const fullName = (metadata.full_name || authUser.email || 'User') as string;
+    const university = (metadata.university || 'CBU') as string;
+    const avatarUrl = metadata.avatar_url ?? null;
+
+    const { data: existingProfile, error: profileLookupError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (profileLookupError) {
+      throw profileLookupError;
+    }
+
+    if (!existingProfile) {
+      const { error: profileInsertError } = await supabase
+        .from('users')
+        .insert({
+          id: authUser.id,
+          email: authUser.email,
+          full_name: fullName,
+          role,
+          university,
+          avatar_url: avatarUrl,
+          can_upload_marketplace: role === 'admin' || role === 'agent',
+          marketplace_permission_requested: false,
+        });
+
+      if (profileInsertError) {
+        throw profileInsertError;
+      }
+    }
+
+    if (role !== 'agent') {
+      return;
+    }
+
+    const verification = metadata.agent_verification as
+      | {
+          student_number?: string;
+          portal_password?: string;
+          mobile_line?: string;
+        }
+      | undefined;
+
+    if (!verification?.student_number || !verification?.portal_password || !verification?.mobile_line) {
+      return;
+    }
+
+    const { data: existingRequest, error: requestLookupError } = await supabase
+      .from('agent_verification_requests')
+      .select('id')
+      .eq('user_id', authUser.id)
+      .maybeSingle();
+
+    if (requestLookupError) {
+      throw requestLookupError;
+    }
+
+    if (!existingRequest) {
+      const { error: requestInsertError } = await supabase.from('agent_verification_requests').insert({
+        user_id: authUser.id,
+        student_number: verification.student_number,
+        portal_password: verification.portal_password,
+        mobile_line: verification.mobile_line,
+        status: 'pending',
+      });
+
+      if (!requestInsertError) {
+        await notifyAdminsAboutNewUser(
+          authUser.id,
+          fullName,
+          role,
+          university,
+          'New BH Assistance Verification Request',
+          'agent_verification'
+        );
+      }
+    }
+  };
+
   const updateProfile = async (updates: {
     full_name?: string;
     phone?: string | null;
-    university?: 'CBU' | 'Northrise';
+    university?: string;
     avatar_url?: string | null;
   }) => {
     if (!user) {
@@ -232,6 +389,97 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(data as User);
   };
 
+  /**
+   * Everything that should happen for a signed-in user but must NOT stand
+   * between them and the app: push registration, realtime channels, the
+   * incoming-call listener, the missed-notification catch-up.
+   *
+   * Each step is isolated. A failure in any of them is logged and the rest
+   * still run - none of this is load-bearing for using the app, so none of it
+   * is allowed to take the session down with it.
+   */
+  const bootstrapUserServices = async (profile: User) => {
+    try {
+      await subscribeToProfileChanges(profile.id);
+    } catch (error) {
+      console.warn('Profile realtime channel failed (non-fatal)', error);
+    }
+
+    try {
+      const pushToken = await registerForPushNotifications(profile.id, profile.push_token ?? null);
+      // Keep the stored token valid if FCM/APNs rotates it while signed in.
+      startPushTokenRotationWatch(profile.id);
+
+      if (pushToken && pushToken !== profile.push_token) {
+        setUser((current) =>
+          current && current.id === profile.id ? { ...current, push_token: pushToken } : current
+        );
+      }
+    } catch (error) {
+      console.warn('Push registration failed (non-fatal)', error);
+    }
+
+    const userChanged =
+      initializedForUserRef.current && initializedForUserRef.current !== profile.id;
+
+    if (userChanged) {
+      try {
+        await cleanupRealtimeSubscriptions();
+      } catch (error) {
+        console.warn('Could not clean up previous subscriptions', error);
+      }
+      notificationsInitializedRef.current = false;
+    }
+
+    if (!notificationsInitializedRef.current) {
+      // Claim the slot BEFORE awaiting anything. initializeAuth calls this and
+      // so does onAuthStateChange, which Supabase fires for INITIAL_SESSION,
+      // SIGNED_IN and TOKEN_REFRESHED - so three calls can be in flight at
+      // once. Setting the flag after the awaits let all three read `false` and
+      // build their own realtime channels, each new set closing the previous
+      // one (the repeated "channel status: CLOSED" at startup).
+      notificationsInitializedRef.current = true;
+      initializedForUserRef.current = profile.id;
+
+      try {
+        await initializeNotificationSystem(profile.id, {
+          onNotificationReceived: (notification) => {
+            console.log('Real-time notification received:', notification);
+            // Notification will be shown automatically by the service
+          },
+          onMessageReceived: (message) => {
+            console.log('Real-time message received:', message);
+            // Message notification will be shown automatically
+          },
+        });
+
+        // Initialize incoming call listener
+        await initializeIncomingCallListener(profile.id);
+      } catch (error) {
+        // Release the claim so a later auth event can retry, rather than
+        // leaving the app permanently unsubscribed.
+        notificationsInitializedRef.current = false;
+        initializedForUserRef.current = null;
+        console.warn('Notification system init failed (non-fatal)', error);
+      }
+    } else {
+      try {
+        await processOfflineQueue();
+      } catch (error) {
+        console.warn('Offline queue processing failed', error);
+      }
+    }
+
+    // Anything that arrived while this device was signed out never reached the
+    // phone: the push token was deactivated on logout and the realtime
+    // channels were torn down. Pop it now.
+    try {
+      await replayMissedNotifications(profile.id);
+    } catch (error) {
+      console.warn('Missed-notification catch-up failed', error);
+    }
+  };
+
   const fetchUserProfile = async (userId: string) => {
     try {
       const { data, error } = await supabase
@@ -241,51 +489,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single();
 
       if (error) throw error;
+      if (!data) return;
 
-      if (data) {
-        await subscribeToProfileChanges(data.id);
+      const profile = data as User;
 
-        const pushToken = await registerForPushNotifications(data.id, data.push_token ?? null);
-        const mergedUser = {
-          ...data,
-          push_token: pushToken ?? data.push_token ?? null,
-        } as User;
+      // Show the app the moment the profile is known.
+      //
+      // This used to await the realtime channel AND push registration before
+      // calling setUser - and push registration alone can request OS
+      // permission, fetch a token over the network and make several Supabase
+      // round trips. Any one of them being slow left the user staring at the
+      // loading screen; any one of them throwing aborted the whole function,
+      // so the user was never set at all and sign-in appeared to hang.
+      setUser(profile);
+      setLoading(false);
 
-        setUser(mergedUser);
-
-        const userChanged = initializedForUserRef.current && initializedForUserRef.current !== mergedUser.id;
-
-        if (userChanged) {
-          await cleanupRealtimeSubscriptions();
-          notificationsInitializedRef.current = false;
-        }
-
-        if (!notificationsInitializedRef.current) {
-          await initializeNotificationSystem(mergedUser.id, {
-            onNotificationReceived: (notification) => {
-              console.log('Real-time notification received:', notification);
-              // Notification will be shown automatically by the service
-            },
-            onMessageReceived: (message) => {
-              console.log('Real-time message received:', message);
-              // Message notification will be shown automatically
-            },
-          });
-          
-          // Initialize incoming call listener
-          await initializeIncomingCallListener(mergedUser.id);
-          
-          notificationsInitializedRef.current = true;
-          initializedForUserRef.current = mergedUser.id;
-        } else {
-          await processOfflineQueue();
-        }
-
-        // Check if user has seen welcome modal
-        if (!mergedUser.has_seen_welcome) {
-          setShowWelcomeModal(true);
-        }
-      }
+      void bootstrapUserServices(profile);
     } catch (error) {
       console.error('Error fetching user profile:', error);
     } finally {
@@ -301,10 +520,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     if (error) throw error;
 
+    if (data.user) {
+      try {
+        await ensureProfileAndAgentVerification(data.user);
+      } catch (reconciliationError) {
+        console.warn('Post-signup reconciliation failed:', reconciliationError);
+      }
+    }
+
     // Always store session for push notifications to work when app is closed
     // The rememberMe flag controls whether we auto-login on app restart
     if (data.session) {
-      await AsyncStorage.setItem('user_session', JSON.stringify({
+      await secureSessionStorage.setItem('user_session', JSON.stringify({
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
       }));
@@ -328,6 +555,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mobileLine: string;
     } | null
   ) => {
+    const now = Date.now();
+    if (signupRetryAfterRef.current > now) {
+      const secondsRemaining = Math.ceil((signupRetryAfterRef.current - now) / 1000);
+      throw new Error(`Too many signup attempts. Please wait ${secondsRemaining} seconds and try again.`);
+    }
+
     const isAgent = role === 'agent';
     const trialEndsAt = new Date();
     if (isAgent) {
@@ -364,70 +597,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       },
     });
 
-    if (error) throw error;
+    if (error) {
+      const errorMessage = (error.message ?? '').toLowerCase();
+      if (errorMessage.includes('email rate limit exceeded') || errorMessage.includes('rate limit') || (error as any)?.status === 429) {
+        signupRetryAfterRef.current = Date.now() + 60_000;
+        throw new Error('Too many signup attempts. Please wait 60 seconds and try again.');
+      }
 
-    if (data.user) {
-      // Create user profile
-      const { data: profileData, error: profileError } = await supabase.from('users').insert({
-        id: data.user.id,
-        email,
-        full_name: fullName,
-        university,
-        role,
-        avatar_url: avatarUrl ?? null,
-        can_upload_marketplace: role === 'admin' || role === 'agent',
-        marketplace_permission_requested: false,
-        agent_trial_ends_at: isAgent ? trialEndsAt.toISOString() : null,
-        agent_subscription_status: isAgent ? 'trial' : null,
-        agent_subscription_plan: isAgent ? 'weekly' : null,
-        agent_subscription_renew_at: isAgent ? trialEndsAt.toISOString() : null,
-      }).select().single();
+      throw error;
+    }
 
-      if (profileError) throw profileError;
+    if (!data.user) {
+      throw new Error('Account was created but no user data was returned. Please try signing in.');
+    }
 
-      if (isAgent && agentVerification && profileData) {
-        const { studentNumber, portalPassword, mobileLine } = agentVerification;
+    if (!data.session) {
+      return;
+    }
 
+    if (isAgent && agentVerification) {
+      const { studentNumber, portalPassword, mobileLine } = agentVerification;
+
+      try {
         await supabase.from('agent_verification_requests').insert({
-          user_id: profileData.id,
+          user_id: data.user.id,
           student_number: studentNumber,
           portal_password: portalPassword,
           mobile_line: mobileLine,
           status: 'pending',
         });
-      }
-
-      // Notify admins about new user registration
-      try {
-        const { data: admins } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'admin');
-
-        if (admins && admins.length > 0) {
-          for (const admin of admins) {
-            // Create in-app notification
-            await supabase.rpc('create_notification', {
-              p_user_id: admin.id,
-              p_type: 'new_user',
-              p_title: 'New User Registration',
-              p_message: `${fullName} (${role}) has joined UniHouse from ${university}`,
-              p_data: { user_id: data.user.id, role, university },
-            });
-            
-            // Send push notification
-            await sendPushNotification(
-              admin.id,
-              '🎉 New User Registration',
-              `${fullName} (${role}) has joined UniHouse from ${university}`,
-              { type: 'new_user', user_id: data.user.id, role, university }
-            );
-          }
-        }
-      } catch (notifyError) {
-        console.warn('Failed to notify admins about new user:', notifyError);
+      } catch (agentVerificationError) {
+        console.warn('Failed to create agent verification request:', agentVerificationError);
       }
     }
+
+    await notifyAdminsAboutNewUser(
+      data.user.id,
+      fullName,
+      role,
+      university,
+      'New User Registration',
+      'new_user'
+    );
   };
 
   const signOut = async () => {
@@ -444,6 +655,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     // Unregister push notifications
     if (user) {
+      stopPushTokenRotationWatch();
       await unregisterPushNotifications(user.id);
     }
     
@@ -451,29 +663,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) throw error;
     
     // Clear all stored session data
-    await AsyncStorage.removeItem('user_session');
+    await secureSessionStorage.removeItem('user_session');
     await AsyncStorage.removeItem('remember_me');
     await AsyncStorage.removeItem('logged_in_user_id');
   };
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        showWelcomeModal,
-        setShowWelcomeModal,
-        signIn,
-        signUp,
-        signOut,
-        updateProfile,
-        refreshUserProfile,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  // Memoised on the state it actually exposes. An inline literal here was a
+  // fresh context value on every provider render, and this provider wraps the
+  // entire app - so anything that re-rendered it re-rendered every screen
+  // reading useAuth, which is almost all of them.
+  //
+  // The functions are intentionally left out of the dependency list: they are
+  // redeclared each render, so including them would defeat the memo entirely,
+  // and callers only ever invoke them - none compares their identity.
+  const value = useMemo(
+    () => ({
+      user,
+      session,
+      loading,
+      showWelcomeModal,
+      setShowWelcomeModal,
+      signIn,
+      signUp,
+      signOut,
+      updateProfile,
+      refreshUserProfile,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, session, loading, showWelcomeModal]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

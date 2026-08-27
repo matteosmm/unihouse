@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,8 @@ import { uploadAdvertisementVideo } from '../../services/videoUploadService';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { colors, typography, spacing, gradients } from '../../theme';
-import { canAgentUpload, getTrialStatusInfo } from '../../utils/agentUtils';
+import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { canAgentUpload } from '../../utils/agentUtils';
 
 // Lazy load Video component to avoid crashes
 let Video: any = null;
@@ -45,7 +46,6 @@ export const UploadAdScreen = ({ navigation }: any) => {
   const [uploading, setUploading] = useState(false);
 
   const canUpload = canAgentUpload(user);
-  const trialStatus = getTrialStatusInfo(user);
 
   const pickMedia = async () => {
     try {
@@ -116,27 +116,10 @@ export const UploadAdScreen = ({ navigation }: any) => {
 
     // Check if agent can upload (only applies to agents, admins are not affected)
     if (user.role === 'agent' && !canUpload) {
-      if (trialStatus.trialEnded) {
-        Alert.alert(
-          'Trial Ended',
-          trialStatus.message,
-          [
-            {
-              text: 'Cancel',
-              style: 'cancel',
-            },
-            {
-              text: 'Subscribe',
-              onPress: () => navigation.navigate('AgentBilling'),
-            },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Upload Restricted',
-          'Your account does not have permission to upload advertisements. Contact support for assistance.'
-        );
-      }
+      Alert.alert(
+        'Upload Restricted',
+        'Your account does not have permission to upload advertisements. Contact support for assistance.'
+      );
       return;
     }
 
@@ -208,7 +191,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style="light" />
       <LinearGradient colors={gradients.primary} style={styles.header}>
         <View style={styles.headerContent}>
@@ -320,7 +303,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
           style={styles.submitButton}
         />
       </ScrollView>
-    </View>
+    </AdminScreenLayout>
   );
 };
 
@@ -458,3 +441,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.semibold,
   },
 });
+
+
+

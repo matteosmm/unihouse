@@ -1,6 +1,6 @@
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 import { User } from '../types';
-import { sendPushNotification } from './pushNotificationService';
+import { sendPushNotification , shouldAppSendPush } from './pushNotificationService';
 
 export interface SupportMessage {
   id: string;
@@ -26,12 +26,22 @@ export interface SupportConversationSummary {
 
 const SUPPORT_NOTIFICATION_TITLE = 'New Support Message';
 
-// Get all admin/agent user IDs for broadcasting messages
+/**
+ * Support staff who should receive incoming support messages.
+ *
+ * Admins and ministers (union leaders) only. BH Assistances are senders in
+ * support chat, not recipients â€” including them here meant every BH
+ * Assistance was notified of every support message while ministers, who
+ * actually handle them, were notified of none.
+ */
+const SUPPORT_STAFF_ROLES = ['admin', 'minister'];
+
+// Get all support staff user IDs for broadcasting messages
 const getAllAdminIds = async (): Promise<string[]> => {
   const { data, error } = await supabase
     .from('users')
     .select('id')
-    .in('role', ['admin', 'agent']);
+    .in('role', SUPPORT_STAFF_ROLES);
 
   if (error || !data) {
     console.error('Failed to fetch admin IDs:', error);
@@ -45,7 +55,7 @@ const getDefaultAdminId = async (): Promise<string | null> => {
   const { data, error } = await supabase
     .from('users')
     .select('id')
-    .in('role', ['admin', 'agent'])
+    .in('role', SUPPORT_STAFF_ROLES)
     .order('created_at', { ascending: true })
     .limit(1)
     .single();
@@ -73,8 +83,11 @@ const insertNotification = async (
       p_data: data,
     });
 
-    // Send push notification
-    await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
+    // Delivered server-side by the notifications trigger; sending here too
+    // would duplicate it. See src/config/push.ts.
+    if (await shouldAppSendPush()) {
+      await sendPushNotification(userId, SUPPORT_NOTIFICATION_TITLE, message, data);
+    }
   } catch (error) {
     console.error('Failed to create support notification:', error);
   }
@@ -202,7 +215,7 @@ export const sendAgentSupportMessage = async (
   let supportReceiverId = await getDefaultAdminId();
 
   if (!supportReceiverId) {
-    throw new Error('No admin or agent available to receive support messages.');
+    throw new Error('No admin or BH Assistance available to receive support messages.');
   }
 
   // Insert the message

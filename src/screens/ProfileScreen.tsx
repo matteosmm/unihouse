@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+﻿import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -17,9 +17,12 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
 import { colors, typography, spacing } from '../theme';
+import { AdBanner } from '../components/AdBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTabBarClearance } from '../hooks/useTabBarClearance';
 
 export const ProfileScreen = ({ navigation }: any) => {
+  const tabBarClearance = useTabBarClearance();
   const { user, signOut } = useAuth();
   const { isDarkMode, toggleTheme, theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -123,7 +126,8 @@ export const ProfileScreen = ({ navigation }: any) => {
   const roleBadge = useMemo(() => {
     if (!user) return null;
     if (user.role === 'admin') return { label: 'Admin', color: colors.warning };
-    if (user.role === 'agent') return { label: 'Agent', color: colors.secondary };
+    if (user.role === 'minister') return { label: 'Minister', color: colors.secondary };
+    if (user.role === 'agent') return { label: 'BH Assistance', color: colors.secondary };
     return { label: 'Student', color: colors.primary };
   }, [user]);
 
@@ -148,7 +152,7 @@ export const ProfileScreen = ({ navigation }: any) => {
       <ScrollView 
         style={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: tabBarClearance }}
       >
         {/* Profile Card */}
         <View style={[styles.profileCard, { backgroundColor: theme.card }]}>
@@ -211,6 +215,12 @@ export const ProfileScreen = ({ navigation }: any) => {
           </View>
         </View>
 
+        {/* Directly under the profile card, well clear of Sign Out and Delete
+            Account at the bottom of the menu. */}
+        <View style={styles.adBannerContainer}>
+          <AdBanner showLabel={false} />
+        </View>
+
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Appearance</Text>
           <View style={[styles.menuContainer, { backgroundColor: theme.card }]}>
@@ -249,6 +259,11 @@ export const ProfileScreen = ({ navigation }: any) => {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>My Activity</Text>
             <View style={[styles.menuContainer, { backgroundColor: theme.card }]}>
               <MenuItem
+                icon="bookmark-outline"
+                title="My Reservations"
+                onPress={() => navigation.navigate('MyReservations')}
+              />
+              <MenuItem
                 icon="calendar-outline"
                 title="My Bookings"
                 onPress={() => navigation.navigate('MyBookings')}
@@ -262,6 +277,11 @@ export const ProfileScreen = ({ navigation }: any) => {
                 icon="heart-outline"
                 title="Favorites"
                 onPress={() => navigation.navigate('Favorites')}
+              />
+              <MenuItem
+                icon="alert-circle-outline"
+                title="My Complaints"
+                onPress={() => navigation.navigate('MyComplaints')}
               />
               <MenuItem
                 icon="cart-outline"
@@ -280,6 +300,12 @@ export const ProfileScreen = ({ navigation }: any) => {
                 icon="chatbubbles-outline"
                 title="Support Chat"
                 onPress={() => navigation.navigate('StudentSupportChat')}
+              />
+            ) : user?.role === 'minister' ? (
+              <MenuItem
+                icon="chatbox-ellipses-outline"
+                title="Student Complaints"
+                onPress={() => navigation.navigate('ManageComplaints')}
               />
             ) : (
               <>
@@ -394,6 +420,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#E8F0EE',
+  },
+  adBannerContainer: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   header: {
     flexDirection: 'row',

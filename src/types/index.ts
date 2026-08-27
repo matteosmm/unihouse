@@ -1,4 +1,40 @@
-export type UserRole = 'student' | 'admin' | 'agent';
+﻿export type UserRole = 'student' | 'admin' | 'agent' | 'minister';
+
+export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+export type ComplaintCategory =
+  | 'housing'
+  | 'agent'
+  | 'payment'
+  | 'safety'
+  | 'harassment'
+  | 'other';
+export type ComplaintPriority = 'low' | 'normal' | 'high';
+
+export interface Complaint {
+  id: string;
+  student_id: string;
+  student?: Pick<User, 'id' | 'full_name' | 'email' | 'avatar_url' | 'university' | 'phone'>;
+  subject: string;
+  description: string;
+  category: ComplaintCategory;
+  images: string[];
+  status: ComplaintStatus;
+  priority: ComplaintPriority;
+  assigned_to?: string | null;
+  created_at: string;
+  updated_at: string;
+  responses?: ComplaintResponse[];
+  response_count?: number;
+}
+
+export interface ComplaintResponse {
+  id: string;
+  complaint_id: string;
+  sender_id: string;
+  sender?: Pick<User, 'id' | 'full_name' | 'avatar_url' | 'role'>;
+  message: string;
+  created_at: string;
+}
 
 export interface User {
   id: string;
@@ -20,6 +56,7 @@ export interface User {
   agent_subscription_renew_at?: string | null;
   average_rating?: number;
   total_ratings?: number;
+  is_active?: boolean;
   created_at: string;
 }
 
@@ -141,7 +178,17 @@ export interface Listing {
   owner_id: string;
   created_at: string;
   university_proximity: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Reverse-geocoded address for the pin. Display only - routing uses the coords. */
+  pinned_address?: string | null;
+  landlord_phone?: string | null;
+  occupancy_status?: 'available' | 'booked' | 'occupied';
+  occupied_until?: string | null;
+  booked_at?: string | null;
 }
+
+export type OccupancyStatus = 'available' | 'booked' | 'occupied';
 
 export interface MarketplaceItem {
   id: string;

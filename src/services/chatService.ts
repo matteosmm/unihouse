@@ -209,12 +209,14 @@ export const sendMessage = async (
       const senderName = chat.buyer_id === senderId ? chat.buyer?.full_name : chat.seller?.full_name;
       const itemTitle = chat.marketplace_item?.title || chat.listing?.title || 'Item';
       
-      // Send push notification to receiver
+      // Send push notification to receiver. message_id lets the sign-in
+      // catch-up recognise this exact message as already delivered instead of
+      // popping it a second time.
       await sendPushNotification(
         receiverId,
         `💬 ${senderName || 'Someone'}`,
         message.length > 50 ? message.substring(0, 50) + '...' : message,
-        { type: 'message', chat_id: chatId, item_title: itemTitle }
+        { type: 'message', chat_id: chatId, message_id: data.id, item_title: itemTitle }
       );
     }
 
