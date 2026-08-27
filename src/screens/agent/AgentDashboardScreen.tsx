@@ -495,6 +495,13 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 isPremium={hasPremiumAccess}
               />
               <QuickAction
+                title="Transport"
+                icon="bus"
+                color="#0F766E"
+                onPress={() => navigation.navigate('TransportProviderDashboard')}
+                isPremium={hasPremiumAccess}
+              />
+              <QuickAction
                 title="Support Chat"
                 icon="chatbubbles"
                 color={colors.lavender}

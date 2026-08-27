@@ -21,6 +21,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { TermsConditionsScreen } from '../screens/TermsConditionsScreen';
+import { ManageTransportProvidersScreen } from '../screens/transport/ManageTransportProvidersScreen';
 
 const Stack = createStackNavigator();
 
@@ -50,6 +51,7 @@ export const MinisterStack = () => {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
+      <Stack.Screen name="ManageTransportProviders" component={ManageTransportProvidersScreen} />
     </Stack.Navigator>
   );
 };

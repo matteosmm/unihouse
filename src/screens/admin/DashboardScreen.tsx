@@ -379,6 +379,13 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('ManageComplaints'),
       },
       {
+        key: 'transport-providers',
+        title: 'Transport Providers',
+        icon: 'bus' as const,
+        color: '#0F766E',
+        onPress: () => navigation.navigate('ManageTransportProviders'),
+      },
+      {
         key: 'payments',
         title: 'Manage Payments',
         icon: 'card' as const,

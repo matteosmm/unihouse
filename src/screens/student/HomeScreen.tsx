@@ -492,6 +492,22 @@ export const HomeScreen = ({ navigation }: any) => {
               </LinearGradient>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            style={[styles.transportCta, shadows.md]}
+            onPress={() => navigation.navigate('TransportHome')}
+            activeOpacity={0.9}
+          >
+            <LinearGradient colors={['#0F766E', '#0EA5E9']} style={styles.transportCtaGradient}>
+              <View style={styles.transportCtaIcon}>
+                <Ionicons name="bus" size={27} color={colors.white} />
+              </View>
+              <View style={styles.transportCtaCopy}>
+                <Text style={styles.transportCtaTitle}>Student Transport</Text>
+                <Text style={styles.transportCtaSubtitle}>Find a verified ride or offer transport</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={24} color={colors.white} />
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
 
         {/* Featured Listings Section */}
@@ -1073,6 +1089,29 @@ const styles = StyleSheet.create({
     color: colors.white, 
     opacity: 0.8 
   },
+  transportCta: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+  },
+  transportCtaGradient: {
+    minHeight: 86,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  transportCtaIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  transportCtaCopy: { flex: 1, marginHorizontal: spacing.md },
+  transportCtaTitle: { color: colors.white, fontSize: typography.lg, fontWeight: typography.bold },
+  transportCtaSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: typography.xs, marginTop: 2 },
   noticesScroll: { 
     paddingHorizontal: spacing.lg, 
     gap: spacing.md 

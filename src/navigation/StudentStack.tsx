@@ -35,6 +35,12 @@ import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { MyComplaintsScreen } from '../screens/student/MyComplaintsScreen';
 import { SubmitComplaintScreen } from '../screens/student/SubmitComplaintScreen';
 import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen';
+import { TransportHomeScreen } from '../screens/transport/TransportHomeScreen';
+import { TransportTripDetailScreen } from '../screens/transport/TransportTripDetailScreen';
+import { TransportBookingsScreen } from '../screens/transport/TransportBookingsScreen';
+import { TransportProviderApplicationScreen } from '../screens/transport/TransportProviderApplicationScreen';
+import { TransportProviderDashboardScreen } from '../screens/transport/TransportProviderDashboardScreen';
+import { TransportCreateTripScreen } from '../screens/transport/TransportCreateTripScreen';
 
 const Stack = createStackNavigator();
 
@@ -76,6 +82,12 @@ export const StudentStack = () => {
       <Stack.Screen name="MyComplaints" component={MyComplaintsScreen} />
       <Stack.Screen name="SubmitComplaint" component={SubmitComplaintScreen} />
       <Stack.Screen name="ComplaintDetail" component={ComplaintDetailScreen} />
+      <Stack.Screen name="TransportHome" component={TransportHomeScreen} />
+      <Stack.Screen name="TransportTripDetail" component={TransportTripDetailScreen} />
+      <Stack.Screen name="TransportBookings" component={TransportBookingsScreen} />
+      <Stack.Screen name="TransportProviderApplication" component={TransportProviderApplicationScreen} />
+      <Stack.Screen name="TransportProviderDashboard" component={TransportProviderDashboardScreen} />
+      <Stack.Screen name="TransportCreateTrip" component={TransportCreateTripScreen} />
     </Stack.Navigator>
   );
 };

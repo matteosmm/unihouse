@@ -101,6 +101,17 @@ export const NotificationScreen = ({ navigation }: any) => {
       return;
     }
 
+    if (data.module === 'transport') {
+      if (role === 'admin' || role === 'minister') {
+        safeNavigate('ManageTransportProviders');
+      } else if (data.audience === 'provider') {
+        safeNavigate(data.provider_status ? 'TransportProviderApplication' : 'TransportProviderDashboard');
+      } else {
+        safeNavigate('TransportBookings');
+      }
+      return;
+    }
+
     switch (type) {
       case 'message': {
         const chatId = (data.chat_id || data.chatId) as string | undefined;

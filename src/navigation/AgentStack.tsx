@@ -29,6 +29,10 @@ import { VideoCallScreen } from '../screens/VideoCallScreen';
 import { ActiveCallScreen } from '../screens/ActiveCallScreen';
 import { IncomingCallScreen } from '../screens/IncomingCallScreen';
 import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
+import { TransportTripDetailScreen } from '../screens/transport/TransportTripDetailScreen';
+import { TransportProviderApplicationScreen } from '../screens/transport/TransportProviderApplicationScreen';
+import { TransportProviderDashboardScreen } from '../screens/transport/TransportProviderDashboardScreen';
+import { TransportCreateTripScreen } from '../screens/transport/TransportCreateTripScreen';
 
 const Stack = createStackNavigator();
 
@@ -65,6 +69,10 @@ export const AgentStack = () => {
       <Stack.Screen name="UserReviews" component={UserReviewsScreen} />
       <Stack.Screen name="TermsConditions" component={TermsConditionsScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="TransportTripDetail" component={TransportTripDetailScreen} />
+      <Stack.Screen name="TransportProviderApplication" component={TransportProviderApplicationScreen} />
+      <Stack.Screen name="TransportProviderDashboard" component={TransportProviderDashboardScreen} />
+      <Stack.Screen name="TransportCreateTrip" component={TransportCreateTripScreen} />
     </Stack.Navigator>
   );
 };
