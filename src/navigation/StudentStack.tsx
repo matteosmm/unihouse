@@ -41,6 +41,8 @@ import { TransportBookingsScreen } from '../screens/transport/TransportBookingsS
 import { TransportProviderApplicationScreen } from '../screens/transport/TransportProviderApplicationScreen';
 import { TransportProviderDashboardScreen } from '../screens/transport/TransportProviderDashboardScreen';
 import { TransportCreateTripScreen } from '../screens/transport/TransportCreateTripScreen';
+import { TransportSeatSelectionScreen } from '../screens/transport/TransportSeatSelectionScreen';
+import { TransportTicketScreen } from '../screens/transport/TransportTicketScreen';
 
 const Stack = createStackNavigator();
 
@@ -88,6 +90,8 @@ export const StudentStack = () => {
       <Stack.Screen name="TransportProviderApplication" component={TransportProviderApplicationScreen} />
       <Stack.Screen name="TransportProviderDashboard" component={TransportProviderDashboardScreen} />
       <Stack.Screen name="TransportCreateTrip" component={TransportCreateTripScreen} />
+      <Stack.Screen name="TransportSeatSelection" component={TransportSeatSelectionScreen} />
+      <Stack.Screen name="TransportTicket" component={TransportTicketScreen} />
     </Stack.Navigator>
   );
 };

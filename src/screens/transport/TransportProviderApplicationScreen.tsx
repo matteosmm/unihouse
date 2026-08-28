@@ -11,12 +11,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { borderRadius, colors, spacing, typography } from '../../theme';
+import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   getTransportProvider,
   providerTypeLabel,
@@ -94,7 +95,7 @@ export const TransportProviderApplicationScreen = ({ navigation }: any) => {
   if (checking) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-        <TransportHeader title="Offer transport" onBack={() => navigation.goBack()} />
+        <TransportHeader title="Provider registration" onBack={() => navigation.goBack()} />
         <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
       </SafeAreaView>
     );
@@ -133,12 +134,25 @@ export const TransportProviderApplicationScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <TransportHeader title="Offer transport" onBack={() => navigation.goBack()} />
+      <TransportHeader title="Provider registration" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          <View style={[styles.notice, { backgroundColor: colors.primaryMuted }]}>
-            <Ionicons name="shield-checkmark" size={24} color={colors.primary} />
-            <Text style={styles.noticeText}>Only verified drivers and operators can publish trips. Identity and licence details are private and visible only to you and UniHouse staff.</Text>
+          <LinearGradient colors={gradients.primary} style={styles.notice}>
+            <View style={styles.noticeGlow} />
+            <View style={styles.noticeIcon}><Ionicons name="shield-checkmark" size={23} color={colors.primary} /></View>
+            <View style={styles.noticeCopy}>
+              <Text style={styles.noticeEyebrow}>BECOME A VERIFIED PROVIDER</Text>
+              <Text style={styles.noticeTitle}>Turn every empty seat into an opportunity.</Text>
+              <Text style={styles.noticeText}>Register your first vehicle. Identity and licence details stay private.</Text>
+            </View>
+          </LinearGradient>
+
+          <View style={styles.reviewSteps}>
+            <ReviewStep icon="person-outline" label="Identity" />
+            <View style={styles.reviewLine} />
+            <ReviewStep icon="car-outline" label="Vehicle" />
+            <View style={styles.reviewLine} />
+            <ReviewStep icon="shield-checkmark-outline" label="Review" />
           </View>
 
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Provider type</Text>
@@ -171,7 +185,15 @@ export const TransportProviderApplicationScreen = ({ navigation }: any) => {
           <TransportField label="Registration number" value={registration} onChangeText={setRegistration} placeholder="ABC 1234" autoCapitalize="characters" maxLength={20} />
 
           <TouchableOpacity style={[styles.primaryBtn, submitting && styles.disabled]} onPress={submit} disabled={submitting}>
-            {submitting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryBtnText}>Submit for verification</Text>}
+            <LinearGradient colors={gradients.sunrise} style={styles.primaryBtnGradient}>
+              {submitting ? <ActivityIndicator color={colors.white} /> : (
+                <>
+                  <Ionicons name="shield-checkmark-outline" size={19} color={colors.white} />
+                  <Text style={styles.primaryBtnText}>Submit for verification</Text>
+                  <Ionicons name="arrow-forward" size={18} color={colors.white} />
+                </>
+              )}
+            </LinearGradient>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -179,24 +201,42 @@ export const TransportProviderApplicationScreen = ({ navigation }: any) => {
   );
 };
 
+const ReviewStep = ({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) => (
+  <View style={styles.reviewStep}>
+    <View style={styles.reviewStepIcon}><Ionicons name={icon} size={16} color={colors.primary} /></View>
+    <Text style={styles.reviewStepLabel}>{label}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loader: { marginTop: spacing['3xl'] },
   form: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderRadius: borderRadius.md, padding: spacing.md, marginBottom: spacing.lg },
-  noticeText: { flex: 1, color: colors.primaryDark, fontSize: typography.sm, lineHeight: 20 },
+  notice: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: borderRadius.xl, padding: spacing.lg, marginBottom: spacing.md, borderCurve: 'continuous' },
+  noticeGlow: { position: 'absolute', width: 130, height: 130, borderRadius: 65, right: -45, top: -65, backgroundColor: 'rgba(16,185,129,0.2)' },
+  noticeIcon: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  noticeCopy: { flex: 1 },
+  noticeEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
+  noticeTitle: { color: colors.white, fontSize: typography.base, lineHeight: 20, fontWeight: typography.bold, marginTop: 3 },
+  noticeText: { color: 'rgba(255,255,255,0.68)', fontSize: 10, lineHeight: 15, marginTop: 3 },
+  reviewSteps: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginBottom: spacing.lg },
+  reviewStep: { width: 58, alignItems: 'center' },
+  reviewStepIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryMuted },
+  reviewStepLabel: { color: colors.primary, fontSize: 9, fontWeight: typography.semibold, marginTop: 4 },
+  reviewLine: { width: 36, height: 1, backgroundColor: '#C9DDD7', marginTop: 16 },
   sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.sm, marginBottom: spacing.md },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  typeChip: { borderWidth: 1, borderRadius: borderRadius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  typeChip: { minHeight: 42, justifyContent: 'center', borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   typeText: { fontSize: typography.sm, fontWeight: typography.semibold },
   row: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
-  primaryBtn: { minHeight: 52, borderRadius: borderRadius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
+  primaryBtn: { minHeight: 56, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, boxShadow: '0 10px 24px rgba(26,60,52,0.22)' },
+  primaryBtnGradient: { width: '100%', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.md },
   primaryBtnText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
   disabled: { opacity: 0.6 },
   statusContent: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  statusCard: { alignItems: 'center', borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.xl },
-  statusIcon: { width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
+  statusCard: { alignItems: 'center', borderWidth: 1, borderRadius: borderRadius['2xl'], padding: spacing.xl, borderCurve: 'continuous', boxShadow: '0 14px 36px rgba(15,42,36,0.08)' },
+  statusIcon: { width: 72, height: 72, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
   statusTitle: { fontSize: typography.xl, fontWeight: typography.bold, textTransform: 'capitalize', marginBottom: spacing.sm },
   statusBody: { textAlign: 'center', fontSize: typography.sm, lineHeight: 21, marginTop: spacing.md },
   providerType: { fontSize: typography.sm, marginTop: spacing.md },

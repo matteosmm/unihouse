@@ -1,4 +1,4 @@
-﻿export type UserRole = 'student' | 'admin' | 'agent' | 'minister';
+export type UserRole = 'student' | 'admin' | 'agent' | 'minister' | 'transport_provider';
 
 export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export type ComplaintCategory =
@@ -201,6 +201,15 @@ export interface MarketplaceItem {
   seller_id: string;
   seller?: User;
   sold: boolean;
+  sold_at?: string | null;
+  negotiable?: boolean;
+  delivery_available?: boolean;
+  location?: string | null;
+  views_count?: number;
+  favorites_count?: number;
+  comment_count?: number;
+  like_count?: number;
+  share_count?: number;
   pending_approval: boolean;
   approved_by?: string;
   approved_at?: string;
@@ -211,6 +220,7 @@ export interface MarketplaceItem {
   payment_screenshot?: string;
   payment_verified_at?: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface Booking {

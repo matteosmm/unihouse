@@ -96,6 +96,7 @@ const makeReference = (id: string, prefix = 'UH') =>
   `${prefix}-${id.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
 const MARKETPLACE_PREFIX = 'MS-';
+const TRANSPORT_PREFIX = 'TB-';
 
 /**
  * Pay the BH Assistance their K240 for this reservation, right away.
@@ -182,6 +183,8 @@ serve(async (req: Request) => {
 
     if (action === 'initiate') return await initiate(raw, req);
     if (action === 'verify') return await verify(raw, req);
+    if (action === 'initiate_transport') return await initiateTransport(raw, req);
+    if (action === 'verify_transport') return await verifyTransport(raw, req);
     if (action === 'subscribe_marketplace') return await subscribeMarketplace(raw, req);
     if (action === 'verify_marketplace') return await verifyMarketplace(raw, req);
     if (action === 'webhook') return await webhook(req, raw);
@@ -623,6 +626,214 @@ async function verify(raw: string, req: Request): Promise<Response> {
 }
 
 // ------------------------------------------------------------
+// POST { action: 'initiate_transport', booking_id, msisdn, network }
+//
+// The booking amount and owner come from the database. The selected seats are
+// already held atomically by hold_transport_seats; payment settlement merely
+// promotes those same seats from held to booked and creates the ticket.
+// ------------------------------------------------------------
+async function initiateTransport(raw: string, req: Request): Promise<Response> {
+  const { booking_id, msisdn, network } = JSON.parse(raw || '{}');
+
+  if (!booking_id || !msisdn || !network) {
+    return json({ error: 'booking_id, msisdn and network are required' }, 400);
+  }
+  if (!['airtel', 'mtn', 'zamtel'].includes(String(network).toLowerCase())) {
+    return json({ error: 'Choose Airtel, MTN or Zamtel mobile money' }, 400);
+  }
+
+  const caller = await callerId(req);
+  if (!caller) return json({ error: 'Sign in and retry.' }, 401);
+
+  const db = admin();
+  await db.rpc('expire_transport_holds', { p_trip_id: null });
+
+  const { data: booking, error: bookingError } = await db
+    .from('transport_bookings')
+    .select('id, student_id, status, amount_ngwee, hold_expires_at, passenger_name')
+    .eq('id', booking_id)
+    .maybeSingle();
+
+  if (bookingError) return json({ error: bookingError.message }, 500);
+  if (!booking || booking.student_id !== caller) return json({ error: 'Booking not found' }, 404);
+  if (!['held', 'payment_pending'].includes(booking.status)) {
+    return json({ error: 'This seat hold is no longer payable' }, 409);
+  }
+  if (!booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() <= Date.now()) {
+    return json({ error: 'The seat hold has expired. Select your seats again.' }, 409);
+  }
+  if (!booking.amount_ngwee || booking.amount_ngwee <= 0) {
+    return json({ error: 'The booking amount is invalid' }, 409);
+  }
+
+  const reference = makeReference(booking.id, 'TB');
+  const normalizedNetwork = String(network).toLowerCase();
+
+  const { data: payment, error: paymentError } = await db
+    .from('transport_payments')
+    .insert({
+      booking_id: booking.id,
+      student_id: caller,
+      reference,
+      amount_ngwee: booking.amount_ngwee,
+      network: normalizedNetwork,
+      msisdn: String(msisdn).trim(),
+      status: 'pending',
+    })
+    .select()
+    .single();
+
+  if (paymentError) return json({ error: paymentError.message }, 500);
+
+  await db
+    .from('transport_bookings')
+    .update({
+      status: 'payment_pending',
+      payment_status: 'processing',
+      payment_method: normalizedNetwork,
+      payment_reference: reference,
+    })
+    .eq('id', booking.id);
+
+  if (!BILA_SECRET_KEY || !BILA_WALLET_ID) {
+    return json({
+      error: 'Bila is not configured yet',
+      detail: 'Set BILA_SECRET_KEY and BILA_WALLET_ID as Supabase secrets.',
+      reference,
+      payment_id: payment.id,
+    }, 501);
+  }
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/collections/mobile-money`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: {
+        'x-api-key': BILA_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: booking.amount_ngwee / 100,
+        reference,
+        phone: String(msisdn).trim(),
+        operator: normalizedNetwork,
+        country: BILA_COUNTRY,
+        walletId: BILA_WALLET_ID,
+        narration: 'UniHouse student transport ticket',
+        ...(booking.passenger_name ? { customerName: booking.passenger_name } : {}),
+      }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body?.status === false) {
+      const reason = body?.message ?? `Bila returned HTTP ${res.status}`;
+      await db.from('transport_payments').update({
+        status: 'failed', failure_reason: reason, provider_payload: body, completed_at: new Date().toISOString(),
+      }).eq('id', payment.id);
+      await db.from('transport_bookings').update({ payment_status: 'failed' }).eq('id', booking.id);
+      return json({ error: reason }, 502);
+    }
+
+    const providerRef: string | null = body?.data?.id ?? null;
+    const status: string = body?.data?.status ?? 'pending';
+
+    if (status === 'successful') {
+      const { error: settleError } = await db.rpc('settle_transport_payment', {
+        p_reference: reference,
+        p_provider_ref: providerRef,
+        p_payload: body,
+      });
+      if (settleError) return json({ error: settleError.message }, 500);
+    } else {
+      await db.from('transport_payments').update({
+        provider_ref: providerRef,
+        provider_payload: body,
+      }).eq('id', payment.id);
+    }
+
+    return json({
+      status,
+      reference,
+      payment_id: payment.id,
+      amount_kwacha: booking.amount_ngwee / 100,
+      sandbox: IS_SANDBOX,
+      provider_status: status,
+      message: status === 'otp-required'
+        ? 'Enter the OTP sent to your phone.'
+        : 'Approve the payment prompt on your phone.',
+    });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    await db.from('transport_payments').update({
+      status: 'failed', failure_reason: reason, completed_at: new Date().toISOString(),
+    }).eq('id', payment.id);
+    await db.from('transport_bookings').update({ payment_status: 'failed' }).eq('id', booking.id);
+    return json({ error: reason }, 502);
+  }
+}
+
+// ------------------------------------------------------------
+// POST { action: 'verify_transport', booking_id?, reference? }
+// ------------------------------------------------------------
+async function verifyTransport(raw: string, req: Request): Promise<Response> {
+  const { booking_id, reference: suppliedReference } = JSON.parse(raw || '{}');
+  const caller = await callerId(req);
+  if (!caller) return json({ error: 'Sign in and retry.' }, 401);
+  if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
+
+  const db = admin();
+  let query = db
+    .from('transport_payments')
+    .select('id, booking_id, student_id, reference, status')
+    .eq('student_id', caller)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  query = suppliedReference
+    ? query.eq('reference', suppliedReference)
+    : query.eq('booking_id', booking_id);
+
+  const { data: payment } = await query.maybeSingle();
+  if (!payment) return json({ status: 'no_payment' });
+  if (payment.status === 'successful') return json({ status: 'successful', already: true, booking_id: payment.booking_id });
+
+  try {
+    const res = await fetch(
+      `${BILA_BASE_URL}/bila/collections/status/${encodeURIComponent(payment.reference)}`,
+      {
+        method: 'GET',
+        signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+        headers: { 'x-api-key': BILA_SECRET_KEY },
+      }
+    );
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return json({ error: body?.message ?? `Bila returned HTTP ${res.status}` }, 502);
+
+    const status: string = body?.data?.status ?? 'unknown';
+    if (status === 'successful') {
+      const { error } = await db.rpc('settle_transport_payment', {
+        p_reference: payment.reference,
+        p_provider_ref: body?.data?.id ?? null,
+        p_payload: body,
+      });
+      if (error) return json({ error: error.message }, 500);
+      return json({ status: 'successful', settled: true, booking_id: payment.booking_id });
+    }
+
+    if (status === 'failed') {
+      await db.from('transport_payments').update({
+        status: 'failed', failure_reason: body?.message ?? 'declined',
+        provider_payload: body, completed_at: new Date().toISOString(),
+      }).eq('id', payment.id);
+      await db.from('transport_bookings').update({ payment_status: 'failed' }).eq('id', payment.booking_id);
+    }
+
+    return json({ status, settled: false, sandbox: IS_SANDBOX });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 502);
+  }
+}
+
+// ------------------------------------------------------------
 // POST { action: 'subscribe_marketplace', msisdn, network }
 //
 // K5 a week for marketplace upload access.
@@ -970,6 +1181,44 @@ async function webhook(req: Request, raw: string): Promise<Response> {
   if (!reference) return json({ error: 'No reference on webhook' }, 400);
 
   const db = admin();
+
+  if (reference.startsWith(TRANSPORT_PREFIX)) {
+    const paid = status === 'successful' || event === 'collection.completed';
+
+    if (!paid) {
+      if (status === 'failed' || event === 'collection.failed') {
+        const { data: failedPayment } = await db
+          .from('transport_payments')
+          .update({
+            status: 'failed',
+            failure_reason: collection?.message ?? status ?? 'declined',
+            provider_payload: parsed,
+            completed_at: new Date().toISOString(),
+          })
+          .eq('reference', reference)
+          .select('booking_id')
+          .maybeSingle();
+        if (failedPayment?.booking_id) {
+          await db
+            .from('transport_bookings')
+            .update({ payment_status: 'failed' })
+            .eq('id', failedPayment.booking_id);
+        }
+      }
+      return json({ received: true, settled: false, status: status ?? event });
+    }
+
+    const { data, error } = await db.rpc('settle_transport_payment', {
+      p_reference: reference,
+      p_provider_ref: providerRef ?? null,
+      p_payload: parsed,
+    });
+    if (error) {
+      console.error('[bila] transport settle failed', error);
+      return json({ error: error.message }, 500);
+    }
+    return json({ received: true, settled: true, booking_id: data });
+  }
 
   // Marketplace subscriptions ride the same endpoint. The MS- prefix on our
   // own reference is what separates them from reservation collections, which

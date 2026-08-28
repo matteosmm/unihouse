@@ -3,13 +3,25 @@ import { supabase } from '../config/supabase';
 export type TransportProviderType = 'student_driver' | 'taxi_driver' | 'minibus_operator';
 export type TransportProviderStatus = 'pending' | 'verified' | 'rejected' | 'suspended';
 export type TransportTripStatus = 'open' | 'full' | 'in_progress' | 'completed' | 'cancelled';
-export type TransportBookingStatus = 'pending' | 'confirmed' | 'declined' | 'cancelled' | 'completed';
+export type TransportBookingStatus =
+  | 'held'
+  | 'payment_pending'
+  | 'pending'
+  | 'confirmed'
+  | 'declined'
+  | 'cancelled'
+  | 'completed'
+  | 'expired';
+export type TransportPaymentStatus = 'unpaid' | 'processing' | 'paid' | 'failed' | 'refunded';
+export type TransportPaymentMethod = 'airtel' | 'mtn' | 'zamtel';
 
 export interface TransportProvider {
   user_id: string;
   provider_type: TransportProviderType;
   display_name: string;
   status: TransportProviderStatus;
+  payment_phone: string | null;
+  payment_methods: TransportPaymentMethod[];
   verification_notes: string | null;
   verified_by: string | null;
   verified_at: string | null;
@@ -51,6 +63,7 @@ export interface TransportTrip {
   destination: string;
   pickup_area: string;
   departure_at: string;
+  arrival_at: string | null;
   price_per_seat: number | string;
   currency: 'ZMW';
   seats_total: number;
@@ -58,8 +71,20 @@ export interface TransportTrip {
   notes: string | null;
   status: TransportTripStatus;
   created_at: string;
-  provider?: Pick<TransportProvider, 'user_id' | 'display_name' | 'provider_type' | 'status'> | null;
+  provider?: Pick<
+    TransportProvider,
+    'user_id' | 'display_name' | 'provider_type' | 'status' | 'payment_methods'
+  > | null;
   vehicle?: TransportVehicle | null;
+}
+
+export interface TransportBookingSeat {
+  id?: string;
+  booking_id?: string;
+  trip_id?: string;
+  seat_number: number;
+  status: 'available' | 'held' | 'booked' | 'cancelled' | 'expired';
+  hold_expires_at: string | null;
 }
 
 export interface TransportBooking {
@@ -67,10 +92,22 @@ export interface TransportBooking {
   trip_id: string;
   student_id: string;
   seats_requested: number;
+  passenger_name: string | null;
+  student_number: string | null;
   pickup_note: string | null;
   status: TransportBookingStatus;
+  payment_status: TransportPaymentStatus;
+  payment_method: TransportPaymentMethod | null;
+  payment_reference: string | null;
+  amount_ngwee: number | null;
+  hold_expires_at: string | null;
+  paid_at: string | null;
+  ticket_number: string | null;
+  boarded_at: string | null;
+  boarded_by: string | null;
   created_at: string;
   trip?: TransportTrip | null;
+  seats?: TransportBookingSeat[];
   student?: {
     full_name: string;
     phone: string | null;
@@ -91,12 +128,40 @@ export interface ProviderApplicationInput {
   vehicleCapacity: number;
 }
 
+export interface TransportSearchInput {
+  origin?: string;
+  destination?: string;
+  travelDate?: string;
+}
+
+export interface TransportPaymentResult {
+  status: string;
+  reference?: string;
+  payment_id?: string;
+  amount_kwacha?: number;
+  message?: string;
+  sandbox?: boolean;
+  settled?: boolean;
+}
+
 const TRIP_SELECT = `
   *,
   provider:transport_providers!transport_trips_provider_id_fkey(
-    user_id, display_name, provider_type, status
+    user_id, display_name, provider_type, status, payment_methods
   ),
   vehicle:transport_vehicles!transport_trips_vehicle_id_fkey(*)
+`;
+
+const BOOKING_SELECT = `
+  *,
+  seats:transport_booking_seats(*),
+  trip:transport_trips!transport_bookings_trip_id_fkey(
+    *,
+    provider:transport_providers!transport_trips_provider_id_fkey(
+      user_id, display_name, provider_type, status, payment_methods
+    ),
+    vehicle:transport_vehicles!transport_trips_vehicle_id_fkey(*)
+  )
 `;
 
 export const formatTransportPrice = (amount: number | string): string =>
@@ -105,22 +170,47 @@ export const formatTransportPrice = (amount: number | string): string =>
     maximumFractionDigits: 2,
   })}`;
 
+export const formatTransportNgwee = (amount: number | null): string =>
+  formatTransportPrice((amount ?? 0) / 100);
+
 export const providerTypeLabel = (type: TransportProviderType): string => ({
   student_driver: 'Student driver',
   taxi_driver: 'Taxi driver',
-  minibus_operator: 'Minibus operator',
+  minibus_operator: 'Bus operator',
 })[type];
 
-export const getAvailableTransportTrips = async (): Promise<TransportTrip[]> => {
-  const { data, error } = await supabase
+export const getAvailableTransportTrips = async (
+  filters: TransportSearchInput = {}
+): Promise<TransportTrip[]> => {
+  let query = supabase
     .from('transport_trips')
     .select(TRIP_SELECT)
-    .in('status', ['open', 'full'])
-    .gte('departure_at', new Date().toISOString())
-    .order('departure_at', { ascending: true });
+    .eq('status', 'open')
+    .gt('seats_available', 0)
+    .gte('departure_at', new Date().toISOString());
 
+  if (filters.origin?.trim()) query = query.ilike('origin', `%${filters.origin.trim()}%`);
+  if (filters.destination?.trim()) query = query.ilike('destination', `%${filters.destination.trim()}%`);
+  if (filters.travelDate) {
+    const start = new Date(`${filters.travelDate}T00:00:00`);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    query = query.gte('departure_at', start.toISOString()).lt('departure_at', end.toISOString());
+  }
+
+  const { data, error } = await query.order('departure_at', { ascending: true });
   if (error) throw error;
   return (data ?? []) as unknown as TransportTrip[];
+};
+
+export const getVerifiedTransportProviders = async (): Promise<TransportProvider[]> => {
+  const { data, error } = await supabase
+    .from('transport_providers')
+    .select('user_id, provider_type, display_name, status, payment_methods, verified_at, created_at, vehicles:transport_vehicles(*)')
+    .eq('status', 'verified')
+    .order('display_name');
+  if (error) throw error;
+  return (data ?? []) as unknown as TransportProvider[];
 };
 
 export const getTransportTrip = async (tripId: string): Promise<TransportTrip> => {
@@ -129,7 +219,6 @@ export const getTransportTrip = async (tripId: string): Promise<TransportTrip> =
     .select(TRIP_SELECT)
     .eq('id', tripId)
     .single();
-
   if (error) throw error;
   return data as unknown as TransportTrip;
 };
@@ -137,14 +226,9 @@ export const getTransportTrip = async (tripId: string): Promise<TransportTrip> =
 export const getTransportProvider = async (userId: string): Promise<TransportProvider | null> => {
   const { data, error } = await supabase
     .from('transport_providers')
-    .select(`
-      *,
-      verification:transport_provider_verifications(*),
-      vehicles:transport_vehicles(*)
-    `)
+    .select(`*, verification:transport_provider_verifications(*), vehicles:transport_vehicles(*)`)
     .eq('user_id', userId)
     .maybeSingle();
-
   if (error) throw error;
   return (data as unknown as TransportProvider) ?? null;
 };
@@ -163,7 +247,6 @@ export const submitTransportProviderApplication = async (
     p_registration_number: input.registrationNumber,
     p_vehicle_capacity: input.vehicleCapacity,
   });
-
   if (error) throw error;
   return data as string;
 };
@@ -175,6 +258,7 @@ export const createTransportTrip = async (params: {
   destination: string;
   pickupArea: string;
   departureAt: string;
+  arrivalAt: string;
   pricePerSeat: number;
   seatsTotal: number;
   notes?: string;
@@ -188,6 +272,7 @@ export const createTransportTrip = async (params: {
       destination: params.destination.trim(),
       pickup_area: params.pickupArea.trim(),
       departure_at: params.departureAt,
+      arrival_at: params.arrivalAt,
       price_per_seat: params.pricePerSeat,
       seats_total: params.seatsTotal,
       seats_available: params.seatsTotal,
@@ -196,7 +281,6 @@ export const createTransportTrip = async (params: {
     })
     .select(TRIP_SELECT)
     .single();
-
   if (error) throw error;
   return data as unknown as TransportTrip;
 };
@@ -207,66 +291,91 @@ export const getProviderTransportTrips = async (providerId: string): Promise<Tra
     .select(TRIP_SELECT)
     .eq('provider_id', providerId)
     .order('departure_at', { ascending: false });
-
   if (error) throw error;
   return (data ?? []) as unknown as TransportTrip[];
 };
 
 export const cancelTransportTrip = async (tripId: string): Promise<void> => {
-  const { error } = await supabase
-    .from('transport_trips')
-    .update({ status: 'cancelled' })
-    .eq('id', tripId);
+  const { error } = await supabase.rpc('cancel_transport_trip', { p_trip_id: tripId });
   if (error) throw error;
 };
 
-export const requestTransportBooking = async (params: {
-  trip: TransportTrip;
-  studentId: string;
-  seatsRequested: number;
-  pickupNote?: string;
+export const getTransportSeatMap = async (tripId: string): Promise<TransportBookingSeat[]> => {
+  const { data, error } = await supabase.rpc('get_transport_seat_map', { p_trip_id: tripId });
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((seat) => ({
+    seat_number: Number(seat.seat_number),
+    status: seat.seat_status,
+    hold_expires_at: seat.hold_expires_at,
+  }));
+};
+
+export const holdTransportSeats = async (params: {
+  tripId: string;
+  seatNumbers: number[];
+  passengerName: string;
+  studentNumber: string;
+  paymentMethod: TransportPaymentMethod;
 }): Promise<TransportBooking> => {
+  const { data, error } = await supabase.rpc('hold_transport_seats', {
+    p_trip_id: params.tripId,
+    p_seat_numbers: params.seatNumbers,
+    p_passenger_name: params.passengerName.trim(),
+    p_student_number: params.studentNumber.trim(),
+    p_payment_method: params.paymentMethod,
+  });
+  if (error) throw error;
+  return data as TransportBooking;
+};
+
+const invokeTransportPayment = async (body: Record<string, unknown>): Promise<TransportPaymentResult> => {
+  const { data, error } = await supabase.functions.invoke('bila-payments', { body });
+  if (error) {
+    const response = (error as any)?.context;
+    try {
+      const detail = typeof response?.json === 'function' ? await response.json() : null;
+      if (detail?.error) throw new Error(detail.error);
+    } catch (parsed: any) {
+      if (parsed?.message) throw parsed;
+    }
+    throw new Error(response?.status === 404
+      ? 'The transport payment service has not been deployed yet.'
+      : error.message || 'Could not contact the payment service.');
+  }
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return data as TransportPaymentResult;
+};
+
+export const initiateTransportPayment = async (params: {
+  bookingId: string;
+  msisdn: string;
+  network: TransportPaymentMethod;
+}): Promise<TransportPaymentResult> => invokeTransportPayment({
+  action: 'initiate_transport',
+  booking_id: params.bookingId,
+  msisdn: params.msisdn,
+  network: params.network,
+});
+
+export const verifyTransportPayment = async (bookingId: string): Promise<TransportPaymentResult> =>
+  invokeTransportPayment({ action: 'verify_transport', booking_id: bookingId });
+
+export const getTransportBooking = async (bookingId: string): Promise<TransportBooking> => {
   const { data, error } = await supabase
     .from('transport_bookings')
-    .insert({
-      trip_id: params.trip.id,
-      student_id: params.studentId,
-      seats_requested: params.seatsRequested,
-      pickup_note: params.pickupNote?.trim() || null,
-      status: 'pending',
-    })
-    .select()
+    .select(BOOKING_SELECT)
+    .eq('id', bookingId)
     .single();
-
   if (error) throw error;
-
-  void supabase.rpc('create_notification', {
-    p_user_id: params.trip.provider_id,
-    p_type: 'booking',
-    p_title: 'New transport request',
-    p_message: `${params.seatsRequested} seat${params.seatsRequested === 1 ? '' : 's'} requested for ${params.trip.origin} to ${params.trip.destination}.`,
-    p_data: { module: 'transport', audience: 'provider', booking_id: data.id, trip_id: params.trip.id },
-  });
-
-  return data as TransportBooking;
+  return data as unknown as TransportBooking;
 };
 
 export const getMyTransportBookings = async (studentId: string): Promise<TransportBooking[]> => {
   const { data, error } = await supabase
     .from('transport_bookings')
-    .select(`
-      *,
-      trip:transport_trips!transport_bookings_trip_id_fkey(
-        *,
-        provider:transport_providers!transport_trips_provider_id_fkey(
-          user_id, display_name, provider_type, status
-        ),
-        vehicle:transport_vehicles!transport_trips_vehicle_id_fkey(*)
-      )
-    `)
+    .select(BOOKING_SELECT)
     .eq('student_id', studentId)
     .order('created_at', { ascending: false });
-
   if (error) throw error;
   return (data ?? []) as unknown as TransportBooking[];
 };
@@ -279,35 +388,34 @@ export const getBookingsForProvider = async (providerId: string): Promise<Transp
     .from('transport_bookings')
     .select(`
       *,
+      seats:transport_booking_seats(*),
       student:users!transport_bookings_student_id_fkey(full_name, phone, university, avatar_url),
       trip:transport_trips!transport_bookings_trip_id_fkey(*)
     `)
     .in('trip_id', trips.map((trip) => trip.id))
     .order('created_at', { ascending: false });
-
   if (error) throw error;
   return (data ?? []) as unknown as TransportBooking[];
 };
 
+export const cancelTransportBooking = async (bookingId: string): Promise<void> => {
+  const { error } = await supabase.rpc('cancel_transport_booking', { p_booking_id: bookingId });
+  if (error) throw error;
+};
+
+export const confirmTransportBoarding = async (bookingId: string): Promise<string> => {
+  const { data, error } = await supabase.rpc('confirm_transport_boarding', { p_booking_id: bookingId });
+  if (error) throw error;
+  return data as string;
+};
+
+// Kept for staff tools handling bookings created before the ticket migration.
 export const updateTransportBookingStatus = async (
   booking: TransportBooking,
   status: TransportBookingStatus
 ): Promise<void> => {
-  const { error } = await supabase
-    .from('transport_bookings')
-    .update({ status })
-    .eq('id', booking.id);
-  if (error) throw error;
-
-  if (status === 'confirmed' || status === 'declined' || status === 'cancelled') {
-    void supabase.rpc('create_notification', {
-      p_user_id: booking.student_id,
-      p_type: 'booking',
-      p_title: `Transport request ${status}`,
-      p_message: `Your transport booking has been ${status}.`,
-      p_data: { module: 'transport', audience: 'student', booking_id: booking.id, trip_id: booking.trip_id },
-    });
-  }
+  if (status === 'cancelled') return cancelTransportBooking(booking.id);
+  throw new Error('Booking status now changes automatically after verified payment.');
 };
 
 export const getPendingTransportProviders = async (): Promise<TransportProvider[]> => {
@@ -321,7 +429,6 @@ export const getPendingTransportProviders = async (): Promise<TransportProvider[
     `)
     .in('status', ['pending', 'verified', 'rejected', 'suspended'])
     .order('created_at', { ascending: false });
-
   if (error) throw error;
   return (data ?? []) as unknown as TransportProvider[];
 };
@@ -342,7 +449,6 @@ export const reviewTransportProvider = async (params: {
       verified_at: verified ? new Date().toISOString() : null,
     })
     .eq('user_id', params.providerId);
-
   if (error) throw error;
 
   void supabase.rpc('create_notification', {

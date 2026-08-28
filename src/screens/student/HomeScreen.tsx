@@ -503,7 +503,7 @@ export const HomeScreen = ({ navigation }: any) => {
               </View>
               <View style={styles.transportCtaCopy}>
                 <Text style={styles.transportCtaTitle}>Student Transport</Text>
-                <Text style={styles.transportCtaSubtitle}>Find a verified ride or offer transport</Text>
+                <Text style={styles.transportCtaSubtitle}>Search verified buses, choose a seat and book</Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={colors.white} />
             </LinearGradient>

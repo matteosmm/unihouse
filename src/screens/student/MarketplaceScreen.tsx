@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,10 @@ import {
   TouchableOpacity,
   RefreshControl,
   TextInput,
-  Image,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -25,36 +23,88 @@ import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { LoadingState } from '../../components/LoadingState';
 import { NativeFeedAd } from '../../components/NativeFeedAd';
 import { maybeShowInterstitialAtTransition } from '../../services/interstitialAdService';
-import { colors, typography, spacing, gradients, borderRadius, shadows } from '../../theme';
-import { sanitizeSearchTerm, sanitizeId, escapeHtml } from '../../utils/security';
-import { useTabBarClearance, useFabOffset } from '../../hooks/useTabBarClearance';
+import { colors, typography, spacing, borderRadius } from '../../theme';
+import { sanitizeSearchTerm } from '../../utils/security';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = (SCREEN_WIDTH - spacing.lg * 2 - spacing.md) / 2;
 type MarketplaceFeedItem = MarketplaceItem | { __nativeAdId: string };
+type CategoryId = MarketplaceItem['category'] | null;
+
+const CATEGORIES: Array<{
+  id: CategoryId;
+  name: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}> = [
+  { id: null, name: 'All', icon: 'storefront-outline' },
+  { id: 'electronics', name: 'Electronics', icon: 'phone-portrait-outline' },
+  { id: 'books', name: 'Books', icon: 'book-outline' },
+  { id: 'furniture', name: 'Furniture', icon: 'bed-outline' },
+  { id: 'clothing', name: 'Clothing', icon: 'shirt-outline' },
+  { id: 'other', name: 'Other', icon: 'grid-outline' },
+];
+
+const formatPrice = (price: number) => {
+  const value = Number(price) || 0;
+  return `K${value.toLocaleString(undefined, {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
+const formatCondition = (condition?: string | null) => {
+  if (!condition) return 'Used';
+  return condition
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+};
+
+const formatRelativeTime = (createdAt: string) => {
+  const age = Math.max(0, Date.now() - new Date(createdAt).getTime());
+  const minutes = Math.floor(age / 60000);
+
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+
+  const weeks = Math.floor(days / 7);
+  return weeks < 5 ? `${weeks}w` : new Date(createdAt).toLocaleDateString();
+};
 
 export const MarketplaceScreen = ({ navigation }: any) => {
   const tabBarClearance = useTabBarClearance();
-  // A flat bottom of 24 put the add button underneath the floating tab bar.
-  // This clears the bar and the device's gesture inset on every screen size.
-  const fabBottom = useFabOffset();
+  const { width: screenWidth } = useWindowDimensions();
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const latestRequest = useRef(0);
+
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<string | null>(null);
+  const [filter, setFilter] = useState<CategoryId>(null);
   const [canUpload, setCanUpload] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Single card background color
-  const cardBackground = colors.primaryMuted;
+  const horizontalPadding = 12;
+  const gridGap = 10;
+  const cardWidth = Math.max(150, (screenWidth - horizontalPadding * 2 - gridGap) / 2);
 
   const openMarketplaceDetail = async (itemId: string) => {
     await maybeShowInterstitialAtTransition('marketplace');
     navigation.navigate('MarketplaceDetail', { itemId });
+  };
+
+  const openSellFlow = () => {
+    navigation.navigate(canUpload ? 'AddMarketplaceItem' : 'RequestMarketplaceAccess');
   };
 
   const feedItems = useMemo<MarketplaceFeedItem[]>(() => {
@@ -83,175 +133,192 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   }, [items, viewMode]);
 
   useEffect(() => {
-    fetchItems();
-    checkUploadPermission();
-  }, [filter, searchQuery]);
+    const timer = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-  const checkUploadPermission = async () => {
+  const checkUploadPermission = useCallback(async () => {
     if (!user?.id) return;
+
     try {
-      // Goes through the subscription service rather than reading the flag
-      // directly: it sweeps lapsed weekly subscriptions first, so someone whose
-      // K5 ran out loses the upload button here rather than finding out when
-      // the insert is rejected.
       const access = await getMarketplaceAccess(user.id);
       setCanUpload(access.canUpload);
     } catch (error) {
-      console.error('Error checking permission:', error);
+      console.error('Error checking marketplace permission:', error);
     }
-  };
+  }, [user?.id]);
 
-  const fetchItems = async () => {
-    try {
-      let query = supabase
-        .from('marketplace_items')
-        .select('*')
-        .eq('sold', false)
-        .eq('pending_approval', false)
-        .order('created_at', { ascending: false })
-        .limit(100); // Limit results to prevent abuse
+  const fetchItems = useCallback(
+    async (preserveContent = false) => {
+      const requestId = ++latestRequest.current;
 
-      // Validate category filter against allowed values
-      const validCategories = ['electronics', 'books', 'furniture', 'clothing', 'headphones', 'other'];
-      if (filter && validCategories.includes(filter)) {
-        query = query.eq('category', filter);
+      if (!preserveContent) setLoading(true);
+      setErrorMessage(null);
+
+      try {
+        let query = supabase
+          .from('marketplace_items')
+          .select(
+            `
+              *,
+              seller:users!marketplace_items_seller_id_fkey (
+                id,
+                full_name,
+                university,
+                avatar_url,
+                average_rating,
+                total_ratings,
+                created_at
+              )
+            `
+          )
+          .eq('sold', false)
+          .eq('pending_approval', false)
+          .order('created_at', { ascending: false })
+          .limit(100);
+
+        if (filter) query = query.eq('category', filter);
+
+        const sanitizedSearch = sanitizeSearchTerm(debouncedSearchQuery).replace(/[(),]/g, ' ');
+        if (sanitizedSearch) {
+          query = query.or(
+            `title.ilike.%${sanitizedSearch}%,description.ilike.%${sanitizedSearch}%`
+          );
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+
+        if (requestId === latestRequest.current) {
+          setItems((data || []) as MarketplaceItem[]);
+        }
+      } catch (error) {
+        console.error('Error fetching marketplace items:', error);
+        if (requestId === latestRequest.current) {
+          setErrorMessage('Marketplace could not refresh. Check your connection and try again.');
+        }
+      } finally {
+        if (requestId === latestRequest.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
+    },
+    [debouncedSearchQuery, filter]
+  );
 
-      // Sanitize search query to prevent injection
-      const sanitizedSearch = sanitizeSearchTerm(searchQuery);
-      if (sanitizedSearch) {
-        query = query.ilike('title', `%${sanitizedSearch}%`);
-      }
+  useEffect(() => {
+    void fetchItems();
+  }, [fetchItems]);
 
-      const { data, error } = await query;
-
-      if (error) throw error;
-      setItems(data || []);
-    } catch (error) {
-      console.error('Error fetching marketplace items:', error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  useEffect(() => {
+    void checkUploadPermission();
+  }, [checkUploadPermission]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchItems();
+    void Promise.all([fetchItems(true), checkUploadPermission()]);
   };
 
-  const categories = [
-    { id: null, name: 'All', icon: 'apps' },
-    { id: 'electronics', name: 'Electronics', icon: 'phone-portrait' },
-    { id: 'books', name: 'Books', icon: 'book' },
-    { id: 'furniture', name: 'Furniture', icon: 'bed' },
-    { id: 'clothing', name: 'Clothing', icon: 'shirt' },
-    { id: 'headphones', name: 'Headphones', icon: 'headset' },
-    { id: 'other', name: 'Other', icon: 'ellipsis-horizontal' },
-  ];
-
-  // Check if item is new (created within last 7 days)
-  const isNewItem = (createdAt: string) => {
-    const itemDate = new Date(createdAt);
-    const now = new Date();
-    const diffTime = Math.abs(now.getTime() - itemDate.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays <= 7;
-  };
-
-  // Render product card for GRID view
-  const renderProductCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
-    const isNew = isNewItem(item.created_at);
-    // Resolved once; RemoteImage draws its own placeholder when it is null,
-    // so there is no third-party round trip for the no-image case.
+  const renderProductCard = ({ item }: { item: MarketplaceItem }) => {
     const imageUri = firstImage(item.images, 'marketplace');
+    const location = item.location || item.seller?.university || 'Campus marketplace';
+    const imageCount = item.images?.length || 0;
+    const isNew = Date.now() - new Date(item.created_at).getTime() <= 3 * 24 * 60 * 60 * 1000;
 
     return (
       <TouchableOpacity
-        style={[styles.productCard, { backgroundColor: theme.card }]}
+        style={[styles.productCard, { width: cardWidth }]}
         onPress={() => openMarketplaceDetail(item.id)}
-        activeOpacity={0.9}
+        activeOpacity={0.88}
       >
-        {/* Image Container with colored background */}
-        <View style={[styles.productImageContainer, { backgroundColor: cardBackground }]}>
-          {isNew && (
-            <View style={styles.newBadge}>
-              <Text style={styles.newBadgeText}>NEW</Text>
-            </View>
-          )}
+        <View
+          style={[
+            styles.productImageContainer,
+            { backgroundColor: isDarkMode ? theme.card : '#EDF1F0' },
+          ]}
+        >
           <RemoteImage
             uri={imageUri}
             style={styles.productImage}
             resizeMode="cover"
             fallbackIcon="cube-outline"
           />
-          {item.sold && (
-            <View style={styles.soldOverlay}>
-              <Text style={styles.soldText}>SOLD</Text>
+
+          {isNew && (
+            <View style={styles.newBadge}>
+              <Text style={styles.newBadgeText}>JUST LISTED</Text>
+            </View>
+          )}
+
+          {imageCount > 1 && (
+            <View style={styles.imageCountBadge}>
+              <Ionicons name="images" size={12} color={colors.white} />
+              <Text style={styles.imageCountText}>{imageCount}</Text>
             </View>
           )}
         </View>
 
-        {/* Product Info */}
         <View style={styles.productInfo}>
-          <Text style={[styles.productTitle, { color: theme.text }]} numberOfLines={1}>
+          <Text selectable style={[styles.productPrice, { color: theme.text }]}>
+            {formatPrice(item.price)}
+          </Text>
+          <Text
+            selectable
+            style={[styles.productTitle, { color: theme.text }]}
+            numberOfLines={2}
+          >
             {item.title}
           </Text>
-          <Text style={[styles.productDescription, { color: theme.textSecondary }]} numberOfLines={1}>
-            {item.description || 'No description'}
+          <Text style={[styles.productMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+            {location} · {formatRelativeTime(item.created_at)}
           </Text>
-          <Text style={styles.productPrice}>K{item.price.toLocaleString()}</Text>
+          <Text style={[styles.productCondition, { color: theme.textSecondary }]} numberOfLines={1}>
+            {formatCondition(item.condition)}
+            {item.negotiable ? ' · Negotiable' : ''}
+          </Text>
         </View>
       </TouchableOpacity>
     );
   };
 
-  // Render product card for LIST view
-  const renderProductListCard = ({ item, index }: { item: MarketplaceItem; index: number }) => {
-    const isNew = isNewItem(item.created_at);
-    // Resolved once; RemoteImage draws its own placeholder when it is null,
-    // so there is no third-party round trip for the no-image case.
+  const renderProductListCard = ({ item }: { item: MarketplaceItem }) => {
     const imageUri = firstImage(item.images, 'marketplace');
+    const location = item.location || item.seller?.university || 'Campus marketplace';
 
     return (
       <TouchableOpacity
-        style={[styles.productCardList, { backgroundColor: theme.card }]}
+        style={[styles.productCardList, { borderBottomColor: theme.divider }]}
         onPress={() => openMarketplaceDetail(item.id)}
-        activeOpacity={0.9}
+        activeOpacity={0.88}
       >
-        {/* Image Container with colored background */}
-        <View style={[styles.productImageContainerList, { backgroundColor: cardBackground }]}>
-          {isNew && (
-            <View style={styles.newBadge}>
-              <Text style={styles.newBadgeText}>NEW</Text>
-            </View>
-          )}
-          <RemoteImage
-            uri={imageUri}
-            style={styles.productImageList}
-            resizeMode="cover"
-            fallbackIcon="cube-outline"
-          />
-          {item.sold && (
-            <View style={styles.soldOverlay}>
-              <Text style={styles.soldText}>SOLD</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Product Info */}
+        <RemoteImage
+          uri={imageUri}
+          style={styles.productImageList}
+          resizeMode="cover"
+          fallbackIcon="cube-outline"
+        />
         <View style={styles.productInfoList}>
-          <Text style={[styles.productTitle, { color: theme.text }]} numberOfLines={1}>
+          <Text selectable style={[styles.listPrice, { color: theme.text }]}>
+            {formatPrice(item.price)}
+          </Text>
+          <Text selectable style={[styles.listTitle, { color: theme.text }]} numberOfLines={2}>
             {item.title}
           </Text>
-          <Text style={[styles.productDescriptionList, { color: theme.textSecondary }]} numberOfLines={2}>
-            {item.description || 'No description'}
+          <Text style={[styles.listMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+            {location} · {formatRelativeTime(item.created_at)}
           </Text>
-          <View style={styles.productBottomRow}>
-            <Text style={styles.productPrice}>K{item.price.toLocaleString()}</Text>
-            <View style={[styles.conditionBadge, { backgroundColor: colors.primaryMuted }]}>
-              <Text style={[styles.conditionText, { color: colors.primary }]}>{item.condition}</Text>
+          <View style={styles.listBadgeRow}>
+            <View style={[styles.softBadge, { backgroundColor: theme.highlightColor }]}>
+              <Text style={[styles.softBadgeText, { color: theme.linkColor }]}>
+                {formatCondition(item.condition)}
+              </Text>
             </View>
+            {item.delivery_available && (
+              <View style={[styles.softBadge, { backgroundColor: theme.highlightColor }]}>
+                <Text style={[styles.softBadgeText, { color: theme.linkColor }]}>Delivery</Text>
+              </View>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -259,42 +326,96 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#FFFFFF' }]}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      
-      {/* Search Bar */}
-      <View style={[styles.searchSection, { paddingTop: insets.top + spacing.md }]}>
-        <View style={[styles.searchBar, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted }]}>
-          <Ionicons name="search" size={20} color={isDarkMode ? theme.textSecondary : colors.primary} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search ....."
-            placeholderTextColor={isDarkMode ? theme.placeholderText : colors.gray}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+
+      <FlatList
+        ListHeaderComponent={
+          <>
+            <View
+              style={[
+                styles.topSection,
+                {
+                  paddingTop: insets.top + spacing.sm,
+                  backgroundColor: theme.background,
+                  borderBottomColor: theme.divider,
+                },
+              ]}
+            >
+        <View style={styles.titleRow}>
+          <View style={styles.titleCopy}>
+            <Text selectable style={[styles.pageTitle, { color: theme.text }]}>Marketplace</Text>
+            <View style={styles.locationRow}>
+              <Ionicons name="location" size={14} color={colors.primary} />
+              <Text style={[styles.locationText, { color: theme.textSecondary }]} numberOfLines={1}>
+                {user?.university ? `Near ${user.university}` : 'Student marketplace'}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            accessibilityLabel={viewMode === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+            style={[styles.headerIconButton, { backgroundColor: theme.buttonBackground }]}
+            onPress={() => setViewMode((current) => (current === 'grid' ? 'list' : 'grid'))}
+          >
+            <Ionicons
+              name={viewMode === 'grid' ? 'list-outline' : 'grid-outline'}
+              size={22}
+              color={theme.iconColor}
+            />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity 
-          style={[styles.filterButton, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted }]}
-          onPress={() => navigation.navigate('Search')}
-        >
-          <Ionicons name="options-outline" size={20} color={isDarkMode ? theme.text : colors.primary} />
-        </TouchableOpacity>
-      </View>
 
-      {/* Categories Header */}
-      <View style={styles.categoriesHeader}>
-        <Text style={[styles.categoriesTitle, { color: theme.text }]}>Categories</Text>
-        <TouchableOpacity onPress={() => {}}>
-          <Text style={styles.viewAllText}>View All</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.searchSection}>
+          <View style={[styles.searchBar, { backgroundColor: theme.inputBackground }]}>
+            <Ionicons name="search" size={20} color={theme.iconColorSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="Search Marketplace"
+              placeholderTextColor={theme.placeholderText}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity
+                accessibilityLabel="Clear marketplace search"
+                onPress={() => setSearchQuery('')}
+                style={styles.clearSearchButton}
+              >
+                <Ionicons name="close-circle" size={20} color={theme.iconColorSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            style={[styles.filterButton, { backgroundColor: theme.buttonBackground }]}
+            onPress={() => navigation.navigate('Search')}
+          >
+            <Ionicons name="options" size={21} color={theme.iconColor} />
+          </TouchableOpacity>
+        </View>
 
-      {/* Category Pills */}
-      <View style={styles.categoryRow}>
+        <View style={styles.quickActions}>
+          <TouchableOpacity
+            style={[styles.quickActionButton, { backgroundColor: colors.primary }]}
+            onPress={openSellFlow}
+          >
+            <Ionicons name="add-circle" size={20} color={colors.white} />
+            <Text style={styles.quickActionPrimaryText}>Sell</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.quickActionButton, { backgroundColor: theme.buttonBackground }]}
+            onPress={() => navigation.navigate('Chats')}
+          >
+            <Ionicons name="chatbubbles" size={20} color={theme.iconColor} />
+            <Text style={[styles.quickActionText, { color: theme.text }]}>Inbox</Text>
+          </TouchableOpacity>
+        </View>
+
         <FlatList
           horizontal
-          data={categories}
+          data={CATEGORIES}
           renderItem={({ item }) => {
             const isActive = filter === item.id;
             return (
@@ -302,20 +423,21 @@ export const MarketplaceScreen = ({ navigation }: any) => {
                 style={[
                   styles.categoryPill,
                   {
-                    backgroundColor: isActive 
-                      ? colors.primary 
-                      : (isDarkMode ? theme.card : '#F5F5F5'),
+                    backgroundColor: isActive ? colors.primaryMuted : theme.buttonBackground,
+                    borderColor: isActive ? colors.primary : 'transparent',
                   },
                 ]}
                 onPress={() => setFilter(item.id)}
               >
+                <Ionicons
+                  name={item.icon}
+                  size={17}
+                  color={isActive ? colors.primary : theme.iconColorSecondary}
+                />
                 <Text
                   style={[
                     styles.categoryPillText,
-                    {
-                      color: isActive ? colors.white : theme.text,
-                      fontWeight: isActive ? '600' : '500',
-                    },
+                    { color: isActive ? colors.primary : theme.text },
                   ]}
                 >
                   {item.name}
@@ -326,38 +448,50 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           keyExtractor={(item) => item.id || 'all'}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryList}
+          keyboardShouldPersistTaps="handled"
         />
-        
-        {/* Grid Toggle */}
-        <TouchableOpacity
-          style={[styles.gridToggle, { backgroundColor: isDarkMode ? theme.card : '#F5F5F5' }]}
-          onPress={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
-        >
-          <Ionicons
-            name={viewMode === 'grid' ? 'grid-outline' : 'list-outline'}
-            size={18}
-            color={theme.textSecondary}
-          />
-        </TouchableOpacity>
-      </View>
 
-      {!canUpload && (
-        <TouchableOpacity 
-          style={styles.requestAccessBanner}
-          onPress={() => navigation.navigate('RequestMarketplaceAccess')}
-        >
-          <LinearGradient colors={gradients.secondary} style={styles.bannerGradient}>
-            <Ionicons name="lock-closed" size={18} color={colors.white} />
-            <Text style={styles.bannerText}>Sell your items — K5 a week</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.white} />
-          </LinearGradient>
-        </TouchableOpacity>
-      )}
+        {!canUpload && (
+          <TouchableOpacity
+            style={[styles.requestAccessBanner, { backgroundColor: theme.highlightColor }]}
+            onPress={() => navigation.navigate('RequestMarketplaceAccess')}
+          >
+            <View style={styles.accessIcon}>
+              <Ionicons name="storefront" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.accessCopy}>
+              <Text style={[styles.accessTitle, { color: theme.text }]}>Start selling on UniHouse</Text>
+              <Text style={[styles.accessSubtitle, { color: theme.textSecondary }]}>Post student essentials for K5 a week</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.iconColorSecondary} />
+          </TouchableOpacity>
+        )}
 
-      {/* Product Grid/List */}
-      <FlatList
+        <View style={styles.resultsHeader}>
+          <Text selectable style={[styles.resultsTitle, { color: theme.text }]}>Today's picks</Text>
+          <Text style={[styles.resultsCount, { color: theme.textSecondary }]}>
+            {loading ? 'Loading' : `${items.length} item${items.length === 1 ? '' : 's'}`}
+          </Text>
+        </View>
+            </View>
+
+            {errorMessage && (
+              <TouchableOpacity
+                style={[
+                  styles.errorBanner,
+                  { backgroundColor: isDarkMode ? '#3A171B' : '#FEF2F2' },
+                ]}
+                onPress={() => void fetchItems()}
+              >
+                <Ionicons name="cloud-offline-outline" size={20} color={colors.error} />
+                <Text style={[styles.errorText, { color: theme.text }]}>{errorMessage}</Text>
+                <Text style={styles.retryText}>Retry</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        }
         data={feedItems}
-        renderItem={({ item, index }) => {
+        renderItem={({ item }) => {
           if ('__nativeAdId' in item) {
             return (
               <View style={styles.nativeAdContainer}>
@@ -367,332 +501,323 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           }
 
           return viewMode === 'grid'
-            ? renderProductCard({ item, index })
-            : renderProductListCard({ item, index });
+            ? renderProductCard({ item })
+            : renderProductListCard({ item });
         }}
         keyExtractor={(item) => ('__nativeAdId' in item ? item.__nativeAdId : item.id)}
-        key={viewMode} // Force re-render when view mode changes
+        key={viewMode}
         numColumns={viewMode === 'grid' ? 2 : 1}
         columnWrapperStyle={viewMode === 'grid' ? styles.productRow : undefined}
-        contentContainerStyle={[styles.productList, { paddingBottom: tabBarClearance }]}
+        contentContainerStyle={[
+          styles.productList,
+          viewMode === 'grid' ? styles.productGrid : styles.productListMode,
+          { paddingBottom: tabBarClearance },
+        ]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
         }
         ListEmptyComponent={
-          // Placeholders while the first fetch runs, then the empty message.
-          // Returning null during loading left a blank screen that was
-          // indistinguishable from "nothing here" - the user could not tell
-          // whether to wait or to leave.
           loading ? (
             <LoadingState shape={viewMode === 'grid' ? 'grid' : 'list'} count={6} />
           ) : (
             <View style={styles.emptyState}>
-              <Ionicons name="cart-outline" size={64} color={theme.textSecondary} />
-              <Text style={[styles.emptyText, { color: theme.text }]}>No items available</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>
-                Check back later for new listings
-              </Text>
+              <View style={[styles.emptyIcon, { backgroundColor: theme.buttonBackground }]}>
+                <Ionicons name="search-outline" size={34} color={theme.iconColorSecondary} />
+              </View>
+              <Text selectable style={[styles.emptyText, { color: theme.text }]}>No matching items</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Try another search or category, or pull down to refresh.</Text>
+              {(filter || searchQuery) && (
+                <TouchableOpacity
+                  style={[styles.resetButton, { backgroundColor: colors.primaryMuted }]}
+                  onPress={() => {
+                    setFilter(null);
+                    setSearchQuery('');
+                  }}
+                >
+                  <Text style={styles.resetButtonText}>Show all items</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )
         }
         ListFooterComponent={
-          <View style={styles.adBannerContainer}>
-            <AdBanner showLabel={false} />
-          </View>
+          items.length > 0 ? (
+            <View style={styles.adBannerContainer}>
+              <AdBanner showLabel={false} />
+            </View>
+          ) : null
         }
       />
-
-      {/* Floating Add Button */}
-      <TouchableOpacity
-        style={[styles.floatingAddButton, { bottom: fabBottom }]}
-        onPress={() => {
-          if (canUpload) {
-            navigation.navigate('AddMarketplaceItem');
-          } else {
-            navigation.navigate('RequestMarketplaceAccess');
-          }
-        }}
-      >
-        <LinearGradient colors={gradients.primary} style={styles.floatingAddGradient}>
-          <Ionicons name="add" size={28} color={colors.white} />
-        </LinearGradient>
-      </TouchableOpacity>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
+  container: { flex: 1 },
+  topSection: { borderBottomWidth: StyleSheet.hairlineWidth },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
   },
-  adBannerContainer: {
-    marginHorizontal: spacing.md,
-    marginBottom: spacing['3xl'],
+  titleCopy: { flex: 1 },
+  pageTitle: {
+    fontSize: typography['3xl'],
+    fontWeight: typography.bold,
+    letterSpacing: -0.7,
   },
-  nativeAdContainer: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: 2,
   },
-  // Search Section
+  locationText: { flex: 1, fontSize: typography.sm },
+  headerIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   searchSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
   },
   searchBar: {
     flex: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
+    borderRadius: borderRadius.full,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.xl,
     gap: spacing.sm,
   },
   searchInput: {
     flex: 1,
     fontSize: typography.base,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm,
   },
+  clearSearchButton: { padding: spacing.xs },
   filterButton: {
     width: 44,
     height: 44,
-    borderRadius: borderRadius.lg,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Categories Section
-  categoriesHeader: {
+  quickActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  quickActionButton: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: borderRadius.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
-  categoriesTitle: {
-    fontSize: typography.lg,
-    fontWeight: typography.bold,
-    color: colors.black,
-  },
-  viewAllText: {
+  quickActionPrimaryText: {
+    color: colors.white,
     fontSize: typography.sm,
-    color: colors.gray,
+    fontWeight: typography.bold,
   },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
+  quickActionText: { fontSize: typography.sm, fontWeight: typography.bold },
   categoryList: {
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
   },
   categoryPill: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 13,
     borderRadius: borderRadius.full,
-    marginRight: spacing.sm,
+    borderWidth: 1,
+    gap: 6,
   },
-  categoryPillActive: {
-    backgroundColor: colors.primary,
+  categoryPillText: { fontSize: typography.sm, fontWeight: typography.semibold },
+  requestAccessBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: borderRadius.md,
   },
-  categoryPillText: {
-    fontSize: typography.sm,
-    fontWeight: typography.medium,
-  },
-  categoryPillTextActive: {
-    color: colors.white,
-    fontWeight: typography.semibold,
-  },
-  gridToggle: {
+  accessIcon: {
     width: 36,
     height: 36,
-    borderRadius: borderRadius.md,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: spacing.lg,
-  },
-  // Product Grid
-  productList: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 100,
-  },
-  productRow: {
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  productCard: {
-    width: CARD_WIDTH,
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
     backgroundColor: colors.white,
-    ...shadows.card,
   },
+  accessCopy: { flex: 1 },
+  accessTitle: { fontSize: typography.sm, fontWeight: typography.bold },
+  accessSubtitle: { fontSize: typography.xs, marginTop: 1 },
+  resultsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+  },
+  resultsTitle: { fontSize: typography.lg, fontWeight: typography.bold },
+  resultsCount: { fontSize: typography.sm, fontVariant: ['tabular-nums'] },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+  },
+  errorText: { flex: 1, fontSize: typography.sm },
+  retryText: { color: colors.error, fontSize: typography.sm, fontWeight: typography.bold },
+  productList: { flexGrow: 1 },
+  productGrid: { paddingTop: 10 },
+  productListMode: {},
+  productRow: { justifyContent: 'space-between', gap: 10, paddingHorizontal: 12 },
+  productCard: { paddingBottom: spacing.md },
   productImageContainer: {
     width: '100%',
-    height: 140,
-    borderRadius: borderRadius.xl,
+    aspectRatio: 1,
+    borderRadius: borderRadius.md,
     overflow: 'hidden',
     position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  productImage: {
-    width: '100%',
-    height: '100%',
-  },
+  productImage: { width: '100%', height: '100%' },
   newBadge: {
     position: 'absolute',
     top: spacing.sm,
     left: spacing.sm,
-    backgroundColor: colors.accentSoft,
-    paddingHorizontal: spacing.sm,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 7,
     paddingVertical: 4,
-    borderRadius: borderRadius.sm,
-    zIndex: 10,
+    borderRadius: 6,
   },
   newBadgeText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: typography.bold,
     color: colors.primary,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
-  soldOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+  imageCountBadge: {
+    position: 'absolute',
+    right: spacing.sm,
+    bottom: spacing.sm,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(0,0,0,0.62)',
   },
-  soldText: {
-    fontSize: typography.lg,
-    fontWeight: typography.bold,
+  imageCountText: {
     color: colors.white,
-    letterSpacing: 2,
+    fontSize: 10,
+    fontWeight: typography.bold,
+    fontVariant: ['tabular-nums'],
   },
-  productInfo: {
-    padding: spacing.md,
-  },
-  productTitle: {
-    fontSize: typography.base,
-    fontWeight: typography.semibold,
-    color: colors.black,
-    marginBottom: 2,
-  },
-  productDescription: {
-    fontSize: typography.sm,
-    color: colors.gray,
-    marginBottom: spacing.xs,
-  },
+  productInfo: { paddingHorizontal: 2, paddingTop: 7, gap: 2 },
   productPrice: {
     fontSize: typography.base,
     fontWeight: typography.bold,
-    color: colors.black,
+    fontVariant: ['tabular-nums'],
   },
-  // List View Styles
-  productCardList: {
-    width: '100%',
-    flexDirection: 'row',
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.white,
-    marginBottom: spacing.md,
-    ...shadows.card,
-  },
-  productImageContainerList: {
-    width: 120,
-    height: 120,
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productImageList: {
-    width: '100%',
-    height: '100%',
-  },
-  productInfoList: {
-    flex: 1,
-    padding: spacing.md,
-    justifyContent: 'space-between',
-  },
-  productDescriptionList: {
+  productTitle: {
+    minHeight: 36,
     fontSize: typography.sm,
-    color: colors.gray,
-    marginBottom: spacing.sm,
     lineHeight: 18,
+    fontWeight: typography.medium,
   },
-  productBottomRow: {
+  productMeta: { fontSize: typography.xs },
+  productCondition: { fontSize: 11 },
+  productCardList: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    marginHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.md,
   },
-  conditionBadge: {
+  productImageList: { width: 128, height: 128, borderRadius: borderRadius.md },
+  productInfoList: { flex: 1, paddingVertical: 2 },
+  listPrice: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    fontVariant: ['tabular-nums'],
+    marginBottom: 2,
+  },
+  listTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.semibold,
+    lineHeight: 21,
+  },
+  listMeta: { fontSize: typography.sm, marginTop: spacing.xs },
+  listBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  softBadge: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: 4,
     borderRadius: borderRadius.full,
   },
-  conditionText: {
-    fontSize: typography.xs,
-    fontWeight: typography.semibold,
-    textTransform: 'capitalize',
-  },
-  // Empty State
+  softBadgeText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  nativeAdContainer: { marginHorizontal: spacing.md, marginBottom: spacing.md },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing['3xl'],
-    width: '100%',
+    paddingHorizontal: spacing.xl,
   },
-  emptyText: {
-    fontSize: typography.lg,
-    fontWeight: typography.semibold,
-    color: colors.darkGray,
-    marginTop: spacing.md,
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
+  emptyText: { fontSize: typography.lg, fontWeight: typography.bold },
   emptySubtext: {
     fontSize: typography.sm,
-    color: colors.gray,
-    marginTop: spacing.xs,
     textAlign: 'center',
+    lineHeight: 20,
+    marginTop: spacing.xs,
   },
-  // Request Access Banner
-  requestAccessBanner: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    borderRadius: borderRadius.lg,
-    overflow: 'hidden',
-  },
-  bannerGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
+  resetButton: {
+    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
-    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.full,
   },
-  bannerText: {
-    flex: 1,
+  resetButtonText: {
+    color: colors.primary,
     fontSize: typography.sm,
-    fontWeight: typography.semibold,
-    color: colors.white,
+    fontWeight: typography.bold,
   },
-  // Floating Add Button
-  floatingAddButton: {
-    position: 'absolute',
-    // The bottom offset comes from useFabOffset at render time.
-    right: 24,
-    borderRadius: 28,
-    overflow: 'hidden',
-    ...shadows.lg,
-  },
-  floatingAddGradient: {
-    width: 56,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
+  adBannerContainer: {
+    marginTop: spacing.md,
+    marginHorizontal: spacing.xs,
+    marginBottom: spacing['3xl'],
   },
 });

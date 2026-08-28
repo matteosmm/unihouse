@@ -82,14 +82,14 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "owner": "tre3nt",
     "extra": {
       "eas": {
-        "projectId": "b3f77cfd-2068-46fc-aecb-e022c068498d"
+        "projectId": "d9daae3c-74ff-4986-95d6-40ae275bc122"
       }
     },
+    "owner": "al3xander",
     "updates": {
-      "url": "https://u.expo.dev/b3f77cfd-2068-46fc-aecb-e022c068498d"
+      "url": "https://u.expo.dev/d9daae3c-74ff-4986-95d6-40ae275bc122"
     }
   }
 }

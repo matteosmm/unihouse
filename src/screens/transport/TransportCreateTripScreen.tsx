@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { borderRadius, colors, spacing, typography } from '../../theme';
+import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   createTransportTrip,
   getTransportProvider,
@@ -28,6 +29,12 @@ const initialDeparture = () => {
   const value = new Date();
   value.setDate(value.getDate() + 1);
   value.setHours(8, 0, 0, 0);
+  return value;
+};
+
+const initialArrival = () => {
+  const value = initialDeparture();
+  value.setHours(value.getHours() + 2);
   return value;
 };
 
@@ -43,7 +50,8 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   const [seats, setSeats] = useState('1');
   const [notes, setNotes] = useState('');
   const [departure, setDeparture] = useState(initialDeparture);
-  const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
+  const [arrival, setArrival] = useState(initialArrival);
+  const [picker, setPicker] = useState<{ target: 'departure' | 'arrival'; mode: 'date' | 'time' } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,8 +72,10 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const onDateChange = (_event: DateTimePickerEvent, value?: Date) => {
-    if (Platform.OS === 'android') setPickerMode(null);
-    if (value) setDeparture(value);
+    if (Platform.OS === 'android') setPicker(null);
+    if (!value || !picker) return;
+    if (picker.target === 'departure') setDeparture(value);
+    else setArrival(value);
   };
 
   const submit = async () => {
@@ -80,6 +90,10 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
     }
     if (departure.getTime() <= Date.now()) {
       Alert.alert('Invalid departure', 'Choose a future departure date and time.');
+      return;
+    }
+    if (arrival.getTime() <= departure.getTime()) {
+      Alert.alert('Invalid arrival', 'Arrival time must be after the departure time.');
       return;
     }
     if (!Number.isFinite(priceValue) || priceValue < 0) {
@@ -100,11 +114,12 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
         destination,
         pickupArea,
         departureAt: departure.toISOString(),
+        arrivalAt: arrival.toISOString(),
         pricePerSeat: priceValue,
         seatsTotal: seatCount,
         notes,
       });
-      Alert.alert('Trip published', 'Students can now find this trip and request seats.', [
+      Alert.alert('Bus schedule published', 'Students can now find this bus, select a seat and pay for a ticket.', [
         { text: 'View trip', onPress: () => navigation.replace('TransportTripDetail', { tripId: trip.id }) },
       ]);
     } catch (error: any) {
@@ -119,7 +134,16 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <TransportHeader title="Publish a trip" onBack={() => navigation.goBack()} />
       {loading ? <ActivityIndicator size="large" color={colors.primary} style={styles.loader} /> : (
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          <LinearGradient colors={gradients.primary} style={styles.introCard}>
+            <View style={styles.introGlow} />
+            <View style={styles.introIcon}><Ionicons name="map" size={23} color={colors.primary} /></View>
+            <View style={styles.introCopy}>
+              <Text style={styles.introEyebrow}>NEW SCHEDULE</Text>
+              <Text style={styles.introTitle}>Put your next route on the map</Text>
+              <Text style={styles.introBody}>Students will see live times, seats and pricing as soon as you publish.</Text>
+            </View>
+          </LinearGradient>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Vehicle</Text>
           {vehicles.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleRow}>
@@ -142,18 +166,30 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
           <TransportField label="Destination" value={destination} onChangeText={setDestination} placeholder="e.g. Kitwe town centre" />
           <TransportField label="Pickup area" value={pickupArea} onChangeText={setPickupArea} placeholder="A clear public meeting point" />
 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Departure</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Schedule</Text>
+          <Text style={[styles.scheduleLabel, { color: theme.textSecondary }]}>Departure date and time</Text>
           <View style={styles.dateRow}>
-            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPickerMode('date')}>
+            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPicker({ target: 'departure', mode: 'date' })}>
               <Ionicons name="calendar" size={20} color={colors.primary} />
               <Text style={[styles.dateText, { color: theme.text }]}>{departure.toLocaleDateString()}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPickerMode('time')}>
+            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPicker({ target: 'departure', mode: 'time' })}>
               <Ionicons name="time" size={20} color={colors.primary} />
               <Text style={[styles.dateText, { color: theme.text }]}>{departure.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
             </TouchableOpacity>
           </View>
-          {pickerMode && <DateTimePicker value={departure} mode={pickerMode} minimumDate={new Date()} onChange={onDateChange} />}
+          <Text style={[styles.scheduleLabel, { color: theme.textSecondary }]}>Expected arrival date and time</Text>
+          <View style={styles.dateRow}>
+            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPicker({ target: 'arrival', mode: 'date' })}>
+              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <Text style={[styles.dateText, { color: theme.text }]}>{arrival.toLocaleDateString()}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.dateBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => setPicker({ target: 'arrival', mode: 'time' })}>
+              <Ionicons name="time-outline" size={20} color={colors.primary} />
+              <Text style={[styles.dateText, { color: theme.text }]}>{arrival.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            </TouchableOpacity>
+          </View>
+          {picker && <DateTimePicker value={picker.target === 'departure' ? departure : arrival} mode={picker.mode} minimumDate={new Date()} onChange={onDateChange} />}
 
           <View style={styles.row}>
             <View style={styles.half}><TransportField label="Price per seat (K)" value={price} onChangeText={setPrice} placeholder="50" keyboardType="decimal-pad" /></View>
@@ -162,7 +198,15 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
           <TransportField label="Trip notes (optional)" value={notes} onChangeText={setNotes} placeholder="Luggage limits or other useful details" multiline maxLength={1000} />
 
           <TouchableOpacity style={[styles.publishBtn, (!vehicles.length || submitting) && styles.disabled]} onPress={submit} disabled={!vehicles.length || submitting}>
-            {submitting ? <ActivityIndicator color={colors.white} /> : <Text style={styles.publishText}>Publish trip</Text>}
+            <LinearGradient colors={gradients.sunrise} style={styles.publishGradient}>
+              {submitting ? <ActivityIndicator color={colors.white} /> : (
+                <>
+                  <Ionicons name="rocket-outline" size={19} color={colors.white} />
+                  <Text style={styles.publishText}>Publish bus schedule</Text>
+                  <Ionicons name="arrow-forward" size={18} color={colors.white} />
+                </>
+              )}
+            </LinearGradient>
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -174,18 +218,27 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   loader: { marginTop: spacing['3xl'] },
   form: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
-  sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.sm, marginBottom: spacing.md },
+  introCard: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', borderRadius: borderRadius.xl, padding: spacing.lg, marginBottom: spacing.lg, borderCurve: 'continuous' },
+  introGlow: { position: 'absolute', width: 130, height: 130, borderRadius: 65, right: -45, top: -65, backgroundColor: 'rgba(16,185,129,0.2)' },
+  introIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  introCopy: { flex: 1, marginLeft: spacing.md },
+  introEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
+  introTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: 3 },
+  introBody: { color: 'rgba(255,255,255,0.68)', fontSize: 10, lineHeight: 15, marginTop: 3 },
+  sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.sm, marginBottom: spacing.md, letterSpacing: -0.2 },
   vehicleRow: { gap: spacing.sm, paddingBottom: spacing.sm },
-  vehicleChip: { minWidth: 150, borderWidth: 1, borderRadius: borderRadius.md, padding: spacing.md },
+  vehicleChip: { minWidth: 158, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous' },
   vehicleName: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: spacing.sm },
   vehiclePlate: { fontSize: typography.xs, marginTop: 2 },
   help: { fontSize: typography.sm, marginBottom: spacing.md },
+  scheduleLabel: { fontSize: typography.xs, fontWeight: typography.semibold, marginBottom: spacing.xs },
   dateRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
-  dateBtn: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.md },
+  dateBtn: { flex: 1, minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg },
   dateText: { fontSize: typography.sm, fontWeight: typography.semibold },
   row: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
-  publishBtn: { minHeight: 52, borderRadius: borderRadius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
+  publishBtn: { minHeight: 56, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, marginTop: spacing.sm, boxShadow: '0 10px 24px rgba(26,60,52,0.22)' },
+  publishGradient: { width: '100%', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.md },
   publishText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
   disabled: { opacity: 0.55 },
 });

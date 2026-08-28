@@ -6,6 +6,7 @@ import { StudentStack } from './StudentStack';
 import { AdminStack } from './AdminStack';
 import { AgentStack } from './AgentStack';
 import { MinisterStack } from './MinisterStack';
+import { TransportProviderStack } from './TransportProviderStack';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity, Alert, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
@@ -175,6 +176,8 @@ export const RootNavigator = () => {
               )
             }
           </Stack.Screen>
+        ) : user.role === 'transport_provider' ? (
+          <Stack.Screen name="TransportProviderMain" component={TransportProviderStack} />
         ) : (
           <Stack.Screen name="StudentMain" component={StudentStack} />
         )}

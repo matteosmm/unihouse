@@ -1,16 +1,19 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
-  Dimensions,
   Alert,
+  ActivityIndicator,
+  Share,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { LoadingState, EmptyState } from '../../components/LoadingState';
 import { useAuth } from '../../context/AuthContext';
@@ -18,111 +21,155 @@ import { supabase } from '../../config/supabase';
 import { MarketplaceItem, User } from '../../types';
 import { StarRating } from '../../components/StarRating';
 import { RemoteImage } from '../../components/RemoteImage';
-import { colors, typography, spacing } from '../../theme';
+import { colors, typography, spacing, borderRadius } from '../../theme';
 import { AdBanner } from '../../components/AdBanner';
-import { useFocusEffect } from '@react-navigation/native';
 
-const { width } = Dimensions.get('window');
+const formatPrice = (price: number) => {
+  const value = Number(price) || 0;
+  return `K${value.toLocaleString(undefined, {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
 
+const formatLabel = (value?: string | null) => {
+  if (!value) return 'Not specified';
+  return value
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+};
 
+const formatListedDate = (createdAt: string) => {
+  const age = Math.max(0, Date.now() - new Date(createdAt).getTime());
+  const minutes = Math.floor(age / 60000);
+
+  if (minutes < 1) return 'Listed just now';
+  if (minutes < 60) return `Listed ${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Listed ${hours} hour${hours === 1 ? '' : 's'} ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `Listed ${days} day${days === 1 ? '' : 's'} ago`;
+
+  return `Listed on ${new Date(createdAt).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })}`;
+};
+
+const formatMemberSince = (createdAt?: string | null) => {
+  if (!createdAt) return null;
+  return `Member since ${new Date(createdAt).getFullYear()}`;
+};
 
 export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   const { itemId } = route.params;
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
   const { user } = useAuth();
+
   const [item, setItem] = useState<MarketplaceItem | null>(null);
   const [seller, setSeller] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-
   const [sellerReviews, setSellerReviews] = useState<any[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [startingChat, setStartingChat] = useState(false);
+
+  const heroHeight = Math.min(width * 0.94, 430);
 
   const fetchItemDetails = useCallback(async () => {
     try {
       setReviewsLoading(true);
-      // Fetch marketplace item
+
       const { data: itemData, error: itemError } = await supabase
         .from('marketplace_items')
-        .select('*')
+        .select(
+          `
+            *,
+            seller:users!marketplace_items_seller_id_fkey (
+              id,
+              full_name,
+              university,
+              avatar_url,
+              average_rating,
+              total_ratings,
+              created_at
+            )
+          `
+        )
         .eq('id', itemId)
         .single();
 
       if (itemError) throw itemError;
-      setItem(itemData);
 
-      // Fetch seller details
-      const { data: sellerData, error: sellerError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', itemData.seller_id)
-        .single();
+      const marketplaceItem = itemData as MarketplaceItem;
+      const marketplaceSeller = (marketplaceItem.seller || null) as User | null;
 
-      if (sellerError) throw sellerError;
-      setSeller(sellerData);
+      setItem(marketplaceItem);
+      setSeller(marketplaceSeller);
 
-      // Fetch a few recent reviews for this seller
       const { data: reviewsData, error: reviewsError } = await supabase
         .from('seller_ratings')
         .select(
-          `*,
-           buyer:buyer_id (full_name, avatar_url)
+          `
+            *,
+            buyer:buyer_id (full_name, avatar_url)
           `
         )
-        .eq('seller_id', sellerData.id)
+        .eq('seller_id', marketplaceItem.seller_id)
         .order('created_at', { ascending: false })
         .limit(3);
 
-      if (!reviewsError && reviewsData) {
-        setSellerReviews(reviewsData);
+      if (reviewsError) {
+        console.error('Error loading seller reviews:', reviewsError);
+      } else {
+        setSellerReviews(reviewsData || []);
       }
-    } catch (error: any) {
-      console.error('Error fetching item details:', error);
-      Alert.alert('Error', 'Failed to load item details');
+    } catch (error) {
+      console.error('Error fetching marketplace item:', error);
+      setItem(null);
     } finally {
       setLoading(false);
       setReviewsLoading(false);
     }
   }, [itemId]);
 
-  useEffect(() => {
-    fetchItemDetails();
-  }, [fetchItemDetails]);
-
   useFocusEffect(
     useCallback(() => {
-      fetchItemDetails();
+      void fetchItemDetails();
     }, [fetchItemDetails])
   );
 
   const handleStartChat = async () => {
-    if (!user || !item) return;
+    if (!user || !item || startingChat) return;
 
     if (user.id === item.seller_id) {
-      Alert.alert('Notice', 'You cannot chat with yourself');
+      Alert.alert('Your listing', 'Buyers will contact you through their UniHouse inbox.');
       return;
     }
 
+    setStartingChat(true);
+
     try {
-      // Check if chat already exists
       const { data: existingChat, error: checkError } = await supabase
         .from('chats')
-        .select('*')
+        .select('id')
         .eq('marketplace_item_id', item.id)
         .eq('buyer_id', user.id)
         .maybeSingle();
 
-      if (checkError) {
-        throw checkError;
-      }
+      if (checkError) throw checkError;
 
       if (existingChat) {
-        // Navigate to existing chat
         navigation.navigate('Chat', { chatId: existingChat.id });
         return;
       }
 
-      // Create new chat
       const { data: newChat, error: createError } = await supabase
         .from('chats')
         .insert({
@@ -130,25 +177,40 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
           buyer_id: user.id,
           seller_id: item.seller_id,
         })
-        .select()
+        .select('id')
         .single();
 
       if (createError) throw createError;
 
-      // Navigate to new chat
       navigation.navigate('Chat', { chatId: newChat.id });
-    } catch (error: any) {
-      console.error('Error starting chat:', error);
-      Alert.alert('Error', 'Failed to start chat');
+    } catch (error) {
+      console.error('Error starting marketplace chat:', error);
+      Alert.alert('Could not open chat', 'Please check your connection and try again.');
+    } finally {
+      setStartingChat(false);
     }
   };
 
-  const handleMarkAsSold = async () => {
+  const handleShare = async () => {
+    if (!item) return;
+
+    const location = item.location || seller?.university || 'the UniHouse student marketplace';
+    try {
+      await Share.share({
+        title: item.title,
+        message: `${item.title} — ${formatPrice(item.price)}\nAvailable around ${location}. Find it on UniHouse Marketplace.`,
+      });
+    } catch (error) {
+      console.error('Error sharing marketplace item:', error);
+    }
+  };
+
+  const handleMarkAsSold = () => {
     if (!item) return;
 
     Alert.alert(
-      'Mark as Sold',
-      'Are you sure you want to mark this item as sold?',
+      'Mark as sold?',
+      'This removes the item from the active marketplace feed.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -157,15 +219,17 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
             try {
               const { error } = await supabase
                 .from('marketplace_items')
-                .update({ sold: true })
-                .eq('id', item.id);
+                .update({ sold: true, sold_at: new Date().toISOString() })
+                .eq('id', item.id)
+                .eq('seller_id', user?.id);
 
               if (error) throw error;
 
-              Alert.alert('Success', 'Item marked as sold');
+              Alert.alert('Item sold', 'The listing is no longer shown to buyers.');
               navigation.goBack();
-            } catch (error: any) {
-              Alert.alert('Error', 'Failed to mark item as sold');
+            } catch (error) {
+              console.error('Error marking marketplace item as sold:', error);
+              Alert.alert('Could not update item', 'Please try again.');
             }
           },
         },
@@ -174,9 +238,6 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
   };
 
   if (loading) {
-    // Was the bare word "Loading..." on an otherwise blank screen. The
-    // skeleton lays out the hero image, title and price where they will
-    // actually appear, so the page assembles rather than pops into place.
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
@@ -185,116 +246,174 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
     );
   }
 
-  // Loaded, but there is no such item. Previously this rendered the same
-  // "Loading..." forever - a deleted or sold-out item left the user waiting
-  // for something that was never going to arrive.
   if (!item) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+        <TouchableOpacity
+          style={[styles.emptyBackButton, { top: insets.top + spacing.sm }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="chevron-back" size={24} color={theme.text} />
+        </TouchableOpacity>
         <EmptyState
-          icon="cart-outline"
+          icon="storefront-outline"
           title="Item not available"
-          body="This item has been removed or is no longer for sale."
+          body="This listing has been removed or is no longer available."
         />
       </View>
     );
   }
 
   const isOwner = user?.id === item.seller_id;
-  const isAdmin = user?.role === 'admin';
+  const images: Array<string | null> = item.images?.length ? item.images : [null];
+  const location = item.location || seller?.university || 'Campus marketplace';
+  const memberSince = formatMemberSince(seller?.created_at);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <StatusBar style="light" />
-      
-      {/* Image Carousel */}
-      <View style={styles.imageSection}>
-        <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => {
-            const index = Math.round(e.nativeEvent.contentOffset.x / width);
-            setCurrentImageIndex(index);
-          }}
-        >
-          {item.images.map((image, index) => (
-            <RemoteImage
-              key={index}
-              uri={image}
-              bucket="marketplace"
-              style={styles.image}
-              resizeMode="cover"
-              fallbackIcon="cube-outline"
-            />
-          ))}
-        </ScrollView>
 
-        {/* Image Indicator */}
-        <View style={styles.imageIndicator}>
-          {item.images.map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.indicator,
-                currentImageIndex === index && styles.activeIndicator,
-              ]}
-            />
-          ))}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ paddingBottom: item.sold ? insets.bottom + spacing.xl : 118 + insets.bottom }}
+      >
+        <View style={[styles.imageSection, { height: heroHeight }]}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(event) => {
+              const index = Math.round(event.nativeEvent.contentOffset.x / width);
+              setCurrentImageIndex(index);
+            }}
+          >
+            {images.map((image, index) => (
+              <RemoteImage
+                key={`${image || 'placeholder'}-${index}`}
+                uri={image}
+                bucket="marketplace"
+                style={{ width, height: heroHeight }}
+                resizeMode="cover"
+                fallbackIcon="cube-outline"
+              />
+            ))}
+          </ScrollView>
+
+          <View style={[styles.topActions, { top: insets.top + spacing.sm }]}>
+            <TouchableOpacity
+              accessibilityLabel="Go back"
+              style={styles.roundActionButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.black} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel="Share listing"
+              style={styles.roundActionButton}
+              onPress={handleShare}
+            >
+              <Ionicons name="share-social-outline" size={22} color={colors.black} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.imageCounter}>
+            <Ionicons name="images-outline" size={13} color={colors.white} />
+            <Text style={styles.imageCounterText}>{currentImageIndex + 1} / {images.length}</Text>
+          </View>
+
+          {item.sold && (
+            <View style={styles.soldBadge}>
+              <Text style={styles.soldText}>SOLD</Text>
+            </View>
+          )}
         </View>
 
-        {/* Back Button */}
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.white} />
-        </TouchableOpacity>
-
-        {/* Sold Badge */}
-        {item.sold && (
-          <View style={styles.soldBadge}>
-            <Text style={styles.soldText}>SOLD</Text>
+        <View style={[styles.primarySection, { backgroundColor: theme.card }]}>
+          <Text selectable style={[styles.price, { color: theme.text }]}>
+            {formatPrice(item.price)}
+          </Text>
+          <Text selectable style={[styles.title, { color: theme.text }]}>{item.title}</Text>
+          <View style={styles.listingMetaRow}>
+            <Ionicons name="location-outline" size={16} color={theme.iconColorSecondary} />
+            <Text style={[styles.listingMeta, { color: theme.textSecondary }]} numberOfLines={2}>
+              {location} · {formatListedDate(item.created_at)}
+            </Text>
           </View>
-        )}
-      </View>
 
-      <ScrollView style={styles.content}>
-        {/* Price and Title */}
-        <View style={styles.header}>
-          <View>
-            <Text style={[styles.price, { color: colors.primary }]}>K{item.price}</Text>
-            <Text style={[styles.title, { color: theme.text }]}>{item.title}</Text>
+          <View style={styles.badgeRow}>
+            <View style={[styles.detailBadge, { backgroundColor: theme.highlightColor }]}>
+              <Ionicons name="sparkles-outline" size={15} color={theme.linkColor} />
+              <Text style={[styles.detailBadgeText, { color: theme.linkColor }]}>
+                {formatLabel(item.condition)}
+              </Text>
+            </View>
+            {item.negotiable && (
+              <View style={[styles.detailBadge, { backgroundColor: theme.highlightColor }]}>
+                <Ionicons name="chatbox-ellipses-outline" size={15} color={theme.linkColor} />
+                <Text style={[styles.detailBadgeText, { color: theme.linkColor }]}>Negotiable</Text>
+              </View>
+            )}
+            {item.delivery_available && (
+              <View style={[styles.detailBadge, { backgroundColor: theme.highlightColor }]}>
+                <Ionicons name="bicycle-outline" size={15} color={theme.linkColor} />
+                <Text style={[styles.detailBadgeText, { color: theme.linkColor }]}>Delivery</Text>
+              </View>
+            )}
           </View>
-          <View style={[styles.conditionBadge, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.conditionText, { color: theme.text }]}>{item.condition}</Text>
+
+          {isOwner && (
+            <View style={[styles.ownerStats, { backgroundColor: theme.surface }]}>
+              <View style={styles.ownerStat}>
+                <Ionicons name="eye-outline" size={18} color={theme.iconColorSecondary} />
+                <Text style={[styles.ownerStatText, { color: theme.textSecondary }]}>
+                  {item.views_count || 0} views
+                </Text>
+              </View>
+              <View style={styles.ownerStat}>
+                <Ionicons name="heart-outline" size={18} color={theme.iconColorSecondary} />
+                <Text style={[styles.ownerStatText, { color: theme.textSecondary }]}>
+                  {item.favorites_count || 0} saves
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.section, { backgroundColor: theme.card, borderTopColor: theme.divider }]}>
+          <Text selectable style={[styles.sectionTitle, { color: theme.text }]}>Details</Text>
+          <View style={styles.detailGrid}>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface }]}>
+              <Ionicons name="pricetag-outline" size={20} color={colors.primary} />
+              <Text style={[styles.detailTileLabel, { color: theme.textSecondary }]}>Category</Text>
+              <Text selectable style={[styles.detailTileValue, { color: theme.text }]}>
+                {formatLabel(item.category)}
+              </Text>
+            </View>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface }]}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
+              <Text style={[styles.detailTileLabel, { color: theme.textSecondary }]}>Condition</Text>
+              <Text selectable style={[styles.detailTileValue, { color: theme.text }]}>
+                {formatLabel(item.condition)}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Category */}
-        <View style={styles.infoRow}>
-          <Ionicons name="pricetag-outline" size={20} color={theme.textSecondary} />
-          <Text style={[styles.infoText, { color: theme.textSecondary }]}>
-            {item.category.charAt(0).toUpperCase() + item.category.slice(1)}
+        <View style={[styles.section, { backgroundColor: theme.card, borderTopColor: theme.divider }]}>
+          <Text selectable style={[styles.sectionTitle, { color: theme.text }]}>Description</Text>
+          <Text selectable style={[styles.description, { color: theme.textSecondary }]}>
+            {item.description?.trim() || 'The seller has not added a description yet.'}
           </Text>
         </View>
 
-        {/* Description */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Description</Text>
-          <Text style={[styles.description, { color: theme.textSecondary }]}>
-            {item.description}
-          </Text>
-        </View>
-
-        {/* Seller Information */}
         {seller && (
-          <View style={[styles.section, styles.sellerSection, { backgroundColor: theme.card }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Seller Information</Text>
+          <View style={[styles.section, { backgroundColor: theme.card, borderTopColor: theme.divider }]}>
+            <Text selectable style={[styles.sectionTitle, { color: theme.text }]}>Seller information</Text>
             <TouchableOpacity
               style={styles.sellerInfo}
-              activeOpacity={0.8}
+              activeOpacity={0.82}
               onPress={() =>
                 navigation.navigate('RatingsAndReviews', {
                   sellerId: seller.id,
@@ -302,58 +421,52 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
                 })
               }
             >
-              <View style={styles.sellerAvatar}>
-                <Ionicons name="person" size={32} color={colors.primary} />
-              </View>
+              <RemoteImage
+                uri={seller.avatar_url}
+                bucket="avatars"
+                style={styles.sellerAvatar}
+                resizeMode="cover"
+                fallbackIcon="person"
+                showSpinner={false}
+              />
               <View style={styles.sellerDetails}>
-                <Text style={[styles.sellerName, { color: theme.text }]}>{seller.full_name}</Text>
-                <View style={styles.ratingRow}>
-                  <StarRating 
-                    rating={seller.average_rating || 0} 
-                    readonly 
-                    size={16}
-                    showCount
-                    count={seller.total_ratings || 0}
-                  />
-                </View>
-                <Text style={[styles.sellerUniversity, { color: theme.textSecondary }]}>
-                  {seller.university}
-                </Text>
-                {seller.phone && (
-                  <Text style={[styles.sellerPhone, { color: theme.textSecondary }]}>
-                    {seller.phone}
+                <View style={styles.sellerNameRow}>
+                  <Text selectable style={[styles.sellerName, { color: theme.text }]} numberOfLines={1}>
+                    {seller.full_name}
                   </Text>
-                )}
-                {isOwner && (
-                  <Text style={styles.ownerBadge}>This is your listing</Text>
-                )}
+                  {isOwner && (
+                    <View style={styles.ownerBadge}>
+                      <Text style={styles.ownerBadgeText}>You</Text>
+                    </View>
+                  )}
+                </View>
+                <StarRating
+                  rating={seller.average_rating || 0}
+                  readonly
+                  size={15}
+                  showCount
+                  count={seller.total_ratings || 0}
+                />
+                <Text style={[styles.sellerMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {[seller.university, memberSince].filter(Boolean).join(' · ')}
+                </Text>
               </View>
+              <Ionicons name="chevron-forward" size={20} color={theme.iconColorSecondary} />
             </TouchableOpacity>
-            {!isOwner && item.sold && (
-              <TouchableOpacity
-                style={styles.rateButton}
-                onPress={() => navigation.navigate('RateSeller', {
-                  sellerId: seller.id,
-                  sellerName: seller.full_name,
-                  marketplaceItemId: item.id,
-                })}
-              >
-                <Ionicons name="star" size={20} color={colors.warning} />
-                <Text style={styles.rateButtonText}>Rate this Seller</Text>
-              </TouchableOpacity>
-            )}
+
             {sellerReviews.length > 0 && (
               <View style={styles.reviewsPreview}>
                 {sellerReviews.map((review: any) => (
                   <View key={review.id} style={[styles.reviewPreviewCard, { backgroundColor: theme.surface }]}>
                     <View style={styles.reviewPreviewHeader}>
                       <Text style={[styles.reviewPreviewName, { color: theme.text }]}>
-                        {review.buyer?.full_name || 'Anonymous buyer'}
+                        {review.buyer?.full_name || 'UniHouse buyer'}
                       </Text>
-                      <StarRating rating={review.rating} size={14} readonly />
+                      <StarRating rating={review.rating} size={13} readonly />
                     </View>
                     {review.comment ? (
                       <Text
+                        selectable
                         style={[styles.reviewPreviewComment, { color: theme.textSecondary }]}
                         numberOfLines={3}
                       >
@@ -370,50 +483,80 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
                     })
                   }
                 >
-                  <Text style={[styles.viewAllReviewsText, { color: colors.primary }]}>View all reviews</Text>
+                  <Text style={[styles.viewAllReviewsText, { color: theme.linkColor }]}>View all seller reviews</Text>
                 </TouchableOpacity>
               </View>
             )}
+
             {reviewsLoading && sellerReviews.length === 0 && (
-              <Text style={[styles.reviewsLoadingText, { color: theme.textSecondary }]}>
-                Loading reviews...
-              </Text>
+              <Text style={[styles.reviewStatusText, { color: theme.textSecondary }]}>Loading reviews…</Text>
             )}
+
             {!reviewsLoading && sellerReviews.length === 0 && (
-              <Text style={[styles.reviewsEmptyText, { color: theme.textSecondary }]}>
-                No reviews yet. Be the first to rate this seller.
-              </Text>
+              <Text style={[styles.reviewStatusText, { color: theme.textSecondary }]}>No seller reviews yet.</Text>
+            )}
+
+            {!isOwner && item.sold && (
+              <TouchableOpacity
+                style={styles.rateButton}
+                onPress={() =>
+                  navigation.navigate('RateSeller', {
+                    sellerId: seller.id,
+                    sellerName: seller.full_name,
+                    marketplaceItemId: item.id,
+                  })
+                }
+              >
+                <Ionicons name="star" size={19} color={colors.warning} />
+                <Text style={styles.rateButtonText}>Rate this seller</Text>
+              </TouchableOpacity>
             )}
           </View>
         )}
 
-        {/* Above the 100px spacer that clears the fixed action footer, so the
-            banner is never adjacent to Buy/Message. */}
+        <View style={[styles.safetyCard, { backgroundColor: isDarkMode ? '#17241F' : '#F0F7F5' }]}>
+          <View style={styles.safetyHeader}>
+            <Ionicons name="shield-checkmark" size={22} color={colors.primary} />
+            <Text selectable style={[styles.safetyTitle, { color: theme.text }]}>Meet safely</Text>
+          </View>
+          <Text style={[styles.safetyText, { color: theme.textSecondary }]}>Meet in a public place, inspect the item before paying, and keep the conversation inside UniHouse.</Text>
+        </View>
+
         <View style={styles.adBannerContainer}>
           <AdBanner showLabel={false} />
         </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
 
-      {/* Action Buttons */}
       {!item.sold && (
-        <View style={[styles.footer, { backgroundColor: theme.card }]}>
+        <View
+          style={[
+            styles.footer,
+            {
+              backgroundColor: theme.card,
+              borderTopColor: theme.divider,
+              paddingBottom: Math.max(insets.bottom, spacing.sm),
+            },
+          ]}
+        >
           {isOwner ? (
-            <TouchableOpacity
-              style={[styles.actionButton, styles.soldButton]}
-              onPress={handleMarkAsSold}
-            >
-              <Ionicons name="checkmark-circle" size={24} color={colors.white} />
-              <Text style={styles.actionButtonText}>Mark as Sold</Text>
+            <TouchableOpacity style={styles.soldButton} onPress={handleMarkAsSold}>
+              <Ionicons name="checkmark-circle" size={22} color={colors.white} />
+              <Text style={styles.actionButtonText}>Mark as sold</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.actionButton, styles.chatButton]}
+              style={[styles.chatButton, startingChat && styles.disabledButton]}
               onPress={handleStartChat}
+              disabled={startingChat}
             >
-              <Ionicons name="chatbubble" size={24} color={colors.white} />
-              <Text style={styles.actionButtonText}>Chat with Seller</Text>
+              {startingChat ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Ionicons name="chatbubble" size={21} color={colors.white} />
+              )}
+              <Text style={styles.actionButtonText}>
+                {startingChat ? 'Opening chat…' : 'Message seller'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -423,240 +566,203 @@ export const MarketplaceDetailScreen = ({ route, navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  adBannerContainer: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-  },
-  loadingContainer: {
-    flex: 1,
+  container: { flex: 1 },
+  emptyBackButton: {
+    position: 'absolute',
+    left: spacing.md,
+    zIndex: 5,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  loadingText: {
-    fontSize: typography.lg,
-  },
-  imageSection: {
-    height: 300,
-    position: 'relative',
-  },
-  image: {
-    width: width,
-    height: 300,
-  },
-  imageIndicator: {
+  imageSection: { position: 'relative', backgroundColor: '#E7EBEA' },
+  topActions: {
     position: 'absolute',
-    bottom: 16,
-    left: 0,
-    right: 0,
+    left: spacing.md,
+    right: spacing.md,
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
   },
-  indicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  activeIndicator: {
-    backgroundColor: colors.white,
-    width: 24,
-  },
-  backButton: {
-    position: 'absolute',
-    top: 48,
-    left: 16,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  roundActionButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.94)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  imageCounter: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(0,0,0,0.64)',
+  },
+  imageCounterText: {
+    color: colors.white,
+    fontSize: typography.xs,
+    fontWeight: typography.bold,
+    fontVariant: ['tabular-nums'],
   },
   soldBadge: {
     position: 'absolute',
-    top: 48,
-    right: 16,
+    left: spacing.md,
+    bottom: spacing.md,
     backgroundColor: colors.error,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 20,
+    paddingVertical: 7,
+    borderRadius: borderRadius.full,
   },
   soldText: {
     color: colors.white,
-    fontSize: typography.sm,
+    fontSize: typography.xs,
     fontWeight: typography.bold,
+    letterSpacing: 0.8,
   },
-  content: {
-    flex: 1,
-    padding: spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.lg,
-  },
+  primarySection: { padding: spacing.md },
   price: {
     fontSize: typography['3xl'],
     fontWeight: typography.bold,
-    marginBottom: spacing.xs,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   title: {
     fontSize: typography.xl,
     fontWeight: typography.semibold,
+    lineHeight: 27,
+    marginTop: 3,
   },
-  conditionBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 16,
+  listingMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: spacing.sm,
   },
-  conditionText: {
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-    textTransform: 'capitalize',
+  listingMeta: { flex: 1, fontSize: typography.sm, lineHeight: 19 },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
-  infoRow: {
+  detailBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: borderRadius.full,
   },
-  infoText: {
-    fontSize: typography.base,
+  detailBadgeText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  ownerStats: {
+    flexDirection: 'row',
+    marginTop: spacing.md,
+    padding: spacing.sm,
+    borderRadius: borderRadius.md,
+    gap: spacing.lg,
   },
+  ownerStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ownerStatText: { fontSize: typography.sm, fontVariant: ['tabular-nums'] },
   section: {
-    marginBottom: spacing.xl,
+    borderTopWidth: 8,
+    padding: spacing.md,
   },
   sectionTitle: {
     fontSize: typography.lg,
     fontWeight: typography.bold,
     marginBottom: spacing.md,
   },
-  description: {
-    fontSize: typography.base,
-    lineHeight: 24,
-  },
-  sellerSection: {
-    padding: spacing.lg,
-    borderRadius: 12,
-  },
-  sellerInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  sellerAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.backgroundGray,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sellerDetails: {
+  detailGrid: { flexDirection: 'row', gap: spacing.sm },
+  detailTile: {
     flex: 1,
+    minHeight: 104,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
   },
-  sellerName: {
-    fontSize: typography.lg,
-    fontWeight: typography.semibold,
-    marginBottom: spacing.xs,
-  },
-  ratingRow: {
-    marginBottom: spacing.xs,
-  },
-  sellerUniversity: {
-    fontSize: typography.sm,
-    marginBottom: spacing.xs,
-  },
-  sellerPhone: {
-    fontSize: typography.sm,
-  },
+  detailTileLabel: { fontSize: typography.xs, marginTop: spacing.sm },
+  detailTileValue: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: 2 },
+  description: { fontSize: typography.base, lineHeight: 24 },
+  sellerInfo: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  sellerAvatar: { width: 58, height: 58, borderRadius: 29 },
+  sellerDetails: { flex: 1 },
+  sellerNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  sellerName: { flexShrink: 1, fontSize: typography.base, fontWeight: typography.bold },
   ownerBadge: {
-    marginTop: spacing.xs,
-    fontSize: typography.xs,
-    fontWeight: typography.semibold,
-    color: colors.success,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.accentSoft,
   },
-  reviewsPreview: {
-    marginTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  reviewPreviewCard: {
-    backgroundColor: colors.backgroundGray,
-    borderRadius: 8,
-    padding: spacing.sm,
-  },
+  ownerBadgeText: { color: colors.primary, fontSize: 10, fontWeight: typography.bold },
+  sellerMeta: { fontSize: typography.xs, marginTop: 5 },
+  reviewsPreview: { marginTop: spacing.md, gap: spacing.sm },
+  reviewPreviewCard: { borderRadius: borderRadius.md, padding: spacing.md },
   reviewPreviewHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
-  reviewPreviewName: {
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  reviewPreviewComment: {
-    fontSize: typography.sm,
-    lineHeight: 18,
-  },
-  viewAllReviewsText: {
-    marginTop: spacing.sm,
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  reviewsLoadingText: {
-    marginTop: spacing.sm,
-    fontSize: typography.sm,
-  },
-  reviewsEmptyText: {
-    marginTop: spacing.sm,
-    fontSize: typography.sm,
-  },
+  reviewPreviewName: { flex: 1, fontSize: typography.sm, fontWeight: typography.semibold },
+  reviewPreviewComment: { fontSize: typography.sm, lineHeight: 19, marginTop: spacing.xs },
+  viewAllReviewsText: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: spacing.xs },
+  reviewStatusText: { fontSize: typography.sm, marginTop: spacing.md },
   rateButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: spacing.md,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.warning + '20',
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     borderWidth: 1,
     borderColor: colors.warning,
+    backgroundColor: `${colors.warning}14`,
   },
-  rateButtonText: {
-    fontSize: typography.base,
-    fontWeight: typography.semibold,
-    color: colors.warning,
+  rateButtonText: { color: colors.warning, fontSize: typography.sm, fontWeight: typography.bold },
+  safetyCard: {
+    margin: spacing.md,
+    padding: spacing.md,
+    borderRadius: borderRadius.md,
   },
+  safetyHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  safetyTitle: { fontSize: typography.base, fontWeight: typography.bold },
+  safetyText: { fontSize: typography.sm, lineHeight: 20, marginTop: spacing.sm },
+  adBannerContainer: { marginHorizontal: spacing.md, marginBottom: spacing.lg },
   footer: {
-    padding: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderGray,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
-  actionButton: {
+  chatButton: {
+    minHeight: 50,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderRadius: 12,
-  },
-  chatButton: {
-    backgroundColor: colors.primary,
   },
   soldButton: {
+    minHeight: 50,
+    borderRadius: borderRadius.md,
     backgroundColor: colors.success,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
-  actionButtonText: {
-    color: colors.white,
-    fontSize: typography.lg,
-    fontWeight: typography.semibold,
-  },
+  disabledButton: { opacity: 0.68 },
+  actionButtonText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
 });

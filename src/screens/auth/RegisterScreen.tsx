@@ -165,7 +165,7 @@ export const RegisterScreen = ({ navigation }: any) => {
     setLoading(true);
 
     try {
-      const role: UserRole = 'student';
+      const role: UserRole = accountType;
 
       await signUp(sanitizedEmail, password, sanitizedFullName, university, role, null, null);
 
@@ -279,6 +279,7 @@ export const RegisterScreen = ({ navigation }: any) => {
                   >
                     <Picker.Item label="Student" value="student" color={colors.primary} style={styles.pickerItem} />
                     <Picker.Item label="(Student) BH Assistance" value="agent" color={colors.primary} style={styles.pickerItem} />
+                    <Picker.Item label="Transport Provider" value="transport_provider" color={colors.primary} style={styles.pickerItem} />
                   </Picker>
                 </View>
               </View>

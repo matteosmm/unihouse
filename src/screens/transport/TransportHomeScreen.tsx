@@ -1,14 +1,15 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -16,33 +17,50 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { borderRadius, colors, gradients, shadows, spacing, typography } from '../../theme';
+import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   getAvailableTransportTrips,
   getTransportProvider,
+  getVerifiedTransportProviders,
+  providerTypeLabel,
   TransportProvider,
   TransportTrip,
 } from '../../services/transportService';
-import { TransportEmpty, TransportTripCard } from './TransportComponents';
+import { TransportEmpty, TransportField, TransportTripCard } from './TransportComponents';
+
+const dateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 export const TransportHomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [trips, setTrips] = useState<TransportTrip[]>([]);
-  const [provider, setProvider] = useState<TransportProvider | null>(null);
-  const [search, setSearch] = useState('');
+  const [providers, setProviders] = useState<TransportProvider[]>([]);
+  const [providerAccount, setProviderAccount] = useState<TransportProvider | null>(null);
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
+  const [travelDate, setTravelDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const [nextTrips, nextProvider] = await Promise.all([
+      const [nextTrips, nextProviders, nextProviderAccount] = await Promise.all([
         getAvailableTransportTrips(),
+        getVerifiedTransportProviders(),
         getTransportProvider(user.id),
       ]);
       setTrips(nextTrips);
-      setProvider(nextProvider);
+      setProviders(nextProviders);
+      setProviderAccount(nextProviderAccount);
     } catch (error) {
       console.error('Could not load transport:', error);
     } finally {
@@ -53,19 +71,34 @@ export const TransportHomeScreen = ({ navigation }: any) => {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const visibleTrips = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return trips;
-    return trips.filter((trip) =>
-      [trip.origin, trip.destination, trip.pickup_area, trip.provider?.display_name]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query))
-    );
-  }, [search, trips]);
+  const searchBuses = async () => {
+    setSearching(true);
+    setHasSearched(true);
+    try {
+      setTrips(await getAvailableTransportTrips({
+        origin,
+        destination,
+        travelDate: dateKey(travelDate),
+      }));
+    } catch (error) {
+      console.error('Could not search buses:', error);
+    } finally {
+      setSearching(false);
+    }
+  };
 
-  const providerAction = () => {
-    if (provider?.status === 'verified') navigation.navigate('TransportProviderDashboard');
-    else if (provider) navigation.navigate('TransportProviderApplication');
+  const swapRoute = () => {
+    setOrigin(destination);
+    setDestination(origin);
+  };
+
+  const onDateChange = (_event: DateTimePickerEvent, nextDate?: Date) => {
+    if (Platform.OS === 'android') setShowDatePicker(false);
+    if (nextDate) setTravelDate(nextDate);
+  };
+
+  const openProviderPortal = () => {
+    if (providerAccount?.status === 'verified') navigation.navigate('TransportProviderDashboard');
     else navigation.navigate('TransportProviderApplication');
   };
 
@@ -73,6 +106,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <StatusBar style="light" />
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -83,73 +117,164 @@ export const TransportHomeScreen = ({ navigation }: any) => {
         }
       >
         <LinearGradient colors={gradients.primary} style={styles.hero}>
+          <View style={styles.heroGlowLarge} />
+          <View style={styles.heroGlowSmall} />
           <View style={styles.heroTop}>
             <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={22} color={colors.white} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('TransportBookings')}>
-              <Ionicons name="ticket-outline" size={22} color={colors.white} />
+            <View style={styles.heroBrand}>
+              <Ionicons name="bus" size={16} color="#A7F3D0" />
+              <Text style={styles.heroBrandText}>UniHouse Ride</Text>
+            </View>
+            <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('TransportBookings')} accessibilityLabel="Open my tickets">
+              <Ionicons name="ticket-outline" size={21} color={colors.white} />
             </TouchableOpacity>
           </View>
-          <Text style={styles.eyebrow}>UNIHOUSE TRANSPORT</Text>
-          <Text style={styles.heroTitle}>Find a safer ride around campus</Text>
-          <Text style={styles.heroSubtitle}>Browse scheduled trips from providers reviewed by UniHouse staff.</Text>
-          <View style={[styles.searchBox, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-            <Ionicons name="search" size={20} color={theme.textSecondary} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search origin or destination"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.searchInput, { color: theme.text }]}
+          <Text style={styles.eyebrow}>SAFE CAMPUS TRAVEL</Text>
+          <Text style={styles.heroTitle}>Your next ride,{`\n`}sorted.</Text>
+          <Text style={styles.heroSubtitle}>Verified buses, live seat availability and one secure ticket—all in one place.</Text>
+
+          <View style={[styles.searchCard, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
+            <TransportField
+              label="Departure location"
+              value={origin}
+              onChangeText={setOrigin}
+              placeholder="e.g. CBU main campus"
+              leftIcon="radio-button-on-outline"
             />
+            <TouchableOpacity style={styles.swapButton} onPress={swapRoute} accessibilityLabel="Swap route">
+              <Ionicons name="swap-vertical" size={18} color={colors.primary} />
+            </TouchableOpacity>
+            <TransportField
+              label="Destination"
+              value={destination}
+              onChangeText={setDestination}
+              placeholder="e.g. Lusaka"
+              leftIcon="location-outline"
+            />
+            <TouchableOpacity
+              style={[styles.dateButton, { borderColor: theme.border }]}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <View>
+                <Text style={[styles.dateLabel, { color: theme.textSecondary }]}>Travel date</Text>
+                <Text style={[styles.dateValue, { color: theme.text }]}>
+                  {travelDate.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            {showDatePicker && (
+              <DateTimePicker
+                value={travelDate}
+                mode="date"
+                minimumDate={new Date()}
+                onChange={onDateChange}
+              />
+            )}
+            <TouchableOpacity style={styles.searchButton} onPress={searchBuses} disabled={searching}>
+              {searching ? <ActivityIndicator color={colors.white} /> : (
+                <>
+                  <Ionicons name="search" size={19} color={colors.white} />
+                  <Text style={styles.searchButtonText}>Search buses</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.trustRow}>
+            <TrustItem icon="shield-checkmark-outline" label="Verified" />
+            <View style={styles.trustDivider} />
+            <TrustItem icon="lock-closed-outline" label="Secure pay" />
+            <View style={styles.trustDivider} />
+            <TrustItem icon="flash-outline" label="Live seats" />
           </View>
         </LinearGradient>
 
-        <View style={styles.actions}>
+        <View style={styles.quickActions}>
           <TouchableOpacity
-            style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }, shadows.sm]}
+            style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }]}
             onPress={() => navigation.navigate('TransportBookings')}
           >
             <View style={[styles.actionIcon, { backgroundColor: colors.accentSoft }]}>
               <Ionicons name="ticket" size={22} color={colors.primary} />
             </View>
             <View style={styles.actionCopy}>
-              <Text style={[styles.actionTitle, { color: theme.text }]}>My rides</Text>
-              <Text style={[styles.actionSubtitle, { color: theme.textSecondary }]}>Requests and confirmed trips</Text>
+              <Text style={[styles.actionTitle, { color: theme.text }]}>My bookings</Text>
+              <Text style={[styles.actionSubtitle, { color: theme.textSecondary }]}>Trips & tickets</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
+            <View style={[styles.actionArrow, { backgroundColor: theme.highlightColor }]}>
+              <Ionicons name="arrow-forward" size={15} color={colors.primary} />
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }, shadows.sm]}
-            onPress={providerAction}
+            style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={openProviderPortal}
           >
-            <View style={[styles.actionIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="car-sport" size={22} color="#B45309" />
+            <View style={[styles.actionIcon, styles.providerActionIcon]}>
+              <Ionicons name="briefcase-outline" size={21} color="#B45309" />
             </View>
             <View style={styles.actionCopy}>
-              <Text style={[styles.actionTitle, { color: theme.text }]}>
-                {provider?.status === 'verified' ? 'Manage transport' : 'Offer transport'}
-              </Text>
-              <Text style={[styles.actionSubtitle, { color: theme.textSecondary }]}>
-                {provider ? `Application ${provider.status}` : 'Apply as a driver or operator'}
+              <Text style={[styles.actionTitle, { color: theme.text }]}>Provider portal</Text>
+              <Text style={[styles.actionSubtitle, { color: theme.textSecondary }]} numberOfLines={1}>
+                {providerAccount ? `Status: ${providerAccount.status}` : 'Register or manage'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
+            <View style={[styles.actionArrow, { backgroundColor: '#FFF7ED' }]}>
+              <Ionicons name="arrow-forward" size={15} color="#B45309" />
+            </View>
           </TouchableOpacity>
         </View>
 
+        {providers.length > 0 && (
+          <View style={styles.providerSection}>
+            <View style={styles.providerSectionHeading}>
+              <View>
+                <Text style={[styles.sectionEyebrow, { color: colors.success }]}>TRUSTED OPERATORS</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Verified providers</Text>
+              </View>
+              <View style={[styles.verifiedCount, { backgroundColor: theme.highlightColor }]}>
+                <Text style={styles.verifiedCountText}>{providers.length}</Text>
+              </View>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.providerRow}>
+              {providers.map((provider) => (
+                <View key={provider.user_id} style={[styles.providerCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <View style={styles.providerCardTop}>
+                    <View style={styles.providerAvatar}><Ionicons name="bus" size={21} color={colors.white} /></View>
+                    <View style={styles.shieldBadge}><Ionicons name="shield-checkmark" size={14} color={colors.success} /></View>
+                  </View>
+                  <Text style={[styles.providerName, { color: theme.text }]} numberOfLines={1}>{provider.display_name}</Text>
+                  <Text style={[styles.providerType, { color: theme.textSecondary }]}>{providerTypeLabel(provider.provider_type)}</Text>
+                  <View style={styles.verifiedRow}>
+                    <Ionicons name="shield-checkmark" size={14} color={colors.success} />
+                    <Text style={styles.verifiedText}>Verified</Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         <View style={styles.listSection}>
           <View style={styles.sectionHeading}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Upcoming trips</Text>
-            <Text style={[styles.resultCount, { color: theme.textSecondary }]}>{visibleTrips.length} found</Text>
+            <View>
+              <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>READY WHEN YOU ARE</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {hasSearched ? 'Available buses' : 'Upcoming buses'}
+              </Text>
+              <Text style={[styles.resultCount, { color: theme.textSecondary }]}>
+                {trips.length} {trips.length === 1 ? 'bus' : 'buses'} found
+              </Text>
+            </View>
           </View>
 
           {loading ? (
             <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
-          ) : visibleTrips.length ? (
-            visibleTrips.map((trip) => (
+          ) : trips.length ? (
+            trips.map((trip) => (
               <TransportTripCard
                 key={trip.id}
                 trip={trip}
@@ -159,8 +284,8 @@ export const TransportHomeScreen = ({ navigation }: any) => {
           ) : (
             <TransportEmpty
               icon="bus-outline"
-              title="No trips found"
-              body="Try another place or pull down to refresh. Providers can publish new trips at any time."
+              title="No buses match this search"
+              body="Try another route or date. New schedules appear as providers publish them."
             />
           )}
         </View>
@@ -169,25 +294,61 @@ export const TransportHomeScreen = ({ navigation }: any) => {
   );
 };
 
+const TrustItem = ({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) => (
+  <View style={styles.trustItem}>
+    <Ionicons name={icon} size={15} color="#A7F3D0" />
+    <Text style={styles.trustText}>{label}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  hero: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
-  heroIconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+  hero: { overflow: 'hidden', paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.lg, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, borderCurve: 'continuous' },
+  heroGlowLarge: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(16,185,129,0.14)', right: -90, top: -80 },
+  heroGlowSmall: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.06)', left: -50, top: 120 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xl },
+  heroIconBtn: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  heroBrand: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: borderRadius.full, backgroundColor: 'rgba(0,0,0,0.12)' },
+  heroBrandText: { color: colors.white, fontSize: typography.xs, fontWeight: typography.semibold },
   eyebrow: { color: '#A7F3D0', fontSize: typography.xs, fontWeight: typography.bold, letterSpacing: 1.3 },
-  heroTitle: { color: colors.white, fontSize: 28, lineHeight: 34, fontWeight: typography.bold, marginTop: spacing.sm, maxWidth: 330 },
-  heroSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: typography.sm, lineHeight: 20, marginTop: spacing.sm, maxWidth: 350 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, marginTop: spacing.lg, ...shadows.md },
-  searchInput: { flex: 1, minHeight: 50, fontSize: typography.base },
-  actions: { padding: spacing.lg, gap: spacing.sm },
-  actionCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: borderRadius.lg, padding: spacing.md },
-  actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  actionCopy: { flex: 1, marginHorizontal: spacing.sm },
-  actionTitle: { fontSize: typography.base, fontWeight: typography.bold },
-  actionSubtitle: { fontSize: typography.xs, marginTop: 2 },
+  heroTitle: { color: colors.white, fontSize: 34, lineHeight: 38, fontWeight: typography.bold, letterSpacing: -0.8, marginTop: spacing.sm },
+  heroSubtitle: { maxWidth: 340, color: 'rgba(255,255,255,0.76)', fontSize: typography.sm, lineHeight: 21, marginTop: spacing.sm },
+  searchCard: { borderRadius: borderRadius['2xl'], padding: spacing.md, marginTop: spacing.lg, borderCurve: 'continuous', boxShadow: '0 18px 45px rgba(6, 24, 19, 0.24)' },
+  swapButton: { position: 'absolute', right: spacing.lg, top: 58, zIndex: 2, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryMuted },
+  dateButton: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, marginBottom: spacing.md },
+  dateLabel: { fontSize: 11 },
+  dateValue: { fontSize: typography.sm, fontWeight: typography.semibold, marginTop: 2 },
+  searchButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 8px 18px rgba(26, 60, 52, 0.22)' },
+  searchButtonText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  trustRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: spacing.md },
+  trustItem: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: spacing.sm },
+  trustText: { color: 'rgba(255,255,255,0.78)', fontSize: 10, fontWeight: typography.semibold },
+  trustDivider: { width: 1, height: 13, backgroundColor: 'rgba(255,255,255,0.2)' },
+  quickActions: { flexDirection: 'row', padding: spacing.lg, gap: spacing.sm },
+  actionCard: { flex: 1, minHeight: 126, alignItems: 'flex-start', borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous', boxShadow: '0 6px 22px rgba(15,42,36,0.06)' },
+  actionIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  providerActionIcon: { backgroundColor: '#FFEDD5' },
+  actionCopy: { flex: 1, paddingTop: spacing.sm },
+  actionTitle: { fontSize: typography.sm, fontWeight: typography.bold },
+  actionSubtitle: { fontSize: typography.xs, lineHeight: 17, marginTop: 2 },
+  actionArrow: { position: 'absolute', right: spacing.sm, top: spacing.sm, width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  providerSection: { paddingBottom: spacing.lg },
+  providerSectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  providerRow: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  providerCard: { width: 156, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous' },
+  providerCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  providerAvatar: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  shieldBadge: { width: 27, height: 27, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+  providerName: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: spacing.sm },
+  providerType: { fontSize: typography.xs, marginTop: 2 },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.sm },
+  verifiedText: { color: colors.success, fontSize: 11, fontWeight: typography.semibold },
+  verifiedCount: { minWidth: 34, height: 34, paddingHorizontal: spacing.sm, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  verifiedCountText: { color: colors.primary, fontSize: typography.sm, fontWeight: typography.bold, fontVariant: ['tabular-nums'] },
   listSection: { paddingHorizontal: spacing.lg, paddingBottom: spacing['3xl'] },
   sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
-  sectionTitle: { fontSize: typography.xl, fontWeight: typography.bold },
-  resultCount: { fontSize: typography.sm },
+  sectionEyebrow: { fontSize: 10, fontWeight: typography.bold, letterSpacing: 1 },
+  sectionTitle: { fontSize: typography.xl, fontWeight: typography.bold, marginTop: 3, letterSpacing: -0.3 },
+  resultCount: { fontSize: typography.sm, marginTop: 2 },
   loader: { marginVertical: spacing['2xl'] },
 });
