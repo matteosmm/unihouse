@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { ListingsScreen } from '../screens/student/ListingsScreen';
 import { MarketplaceScreen } from '../screens/student/MarketplaceScreen';
 import { ChatsListScreen } from '../screens/student/ChatsListScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { TransportHomeScreen } from '../screens/transport/TransportHomeScreen';
 import { useTheme } from '../context/ThemeContext';
 import { spacing } from '../theme';
 
@@ -15,13 +16,14 @@ const Tab = createBottomTabNavigator();
 
 const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
   const insets = useSafeAreaInsets();
-  const { theme, isDarkMode } = useTheme();
+  const { theme } = useTheme();
 
   const getIcon = (routeName: string, focused: boolean) => {
     const iconMap: Record<string, { active: string; inactive: string }> = {
       Home: { active: 'home', inactive: 'home-outline' },
       Listings: { active: 'business', inactive: 'business-outline' },
       Marketplace: { active: 'cart', inactive: 'cart-outline' },
+      Transport: { active: 'bus', inactive: 'bus-outline' },
       Chats: { active: 'chatbubbles', inactive: 'chatbubbles-outline' },
       Profile: { active: 'person', inactive: 'person-outline' },
     };
@@ -38,7 +40,8 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
         <View style={[
           styles.tabBarContainer,
           {
-            backgroundColor: '#FFFFFF',
+            backgroundColor: theme.card,
+            borderColor: theme.border,
           }
         ]}>
           {state.routes.map((route: any, index: number) => {
@@ -62,6 +65,9 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
                 onPress={onPress}
                 style={styles.tabButton}
                 activeOpacity={0.7}
+                accessibilityRole="tab"
+                accessibilityLabel={route.name}
+                accessibilityState={{ selected: isFocused }}
               >
                 <View style={[
                   styles.iconWrapper,
@@ -73,6 +79,9 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
                     color={isFocused ? '#B8E5D5' : '#9CA3AF'}
                   />
                 </View>
+                <Text style={[styles.tabLabel, { color: isFocused ? theme.text : theme.textSecondary }]} numberOfLines={1}>
+                  {route.name}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -95,6 +104,7 @@ export const StudentTabs = () => {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Listings" component={ListingsScreen} />
+      <Tab.Screen name="Transport" component={TransportHomeScreen} />
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} />
       <Tab.Screen name="Chats" component={ChatsListScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
@@ -123,21 +133,24 @@ const styles = StyleSheet.create({
   tabBarContainer: {
     width: '100%',
     flexDirection: 'row',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    minHeight: 68,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'space-around',
     borderRadius: 50,
+    borderWidth: 1,
   },
   tabButton: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    minWidth: 44,
   },
   iconWrapper: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 36,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
@@ -145,5 +158,10 @@ const styles = StyleSheet.create({
   },
   iconWrapperFocused: {
     backgroundColor: '#1A3C34',
+  },
+  tabLabel: {
+    fontSize: 8,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });

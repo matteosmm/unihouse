@@ -13,14 +13,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListingCard } from '../../components/Card';
 import { UpdateBanner } from '../../components/UpdateBanner';
 import { AdBanner } from '../../components/AdBanner';
 import { RemoteImage, firstImage } from '../../components/RemoteImage';
 import { MinisterWelcomeModal } from '../../components/MinisterWelcomeModal';
 import { Skeleton } from '../../components/Skeleton';
-import { useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
+import { useFabOffset, useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -165,8 +165,8 @@ export const HomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { unreadCount } = useNotifications();
   const { theme, isDarkMode } = useTheme();
-  const insets = useSafeAreaInsets();
   const tabBarClearance = useTabBarClearance();
+  const assistantBottom = useFabOffset(0);
   const [listings, setListings] = useState<Listing[]>([]);
   const [popularListings, setPopularListings] = useState<Listing[]>([]);
   const [notices, setNotices] = useState<AdminNotice[]>([]);
@@ -411,7 +411,7 @@ export const HomeScreen = ({ navigation }: any) => {
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabBarClearance }]}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabBarClearance + 72 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
@@ -494,7 +494,7 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
           <TouchableOpacity
             style={[styles.transportCta, shadows.md]}
-            onPress={() => navigation.navigate('TransportHome')}
+            onPress={() => navigation.navigate('Transport')}
             activeOpacity={0.9}
           >
             <LinearGradient colors={['#0F766E', '#0EA5E9']} style={styles.transportCtaGradient}>
@@ -646,6 +646,10 @@ export const HomeScreen = ({ navigation }: any) => {
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+      <AssistantFloatingButton
+        bottom={assistantBottom}
+        onPress={() => navigation.navigate('UniHouseAssistant')}
+      />
     </View>
   );
 };

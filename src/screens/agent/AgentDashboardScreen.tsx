@@ -17,7 +17,8 @@ import { colors, typography, spacing, gradients, shadows } from '../../theme';
 import { useTheme } from '../../context/ThemeContext';
 import { AdBanner } from '../../components/AdBanner';
 import { Skeleton } from '../../components/Skeleton';
-import { useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
+import { useFabOffset, useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 interface BookingSummary {
   id: string;
@@ -72,6 +73,7 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
   // The floating tab bar is absolutely positioned and ~65px + the bottom
   // inset tall, so a fixed 48px of padding left the last card under it.
   const tabBarClearance = useTabBarClearance();
+  const assistantBottom = useFabOffset(1);
   const [stats, setStats] = useState<AgentStats>({
     totalListings: 0,
     activeListings: 0,
@@ -391,7 +393,7 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
           contentContainerStyle={[
             styles.scrollContent,
             hasPremiumAccess && styles.premiumScrollContent,
-            { paddingBottom: tabBarClearance },
+            { paddingBottom: tabBarClearance + 128 },
           ]}
         >
           <View style={[styles.statsContainer, hasPremiumAccess && styles.premiumStatsContainer]}>
@@ -495,13 +497,6 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
                 isPremium={hasPremiumAccess}
               />
               <QuickAction
-                title="Transport"
-                icon="bus"
-                color="#0F766E"
-                onPress={() => navigation.navigate('TransportProviderDashboard')}
-                isPremium={hasPremiumAccess}
-              />
-              <QuickAction
                 title="Support Chat"
                 icon="chatbubbles"
                 color={colors.lavender}
@@ -571,6 +566,10 @@ export const AgentDashboardScreen = ({ navigation }: any) => {
           </View>
         </ScrollView>
       )}
+      <AssistantFloatingButton
+        bottom={assistantBottom}
+        onPress={() => navigation.navigate('UniHouseAssistant')}
+      />
     </SafeAreaView>
   );
 };

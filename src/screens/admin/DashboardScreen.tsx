@@ -16,11 +16,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AdBanner } from '../../components/AdBanner';
+import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Analytics } from '../../types';
 import { colors, typography, spacing, gradients } from '../../theme';
+import { useFabOffset, useTabBarClearance } from '../../hooks/useTabBarClearance';
 
 interface Activity {
   id: string;
@@ -33,6 +35,8 @@ export const DashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const { width } = useWindowDimensions();
+  const assistantBottom = useFabOffset(0);
+  const tabBarClearance = useTabBarClearance();
 
   const isCompact = width < 380;
   const horizontalSectionPadding = isCompact ? spacing.md : spacing.lg;
@@ -433,7 +437,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         style={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: tabBarClearance + 72 }]}
       >
         <Animated.View
           style={{
@@ -631,6 +635,10 @@ export const DashboardScreen = ({ navigation }: any) => {
           <AdBanner showLabel={false} />
         </View>
       </ScrollView>
+      <AssistantFloatingButton
+        bottom={assistantBottom}
+        onPress={() => navigation.navigate('UniHouseAssistant')}
+      />
     </SafeAreaView>
   );
 };

@@ -282,6 +282,15 @@ export const RegisterScreen = ({ navigation }: any) => {
                     <Picker.Item label="Transport Provider" value="transport_provider" color={colors.primary} style={styles.pickerItem} />
                   </Picker>
                 </View>
+                {accountType === 'transport_provider' && (
+                  <View style={styles.providerAccountNotice}>
+                    <View style={styles.providerNoticeIcon}><Ionicons name="bus" size={18} color={colors.primary} /></View>
+                    <View style={styles.providerNoticeCopy}>
+                      <Text style={styles.providerNoticeTitle}>Provider onboarding starts here</Text>
+                      <Text style={styles.providerNoticeBody}>After email confirmation, add your operator, licence and vehicle details for verification. Student accounts cannot apply later.</Text>
+                    </View>
+                  </View>
+                )}
               </View>
 
               {/* University Picker */}
@@ -548,6 +557,28 @@ const styles = StyleSheet.create({
   pickerIcon: {
     marginRight: spacing.xs,
   },
+  providerAccountNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 14,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  providerNoticeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D1FAE5',
+  },
+  providerNoticeCopy: { flex: 1 },
+  providerNoticeTitle: { color: colors.primary, fontSize: typography.sm, fontWeight: '700' },
+  providerNoticeBody: { color: colors.darkGray, fontSize: 11, lineHeight: 16, marginTop: 2 },
   picker: {
     flex: 1,
     height: 50,

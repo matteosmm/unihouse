@@ -55,6 +55,20 @@ export interface TransportVehicle {
   is_active: boolean;
 }
 
+export interface TransportRouteFare {
+  id: string;
+  provider_id: string;
+  pickup_location: string;
+  destination: string;
+  price_per_seat: number | string;
+  currency: 'ZMW';
+  estimated_duration_minutes: number | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  provider?: Pick<TransportProvider, 'user_id' | 'display_name' | 'provider_type' | 'status'> | null;
+}
+
 export interface TransportTrip {
   id: string;
   provider_id: string;
@@ -211,6 +225,86 @@ export const getVerifiedTransportProviders = async (): Promise<TransportProvider
     .order('display_name');
   if (error) throw error;
   return (data ?? []) as unknown as TransportProvider[];
+};
+
+export const getActiveTransportRouteFares = async (): Promise<TransportRouteFare[]> => {
+  const { data, error } = await supabase
+    .from('transport_route_fares')
+    .select(`
+      *,
+      provider:transport_providers!transport_route_fares_provider_id_fkey(
+        user_id, display_name, provider_type, status
+      )
+    `)
+    .eq('is_active', true)
+    .order('pickup_location')
+    .order('destination');
+  if (error) throw error;
+  return (data ?? []) as unknown as TransportRouteFare[];
+};
+
+export const getProviderTransportRouteFares = async (
+  providerId: string
+): Promise<TransportRouteFare[]> => {
+  const { data, error } = await supabase
+    .from('transport_route_fares')
+    .select('*')
+    .eq('provider_id', providerId)
+    .order('is_active', { ascending: false })
+    .order('pickup_location');
+  if (error) throw error;
+  return (data ?? []) as unknown as TransportRouteFare[];
+};
+
+export const createTransportRouteFare = async (params: {
+  providerId: string;
+  pickupLocation: string;
+  destination: string;
+  pricePerSeat: number;
+  estimatedDurationMinutes?: number | null;
+}): Promise<TransportRouteFare> => {
+  const { data, error } = await supabase
+    .from('transport_route_fares')
+    .insert({
+      provider_id: params.providerId,
+      pickup_location: params.pickupLocation.trim(),
+      destination: params.destination.trim(),
+      price_per_seat: params.pricePerSeat,
+      estimated_duration_minutes: params.estimatedDurationMinutes ?? null,
+    })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as unknown as TransportRouteFare;
+};
+
+export const updateTransportRouteFare = async (params: {
+  id: string;
+  pickupLocation: string;
+  destination: string;
+  pricePerSeat: number;
+  estimatedDurationMinutes?: number | null;
+  isActive: boolean;
+}): Promise<TransportRouteFare> => {
+  const { data, error } = await supabase
+    .from('transport_route_fares')
+    .update({
+      pickup_location: params.pickupLocation.trim(),
+      destination: params.destination.trim(),
+      price_per_seat: params.pricePerSeat,
+      estimated_duration_minutes: params.estimatedDurationMinutes ?? null,
+      is_active: params.isActive,
+    })
+    .eq('id', params.id)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as unknown as TransportRouteFare;
+};
+
+export const deleteTransportRouteFare = async (fareId: string): Promise<void> => {
+  const { error } = await supabase.from('transport_route_fares').delete().eq('id', fareId);
+  if (error) throw error;
 };
 
 export const getTransportTrip = async (tripId: string): Promise<TransportTrip> => {

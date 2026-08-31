@@ -12,6 +12,7 @@ import {
   registerForPushNotifications,
   unregisterPushNotifications,
   sendPushNotification,
+  shouldAppSendPush,
   startPushTokenRotationWatch,
   stopPushTokenRotationWatch,
 } from '../services/pushNotificationService';
@@ -267,12 +268,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           p_data: { user_id: newUserId, role, university },
         });
 
-        await sendPushNotification(
-          admin.id,
-          title,
-          message,
-          { type, user_id: newUserId, role, university }
-        );
+        if (await shouldAppSendPush()) {
+          await sendPushNotification(
+            admin.id,
+            title,
+            message,
+            { type, user_id: newUserId, role, university }
+          );
+        }
       }
     } catch (notifyError) {
       console.warn('Failed to notify admins about new user:', notifyError);

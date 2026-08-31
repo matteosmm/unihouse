@@ -16,71 +16,13 @@ Notifications.setNotificationHandler({
 
 import { isExpoGo } from '../utils/expoEnv';
 import { PUSH_DELIVERY_MODE, PUSH_HEALTH_TTL_MS } from '../config/push';
-import { channelIdForType, ensureNotificationChannels } from './notificationPresenter';
+import { ensureNotificationChannels } from './notificationPresenter';
 
 /**
  * Check if token is an Expo push token
  */
 const looksLikeExpoPushToken = (token: string) => {
   return token.startsWith('ExponentPushToken[') || token.startsWith('ExpoPushToken[');
-};
-
-/**
- * Check if token is an FCM token
- */
-const looksLikeFCMToken = (token: string) => {
-  // FCM tokens are typically long alphanumeric strings with colons
-  return token.length > 100 && token.includes(':') && !looksLikeExpoPushToken(token);
-};
-
-const getUserPushTokenBestEffort = async (userId: string): Promise<string | null> => {
-  // 1) Prefer RPC (works with either users.push_token or user_push_tokens depending on SQL installed)
-  try {
-    const { data: tokenData, error: tokenError } = await supabase.rpc('get_user_push_token', {
-      user_uuid: userId,
-    });
-
-    if (!tokenError && typeof tokenData === 'string' && tokenData) {
-      return tokenData;
-    }
-  } catch {
-    // ignore
-  }
-
-  // 2) Fallback to user_push_tokens table (newer schema)
-  try {
-    const { data, error } = await supabase
-      .from('user_push_tokens')
-      .select('push_token')
-      .eq('user_id', userId)
-      .eq('active', true)
-      .order('last_used_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (!error && data?.push_token) {
-      return data.push_token;
-    }
-  } catch {
-    // ignore
-  }
-
-  // 3) Fallback to users.push_token (older schema)
-  try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('push_token')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (!error && data?.push_token) {
-      return data.push_token;
-    }
-  } catch {
-    // ignore
-  }
-
-  return null;
 };
 
 /**
@@ -392,12 +334,12 @@ export const unregisterPushNotifications = async (userId: string): Promise<void>
 };
 
 /**
- * Send a push notification to a user directly via the Expo Push API.
+ * Ask the authenticated server function to deliver a push notification.
  *
- * This is intentionally client-side and Supabase-free: the sender's app posts
- * to https://exp.host/--/api/v2/push/send with the recipient's Expo push token.
- * Expo forwards to FCM (Android) / APNs (iOS), so the OS shows a heads-up popup
- * even when the recipient's app is closed â€” the WhatsApp-style behaviour.
+ * Device tokens are credentials for addressing a specific installation. They
+ * stay on the server; clients submit only the recipient and notification
+ * content. The Edge Function resolves the latest active token, sends through
+ * Expo/FCM, and records the provider ticket for later receipt checks.
  */
 export const sendPushNotification = async (
   userId: string,
@@ -411,25 +353,33 @@ export const sendPushNotification = async (
   try {
     console.log(`[PUSH] Sending notification to user: ${userId} (attempt ${retryCount + 1})`);
 
-    const pushToken = await getUserPushTokenBestEffort(userId);
+    const { data: result, error } = await supabase.functions.invoke('send-push-notification', {
+      body: {
+        userId,
+        title,
+        body,
+        data: data || {},
+      },
+    });
 
-    if (!pushToken) {
-      console.warn(`[PUSH] No push token found for user: ${userId}`);
-      return false;
+    if (error) throw error;
+    if (result?.success === true) {
+      console.log('[PUSH] Server accepted the notification for delivery.');
+      return true;
     }
 
-    console.log(`[PUSH] Token found: ${pushToken.substring(0, 40)}...`);
+    const reason = result?.reason || result?.result?.error || 'Push delivery failed';
+    console.warn(`[PUSH] ${reason}`);
 
-    if (looksLikeExpoPushToken(pushToken)) {
-      return await sendViaExpoPushAPI(pushToken, title, body, data, userId, retryCount);
+    // No token is a stable state until the recipient opens the app and
+    // registers. Retrying immediately cannot change it.
+    if (reason === 'no_token') return false;
+
+    if (retryCount < MAX_RETRIES) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      return sendPushNotification(userId, title, body, data, retryCount + 1);
     }
 
-    // Legacy: a raw FCM token from an older install. We no longer register these,
-    // and delivering them requires server-side FCM credentials we deliberately
-    // avoid. The recipient gets a fresh Expo token the next time their app opens.
-    console.warn(
-      '[PUSH] Recipient still has a legacy FCM token; skipping. It will be replaced with an Expo token on their next app launch.'
-    );
     return false;
   } catch (error) {
     console.error('[PUSH] Error:', error);
@@ -445,201 +395,14 @@ export const sendPushNotification = async (
   }
 };
 
-/**
- * Send notification via Expo Push API
- */
-const sendViaExpoPushAPI = async (
-  pushToken: string,
-  title: string,
-  body: string,
-  data: any,
-  userId: string,
-  retryCount: number
-): Promise<boolean> => {
-  const MAX_RETRIES = 2;
-
-  // Route urgent types (messages/calls) to the high-priority 'urgent' channel so
-  // they pop up as heads-up banners and can bypass Do Not Disturb. Everything
-  // else goes to 'default', which is also MAX importance - so every type pops.
-  const type = (data && (data.type as string)) || '';
-  const channelId = channelIdForType(type);
-
-  // Build message with enhanced settings for reliable closed-app delivery.
-  const message = {
-    to: pushToken,
-    sound: 'default',
-    title: title,
-    body: body,
-    data: data || {},
-    priority: 'high',
-    channelId,
-    android: {
-      channelId,
-      priority: 'high',
-      sound: 'default',
-      vibrate: [0, 250, 250, 250],
-    },
-    ios: {
-      sound: 'default',
-      _displayInForeground: true,
-    },
-    ttl: 3600,
-    expiration: Math.floor(Date.now() / 1000) + 3600,
-  };
-
-  console.log(`[PUSH] Calling Expo API...`);
-  const response = await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Accept-encoding': 'gzip, deflate',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(message),
-  });
-
-  const result = await response.json();
-  console.log(`[PUSH] Expo response:`, JSON.stringify(result));
-
-  const tickets = Array.isArray(result?.data) ? result.data : [];
-  const ticket = tickets[0] ?? result?.data ?? null;
-  const status = ticket?.status ?? null;
-  const isSuccess = status === 'ok';
-  const errorMessage =
-    ticket?.message ||
-    ticket?.details?.error ||
-    (Array.isArray(result?.errors) ? result.errors[0]?.message : undefined) ||
-    null;
-
-  const errorCode = ticket?.details?.error ?? null;
-
-  if (isSuccess) {
-    console.log(`[PUSH] âœ… Notification sent successfully!`);
-  } else {
-    console.warn('[PUSH] âŒ Failed:', errorMessage || 'Unknown error');
-    
-    // DeviceNotRegistered means this token is dead - the app was uninstalled,
-    // or the token rotated and we still hold the old one. Retrying cannot
-    // help, and leaving it active silently blocks EVERY future notification
-    // to this user. Retire it; the next app open issues a fresh one.
-    if (errorCode === 'DeviceNotRegistered') {
-      console.warn('[PUSH] Token no longer registered - deactivating it.');
-      try {
-        await supabase
-          .from('user_push_tokens')
-          .update({ active: false })
-          .eq('push_token', pushToken);
-        await supabase
-          .from('users')
-          .update({ push_token: null })
-          .eq('id', userId)
-          .eq('push_token', pushToken);
-      } catch (cleanupError) {
-        console.warn('[PUSH] Could not deactivate dead token', cleanupError);
-      }
-      return false;
-    }
-
-    // Retry on failure
-    if (retryCount < MAX_RETRIES && !errorMessage?.includes('InvalidCredentials')) {
-      console.log(`[PUSH] Retrying in 2 seconds...`);
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      return sendViaExpoPushAPI(pushToken, title, body, data, userId, retryCount + 1);
-    }
-  }
-
-  // Log push notification outcome
-  try {
-    await supabase.from('push_notification_logs').insert({
-      user_id: userId,
-      push_token: pushToken,
-      title: title,
-      body: body,
-      data: data || {},
-      status: isSuccess ? 'sent' : 'failed',
-      error_message: errorMessage,
-      receipt_id: ticket?.id || null,
-    });
-  } catch (logErr) {
-    console.warn('[PUSH] Failed to log (non-fatal)');
-  }
-
-  return isSuccess;
-};
-
-/**
- * Expo accepts up to 100 messages per request, and they do not have to be
- * identical - each entry carries its own token and data payload.
- */
-const EXPO_PUSH_BATCH_SIZE = 100;
-
-/** Cap on the size of a single `.in(...)` filter, to keep the URL sane. */
-const TOKEN_LOOKUP_CHUNK = 200;
-
-const chunk = <T,>(items: T[], size: number): T[][] => {
-  const chunks: T[][] = [];
-  for (let index = 0; index < items.length; index += size) {
-    chunks.push(items.slice(index, index + size));
-  }
-  return chunks;
-};
-
-/**
- * Resolve push tokens for many users at once.
- *
- * The per-user path (`getUserPushTokenBestEffort`) costs up to three round
- * trips EACH, which is ruinous for a broadcast. This does the same job for the
- * whole audience in a couple of queries.
- */
-const getPushTokensForUsers = async (userIds: string[]): Promise<Map<string, string>> => {
-  const tokens = new Map<string, string>();
-
-  for (const group of chunk(userIds, TOKEN_LOOKUP_CHUNK)) {
-    try {
-      const { data } = await supabase
-        .from('user_push_tokens')
-        .select('user_id, push_token, last_used_at')
-        .in('user_id', group)
-        .eq('active', true)
-        .order('last_used_at', { ascending: false });
-
-      // Ordered newest-first, so the first token seen per user is the freshest.
-      (data || []).forEach((row: any) => {
-        if (row.push_token && !tokens.has(row.user_id)) {
-          tokens.set(row.user_id, row.push_token);
-        }
-      });
-    } catch (error) {
-      console.warn('[PUSH] Bulk token lookup failed for a chunk', error);
-    }
-  }
-
-  // Older deployments only ever wrote users.push_token.
-  const missing = userIds.filter((userId) => !tokens.has(userId));
-
-  for (const group of chunk(missing, TOKEN_LOOKUP_CHUNK)) {
-    try {
-      const { data } = await supabase.from('users').select('id, push_token').in('id', group);
-
-      (data || []).forEach((row: any) => {
-        if (row.push_token) {
-          tokens.set(row.id, row.push_token);
-        }
-      });
-    } catch (error) {
-      console.warn('[PUSH] Bulk fallback token lookup failed for a chunk', error);
-    }
-  }
-
-  return tokens;
-};
-
 export interface BulkPushMessage {
   userId: string;
   title: string;
   body: string;
   data?: any;
 }
+
+const SERVER_PUSH_CONCURRENCY = 8;
 
 /**
  * Deliver many push notifications in as few requests as possible.
@@ -655,110 +418,17 @@ export interface BulkPushMessage {
 export const sendPushNotificationsBatch = async (
   messages: BulkPushMessage[]
 ): Promise<number> => {
-  const userIds = Array.from(new Set(messages.map((message) => message.userId).filter(Boolean)));
-  if (userIds.length === 0) return 0;
-
-  const tokens = await getPushTokensForUsers(userIds);
-
-  // Legacy raw FCM tokens cannot be delivered client-side; they are replaced
-  // with an Expo token the next time that user opens the app.
-  const deliverable = messages.filter((message) => {
-    const token = tokens.get(message.userId);
-    return Boolean(token && looksLikeExpoPushToken(token));
-  });
-
-  if (deliverable.length === 0) {
-    console.log('[PUSH] Bulk send: no deliverable Expo tokens in this audience');
-    return 0;
-  }
-
+  const deliverable = messages.filter((message) => Boolean(message.userId));
   let successCount = 0;
 
-  for (const batch of chunk(deliverable, EXPO_PUSH_BATCH_SIZE)) {
-    const payloads = batch.map((message) => {
-      const channelId = channelIdForType((message.data?.type as string) || '');
-
-      return {
-        to: tokens.get(message.userId) as string,
-        sound: 'default',
-        title: message.title,
-        body: message.body,
-        data: message.data || {},
-        priority: 'high',
-        channelId,
-        android: {
-          channelId,
-          priority: 'high',
-          sound: 'default',
-          vibrate: [0, 250, 250, 250],
-        },
-        ios: {
-          sound: 'default',
-          _displayInForeground: true,
-        },
-        ttl: 3600,
-      };
-    });
-
-    try {
-      const response = await fetch('https://exp.host/--/api/v2/push/send', {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Accept-encoding': 'gzip, deflate',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payloads),
-      });
-
-      const result = await response.json();
-      const tickets = Array.isArray(result?.data) ? result.data : [];
-
-      const logs: any[] = [];
-      const deadTokens: string[] = [];
-
-      batch.forEach((message, index) => {
-        const token = tokens.get(message.userId) as string;
-        const ticket = tickets[index];
-        const isSuccess = ticket?.status === 'ok';
-        const errorMessage = ticket?.message || ticket?.details?.error || null;
-
-        if (isSuccess) successCount += 1;
-        if (ticket?.details?.error === 'DeviceNotRegistered') deadTokens.push(token);
-
-        logs.push({
-          user_id: message.userId,
-          push_token: token,
-          title: message.title,
-          body: message.body,
-          data: message.data || {},
-          status: isSuccess ? 'sent' : 'failed',
-          error_message: errorMessage,
-          receipt_id: ticket?.id || null,
-        });
-      });
-
-      // A dead token silently blocks EVERY future notification to that user,
-      // so retire it here exactly as the single-send path does.
-      if (deadTokens.length > 0) {
-        try {
-          await supabase
-            .from('user_push_tokens')
-            .update({ active: false })
-            .in('push_token', deadTokens);
-        } catch (cleanupError) {
-          console.warn('[PUSH] Could not deactivate dead tokens', cleanupError);
-        }
-      }
-
-      try {
-        await supabase.from('push_notification_logs').insert(logs);
-      } catch {
-        console.warn('[PUSH] Failed to log batch (non-fatal)');
-      }
-    } catch (error) {
-      console.error('[PUSH] Bulk send failed for a batch', error);
-    }
+  for (let index = 0; index < deliverable.length; index += SERVER_PUSH_CONCURRENCY) {
+    const batch = deliverable.slice(index, index + SERVER_PUSH_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((message) =>
+        sendPushNotification(message.userId, message.title, message.body, message.data)
+      )
+    );
+    successCount += results.filter(Boolean).length;
   }
 
   console.log(`[PUSH] Bulk send: ${successCount}/${deliverable.length} delivered`);
@@ -798,11 +468,12 @@ export const createNotificationWithPush = async (
 
     if (error) throw error;
 
-    // Send push notification
-    await sendPushNotification(userId, title, message, {
-      ...data,
-      notification_id: notificationId,
-    });
+    if (await shouldAppSendPush()) {
+      await sendPushNotification(userId, title, message, {
+        ...data,
+        notification_id: notificationId,
+      });
+    }
   } catch (error) {
     console.error('Error creating notification with push:', error);
   }

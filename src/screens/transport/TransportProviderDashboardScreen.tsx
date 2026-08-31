@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,8 +14,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   cancelTransportTrip,
@@ -64,6 +66,23 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   }, [user]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  useEffect(() => {
+    if (!user?.id || provider?.status !== 'verified') return;
+
+    const channel = supabase
+      .channel(`transport-provider-bookings-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'transport_bookings' },
+        () => { void load(); }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load, provider?.status, user?.id]);
 
   const paidBookings = useMemo(
     () => bookings.filter((booking) => booking.status === 'confirmed' && booking.payment_status === 'paid'),
@@ -117,7 +136,11 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
         <TransportHeader
           title="Provider account"
           onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-          right={user?.role === 'transport_provider' ? <TouchableOpacity onPress={signOut}><Ionicons name="log-out-outline" size={24} color={colors.error} /></TouchableOpacity> : undefined}
+          right={
+            <View style={styles.headerActions}>
+              {user?.role === 'transport_provider' && <TouchableOpacity onPress={signOut}><Ionicons name="log-out-outline" size={24} color={colors.error} /></TouchableOpacity>}
+            </View>
+          }
         />
         <View style={styles.gate}>
           <TransportEmpty
@@ -129,6 +152,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             <Text style={styles.primaryBtnText}>{provider ? 'View application' : 'Register provider account'}</Text>
           </TouchableOpacity>
         </View>
+        <AssistantFloatingButton onPress={() => navigation.navigate('UniHouseAssistant')} />
       </SafeAreaView>
     );
   }
@@ -175,13 +199,26 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
           <Stat icon="checkmark-done-outline" label="Boarded" value={boardedCount} tint="#DCFCE7" iconColor="#15803D" />
         </View>
 
-        <TouchableOpacity style={styles.createBtn} onPress={() => navigation.navigate('TransportCreateTrip')}>
-          <LinearGradient colors={gradients.sunrise} style={styles.createBtnGradient}>
-            <View style={styles.createBtnIcon}><Ionicons name="add" size={20} color={colors.primary} /></View>
-            <Text style={styles.createBtnText}>Publish a new bus schedule</Text>
-            <Ionicons name="arrow-forward" size={19} color={colors.white} />
-          </LinearGradient>
-        </TouchableOpacity>
+        <View style={styles.manageRow}>
+          <TouchableOpacity style={styles.createBtn} onPress={() => navigation.navigate('TransportCreateTrip')}>
+            <LinearGradient colors={gradients.sunrise} style={styles.createBtnGradient}>
+              <View style={styles.createBtnIcon}><Ionicons name="add" size={20} color={colors.primary} /></View>
+              <View style={styles.manageCopy}>
+                <Text style={styles.manageEyebrow}>SCHEDULES</Text>
+                <Text style={styles.createBtnText}>Publish trip</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={18} color={colors.white} />
+            </LinearGradient>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.faresBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => navigation.navigate('TransportFareList')}>
+            <View style={styles.faresIcon}><Ionicons name="pricetags-outline" size={20} color={colors.primary} /></View>
+            <View style={styles.manageCopy}>
+              <Text style={[styles.faresEyebrow, { color: theme.textSecondary }]}>PRICING</Text>
+              <Text style={[styles.faresText, { color: theme.text }]}>Route fares</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={theme.textSecondary} />
+          </TouchableOpacity>
+        </View>
 
         <View style={[styles.tabs, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {(['schedules', 'manifest'] as ProviderTab[]).map((value) => (
@@ -212,6 +249,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             : <TransportEmpty icon="people-outline" title="No paid passengers" body="Paid students appear here automatically with their ticket and seat number." />
         )}
       </ScrollView>
+      <AssistantFloatingButton onPress={() => navigation.navigate('UniHouseAssistant')} />
     </SafeAreaView>
   );
 };
@@ -269,7 +307,7 @@ const ManifestRow = ({ booking, onConfirm }: { booking: TransportBooking; onConf
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loader: { marginTop: spacing['3xl'] },
-  content: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
+  content: { padding: spacing.lg, paddingBottom: 120 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   hero: { overflow: 'hidden', borderRadius: borderRadius['2xl'], padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderCurve: 'continuous', boxShadow: '0 16px 36px rgba(15,42,36,0.18)' },
   heroGlow: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -45, top: -65, backgroundColor: 'rgba(16,185,129,0.2)' },
@@ -286,10 +324,17 @@ const styles = StyleSheet.create({
   statIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
   statValue: { fontSize: typography.xl, fontWeight: typography.bold, fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 10, textAlign: 'center', marginTop: 2 },
-  createBtn: { minHeight: 56, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, marginTop: spacing.md, boxShadow: '0 10px 24px rgba(26,60,52,0.2)' },
-  createBtnGradient: { width: '100%', minHeight: 56, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+  manageRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  createBtn: { flex: 1, minHeight: 70, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 10px 24px rgba(26,60,52,0.2)' },
+  createBtnGradient: { width: '100%', minHeight: 70, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   createBtnIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  createBtnText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  manageCopy: { flex: 1 },
+  manageEyebrow: { color: 'rgba(255,255,255,0.65)', fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.8 },
+  createBtnText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold, marginTop: 2 },
+  faresBtn: { flex: 1, minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.sm, borderCurve: 'continuous' },
+  faresIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  faresEyebrow: { fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.8 },
+  faresText: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: 2 },
   tabs: { flexDirection: 'row', borderWidth: 1, borderRadius: borderRadius.lg, padding: 4, marginVertical: spacing.lg },
   tab: { flex: 1, minHeight: 40, justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: 13, alignItems: 'center' },
   tabActive: { backgroundColor: colors.primary, boxShadow: '0 4px 10px rgba(26,60,52,0.16)' },

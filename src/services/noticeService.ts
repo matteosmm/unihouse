@@ -1,5 +1,5 @@
 import { supabase } from '../config/supabase';
-import { sendBulkPushNotifications } from './pushNotificationService';
+import { sendBulkPushNotifications, shouldAppSendPush } from './pushNotificationService';
 
 interface UserIdRow {
   id: string;
@@ -80,13 +80,14 @@ export const sendNoticeToAllStudents = async ({
     console.error('Some notifications failed to insert:', failedInserts[0].error);
   }
 
-  // Send push notifications to all students
-  const studentIds = studentList.map(({ id }) => id);
-  await sendBulkPushNotifications(studentIds, title, message, {
-    actionUrl: actionUrl ?? null,
-    createdBy: createdBy ?? null,
-    university: university ?? null,
-  });
+  if (await shouldAppSendPush()) {
+    const studentIds = studentList.map(({ id }) => id);
+    await sendBulkPushNotifications(studentIds, title, message, {
+      actionUrl: actionUrl ?? null,
+      createdBy: createdBy ?? null,
+      university: university ?? null,
+    });
+  }
 
   return { recipients: studentList.length };
 };

@@ -49,6 +49,35 @@ const getTokenType = (token: string): 'fcm' | 'expo' =>
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const imageFromData = (data: any): string | null => {
+  if (!data || typeof data !== 'object') return null
+
+  const raw = data.image_url || data.image || data.thumbnail
+  if (!raw || typeof raw !== 'string') return null
+
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return null
+  if (/^https:\/\//i.test(trimmed)) return trimmed
+  if (/^[a-z]+:/i.test(trimmed)) return null
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')
+  if (!supabaseUrl) return null
+
+  const bucket = data.type === 'marketplace' ? 'marketplace' : 'listings'
+  return `${supabaseUrl}/storage/v1/object/public/${bucket}/${trimmed.replace(/^\/+/, '')}`
+}
+
+const shouldRetireToken = (error?: string): boolean => {
+  if (!error) return false
+  return [
+    'DeviceNotRegistered',
+    'NotRegistered',
+    'SenderId mismatch',
+    'UNREGISTERED',
+    'Requested entity was not found',
+  ].some((marker) => error.includes(marker))
+}
+
 serve(async (req: Request) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -68,6 +97,42 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // Database-trigger calls carry the service-role token. App calls must be
+    // made by a signed-in user, and may identify a recipient but may never
+    // supply an arbitrary device token or impersonate a database trigger.
+    const authorization = req.headers.get('Authorization') || ''
+    const isServiceRequest = authorization === `Bearer ${supabaseKey}`
+
+    if (!isServiceRequest) {
+      const callerClient = createClient(
+        supabaseUrl,
+        Deno.env.get('SUPABASE_ANON_KEY')!,
+        { global: { headers: { Authorization: authorization } } }
+      )
+      const { data: authData, error: authError } = await callerClient.auth.getUser()
+
+      if (authError || !authData.user) {
+        return new Response(JSON.stringify({ success: false, reason: 'unauthorized' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      if (payload.token || payload.record) {
+        return new Response(JSON.stringify({ success: false, reason: 'forbidden_payload' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+    }
+
+    if ((payload.title?.length || 0) > 160 || (payload.body?.length || 0) > 2000) {
+      return new Response(JSON.stringify({ success: false, reason: 'invalid_content' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     if (payload.token) {
       // Direct call with token provided
@@ -91,7 +156,7 @@ serve(async (req: Request) => {
         .eq('active', true)
         .order('last_used_at', { ascending: false })
         .limit(1)
-        .single()
+        .maybeSingle()
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
@@ -103,7 +168,7 @@ serve(async (req: Request) => {
           .from('users')
           .select('push_token')
           .eq('id', userId)
-          .single()
+          .maybeSingle()
 
         if (userData?.push_token) {
           pushToken = userData.push_token
@@ -127,7 +192,7 @@ serve(async (req: Request) => {
         .eq('active', true)
         .order('last_used_at', { ascending: false })
         .limit(1)
-        .single()
+        .maybeSingle()
 
       if (tokenData?.push_token) {
         pushToken = tokenData.push_token
@@ -139,7 +204,7 @@ serve(async (req: Request) => {
           .from('users')
           .select('push_token')
           .eq('id', record.user_id)
-          .single()
+          .maybeSingle()
 
         if (userData?.push_token) {
           pushToken = userData.push_token
@@ -151,6 +216,17 @@ serve(async (req: Request) => {
 
     if (!pushToken) {
       console.log('No push token found')
+      if (userId) {
+        await supabase.from('push_notification_logs').insert({
+          user_id: userId,
+          push_token: null,
+          title,
+          body,
+          data,
+          status: 'failed',
+          error_message: 'No active push token',
+        })
+      }
       return new Response(JSON.stringify({ success: false, reason: 'no_token' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
@@ -185,7 +261,23 @@ serve(async (req: Request) => {
         data,
         status: isSuccess ? 'sent' : 'failed',
         error_message: result.error || null,
+        receipt_id: result.ticketId || result.messageId || null,
       })
+    }
+
+    if (!isSuccess && shouldRetireToken(result.error)) {
+      await supabase
+        .from('user_push_tokens')
+        .update({ active: false })
+        .eq('push_token', pushToken)
+
+      if (userId) {
+        await supabase
+          .from('users')
+          .update({ push_token: null })
+          .eq('id', userId)
+          .eq('push_token', pushToken)
+      }
     }
 
     return new Response(JSON.stringify({ 
@@ -239,6 +331,8 @@ async function sendFCMNotification(
       return await sendExpoNotification(token, title, body, data)
     }
 
+    const image = imageFromData(data)
+
     // FCM v1 API message format
     const message = {
       message: {
@@ -246,6 +340,7 @@ async function sendFCMNotification(
         notification: {
           title,
           body,
+          ...(image ? { image } : {}),
         },
         android: {
           priority: 'high',
@@ -254,6 +349,7 @@ async function sendFCMNotification(
             sound: 'default',
             default_vibrate_timings: true,
             default_light_settings: true,
+            ...(image ? { image } : {}),
           },
         },
         apns: {
@@ -261,8 +357,10 @@ async function sendFCMNotification(
             aps: {
               sound: 'default',
               badge: 1,
+              ...(image ? { 'mutable-content': 1 } : {}),
             },
           },
+          ...(image ? { fcm_options: { image } } : {}),
         },
         data: Object.fromEntries(
           Object.entries(data || {}).map(([k, v]) => [k, String(v)])
@@ -381,6 +479,8 @@ async function sendExpoNotification(
       return { success: false, error: 'Invalid Expo token format' }
     }
 
+    const image = imageFromData(data)
+
     const message = {
       to: token,
       sound: 'default',
@@ -389,15 +489,8 @@ async function sendExpoNotification(
       data: data || {},
       priority: 'high',
       channelId: 'default',
-      android: {
-        channelId: 'default',
-        priority: 'high',
-        sound: 'default',
-      },
-      ios: {
-        sound: 'default',
-        _displayInForeground: true,
-      },
+      ...(image ? { richContent: { image } } : {}),
+      ttl: 3600,
     }
 
     const response = await fetch('https://exp.host/--/api/v2/push/send', {

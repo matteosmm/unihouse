@@ -20,7 +20,10 @@ import { useTheme } from '../../context/ThemeContext';
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   createTransportTrip,
+  formatTransportPrice,
+  getProviderTransportRouteFares,
   getTransportProvider,
+  TransportRouteFare,
   TransportVehicle,
 } from '../../services/transportService';
 import { TransportField, TransportHeader } from './TransportComponents';
@@ -42,6 +45,8 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [vehicles, setVehicles] = useState<TransportVehicle[]>([]);
+  const [fares, setFares] = useState<TransportRouteFare[]>([]);
+  const [selectedFareId, setSelectedFareId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -58,9 +63,13 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const provider = await getTransportProvider(user.id);
+      const [provider, providerFares] = await Promise.all([
+        getTransportProvider(user.id),
+        getProviderTransportRouteFares(user.id),
+      ]);
       const activeVehicles = provider?.vehicles?.filter((vehicle) => vehicle.is_active) ?? [];
       setVehicles(activeVehicles);
+      setFares(providerFares.filter((fare) => fare.is_active));
       setVehicleId((current) => current || activeVehicles[0]?.id || '');
     } catch (error) {
       console.error('Could not load transport vehicles:', error);
@@ -70,6 +79,14 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   }, [user]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const chooseFare = (fare: TransportRouteFare) => {
+    setSelectedFareId(fare.id);
+    setOrigin(fare.pickup_location);
+    setPickupArea(fare.pickup_location);
+    setDestination(fare.destination);
+    setPrice(String(fare.price_per_seat));
+  };
 
   const onDateChange = (_event: DateTimePickerEvent, value?: Date) => {
     if (Platform.OS === 'android') setPicker(null);
@@ -161,6 +178,46 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
             </ScrollView>
           ) : <Text style={[styles.help, { color: colors.error }]}>No active vehicle is registered on your provider profile.</Text>}
 
+          <View style={styles.routeHeading}>
+            <View>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Choose a published fare</Text>
+              <Text style={[styles.help, { color: theme.textSecondary }]}>Reuse a route and price, then add this trip's time and seats.</Text>
+            </View>
+            <TouchableOpacity onPress={() => navigation.navigate('TransportFareList')}>
+              <Text style={styles.manageFaresText}>Manage fares</Text>
+            </TouchableOpacity>
+          </View>
+          {fares.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fareRow}>
+              {fares.map((fare) => {
+                const selected = selectedFareId === fare.id;
+                return (
+                  <TouchableOpacity
+                    key={fare.id}
+                    style={[styles.fareChip, { backgroundColor: selected ? colors.primary : theme.card, borderColor: selected ? colors.primary : theme.border }]}
+                    onPress={() => chooseFare(fare)}
+                  >
+                    <View style={styles.fareChipTop}>
+                      <Ionicons name="git-commit-outline" size={18} color={selected ? '#A7F3D0' : colors.primary} />
+                      <Text style={[styles.fareChipPrice, { color: selected ? colors.white : colors.primary }]}>{formatTransportPrice(fare.price_per_seat)}</Text>
+                    </View>
+                    <Text style={[styles.fareChipRoute, { color: selected ? colors.white : theme.text }]} numberOfLines={1}>{fare.pickup_location}</Text>
+                    <Text style={[styles.fareChipDestination, { color: selected ? 'rgba(255,255,255,0.7)' : theme.textSecondary }]} numberOfLines={1}>to {fare.destination}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <TouchableOpacity style={[styles.emptyFare, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => navigation.navigate('TransportFareList')}>
+              <View style={styles.emptyFareIcon}><Ionicons name="pricetags-outline" size={21} color={colors.primary} /></View>
+              <View style={styles.emptyFareCopy}>
+                <Text style={[styles.emptyFareTitle, { color: theme.text }]}>Create your route price list</Text>
+                <Text style={[styles.emptyFareBody, { color: theme.textSecondary }]}>Students can compare your pickup-to-destination fares before booking.</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Route</Text>
           <TransportField label="Origin" value={origin} onChangeText={setOrigin} placeholder="e.g. CBU main campus" />
           <TransportField label="Destination" value={destination} onChangeText={setDestination} placeholder="e.g. Kitwe town centre" />
@@ -231,6 +288,19 @@ const styles = StyleSheet.create({
   vehicleName: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: spacing.sm },
   vehiclePlate: { fontSize: typography.xs, marginTop: 2 },
   help: { fontSize: typography.sm, marginBottom: spacing.md },
+  routeHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  manageFaresText: { color: colors.primary, fontSize: typography.xs, fontWeight: typography.bold },
+  fareRow: { gap: spacing.sm, paddingBottom: spacing.md },
+  fareChip: { width: 174, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous' },
+  fareChipTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  fareChipPrice: { fontSize: typography.sm, fontWeight: typography.bold },
+  fareChipRoute: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: spacing.sm },
+  fareChipDestination: { fontSize: typography.xs, marginTop: 2 },
+  emptyFare: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, marginBottom: spacing.md, borderCurve: 'continuous' },
+  emptyFareIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  emptyFareCopy: { flex: 1 },
+  emptyFareTitle: { fontSize: typography.sm, fontWeight: typography.bold },
+  emptyFareBody: { fontSize: 10, lineHeight: 15, marginTop: 2 },
   scheduleLabel: { fontSize: typography.xs, fontWeight: typography.semibold, marginBottom: spacing.xs },
   dateRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   dateBtn: { flex: 1, minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg },

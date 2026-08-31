@@ -4,7 +4,9 @@ import { TransportProviderDashboardScreen } from '../screens/transport/Transport
 import { TransportProviderApplicationScreen } from '../screens/transport/TransportProviderApplicationScreen';
 import { TransportCreateTripScreen } from '../screens/transport/TransportCreateTripScreen';
 import { TransportTripDetailScreen } from '../screens/transport/TransportTripDetailScreen';
+import { TransportFareListScreen } from '../screens/transport/TransportFareListScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
+import { UniHouseAssistantScreen } from '../screens/assistant/UniHouseAssistantScreen';
 
 const Stack = createStackNavigator();
 
@@ -14,6 +16,8 @@ export const TransportProviderStack = () => (
     <Stack.Screen name="TransportProviderApplication" component={TransportProviderApplicationScreen} />
     <Stack.Screen name="TransportCreateTrip" component={TransportCreateTripScreen} />
     <Stack.Screen name="TransportTripDetail" component={TransportTripDetailScreen} />
+    <Stack.Screen name="TransportFareList" component={TransportFareListScreen} />
     <Stack.Screen name="Notifications" component={NotificationScreen} />
+    <Stack.Screen name="UniHouseAssistant" component={UniHouseAssistantScreen} />
   </Stack.Navigator>
 );

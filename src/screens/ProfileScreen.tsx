@@ -295,6 +295,11 @@ export const ProfileScreen = ({ navigation }: any) => {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Support</Text>
           <View style={[styles.menuContainer, { backgroundColor: theme.card }]}>
+            <MenuItem
+              icon="sparkles-outline"
+              title="UniHouse Assistant"
+              onPress={() => navigation.navigate('UniHouseAssistant')}
+            />
             {user?.role === 'student' ? (
               <MenuItem
                 icon="chatbubbles-outline"

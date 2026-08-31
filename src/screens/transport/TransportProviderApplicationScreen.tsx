@@ -25,7 +25,7 @@ import {
   TransportProvider,
   TransportProviderType,
 } from '../../services/transportService';
-import { TransportField, TransportHeader, TransportStatusBadge } from './TransportComponents';
+import { TransportEmpty, TransportField, TransportHeader, TransportStatusBadge } from './TransportComponents';
 
 const TYPES: TransportProviderType[] = ['student_driver', 'taxi_driver', 'minibus_operator'];
 
@@ -97,6 +97,21 @@ export const TransportProviderApplicationScreen = ({ navigation }: any) => {
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
         <TransportHeader title="Provider registration" onBack={() => navigation.goBack()} />
         <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
+      </SafeAreaView>
+    );
+  }
+
+  if (user?.role !== 'transport_provider') {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+        <TransportHeader title="Provider registration" onBack={() => navigation.goBack()} />
+        <View style={styles.statusContent}>
+          <TransportEmpty
+            icon="lock-closed-outline"
+            title="Provider account required"
+            body="Transport providers must choose the Transport Provider account type during registration. Student and agent accounts cannot apply from inside the app."
+          />
+        </View>
       </SafeAreaView>
     );
   }

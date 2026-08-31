@@ -15,7 +15,7 @@ import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
-import { sendPushNotification } from '../../services/pushNotificationService';
+import { sendPushNotification, shouldAppSendPush } from '../../services/pushNotificationService';
 import { colors, typography, spacing, gradients } from '../../theme';
 
 export const ApplyAdvertisingScreen = ({ navigation }: any) => {
@@ -65,13 +65,14 @@ export const ApplyAdvertisingScreen = ({ navigation }: any) => {
             p_data: { application_id: applicationData.id },
           });
           
-          // Send push notification
-          await sendPushNotification(
-            admin.id,
-            '📢 New Ad Application',
-            `${user?.full_name} has applied for advertising (${durationWeeks} week${parseInt(durationWeeks) > 1 ? 's' : ''})`,
-            { type: 'advertising', application_id: applicationData.id }
-          );
+          if (await shouldAppSendPush()) {
+            await sendPushNotification(
+              admin.id,
+              '📢 New Ad Application',
+              `${user?.full_name} has applied for advertising (${durationWeeks} week${parseInt(durationWeeks) > 1 ? 's' : ''})`,
+              { type: 'advertising', application_id: applicationData.id }
+            );
+          }
         }
       }
 

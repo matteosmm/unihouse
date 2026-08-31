@@ -23,6 +23,12 @@ supabase/
 # Local scratch
 *.log
 
+# Local environment files are never uploaded. Required client-side build
+# values are configured in the matching EAS environment instead.
+.env
+.env.*
+!.env.example
+
 # Stray duplicate copy of the whole project (has its own .git).
 # Excluded so it cannot double the upload or shadow modules.
 unihouse/

@@ -236,12 +236,6 @@ export const setupFirebaseMessageHandlers = (navigation: any) => {
     const firebaseAvailable = await initializeFirebase();
 
     if (firebaseAvailable && messaging) {
-      // Handle background messages
-      messaging().setBackgroundMessageHandler(async (remoteMessage: any) => {
-        console.log('[FCM] Background message:', remoteMessage);
-        // The notification will be displayed automatically by Firebase
-      });
-
       // Handle foreground messages
       const unsubscribeForeground = messaging().onMessage(async (remoteMessage: any) => {
         console.log('[FCM] Foreground message:', remoteMessage);

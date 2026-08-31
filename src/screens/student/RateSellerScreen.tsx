@@ -15,7 +15,7 @@ import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../config/supabase';
-import { sendPushNotification } from '../../services/pushNotificationService';
+import { sendPushNotification, shouldAppSendPush } from '../../services/pushNotificationService';
 import { colors, typography, spacing, gradients } from '../../theme';
 
 export const RateSellerScreen = ({ route, navigation }: any) => {
@@ -77,12 +77,13 @@ export const RateSellerScreen = ({ route, navigation }: any) => {
         data: { rating, buyer_id: user?.id },
       });
 
-      // The row alone only shows in-app; push is what makes it pop.
-      await sendPushNotification(sellerId, 'New Rating Received', ratingMessage, {
-        type: 'review',
-        rating,
-        buyer_id: user?.id,
-      });
+      if (await shouldAppSendPush()) {
+        await sendPushNotification(sellerId, 'New Rating Received', ratingMessage, {
+          type: 'review',
+          rating,
+          buyer_id: user?.id,
+        });
+      }
 
       Alert.alert('Success', 'Thank you for rating the seller!', [
         {

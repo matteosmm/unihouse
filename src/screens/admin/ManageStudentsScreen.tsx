@@ -13,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
-import { sendPushNotification } from '../../services/pushNotificationService';
+import { sendPushNotification, shouldAppSendPush } from '../../services/pushNotificationService';
 import { User } from '../../types';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
@@ -79,13 +79,14 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
         read: false,
       });
 
-      // The row alone only shows in-app; push is what makes it pop.
-      await sendPushNotification(
-        studentId,
-        'Marketplace Access Approved!',
-        'You can now upload items to the marketplace.',
-        { type: 'marketplace' }
-      );
+      if (await shouldAppSendPush()) {
+        await sendPushNotification(
+          studentId,
+          'Marketplace Access Approved!',
+          'You can now upload items to the marketplace.',
+          { type: 'marketplace' }
+        );
+      }
 
       Alert.alert('Success', `Marketplace access granted to ${studentName}`);
       fetchStudents();
