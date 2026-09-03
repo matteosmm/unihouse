@@ -28,7 +28,7 @@ const features = [
   {
     icon: 'home',
     title: 'Find Your Perfect Home',
-    description: 'Browse verified listings for rooms, apartments, and houses near CBU campus. Filter by price, location, and amenities.',
+    description: 'Browse verified CBU listings for rooms, apartments, and houses. Filter by price, location, and amenities.',
     color: colors.primary,
     badge: 'Popular',
   },

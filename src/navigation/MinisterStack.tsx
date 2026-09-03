@@ -10,7 +10,6 @@ import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen
 import { ManageListingsScreen } from '../screens/admin/ManageListingsScreen';
 import { AddListingScreen } from '../screens/admin/AddListingScreen';
 import { EditListingScreen } from '../screens/admin/EditListingScreen';
-import { ManageHomeAdsScreen } from '../screens/admin/ManageHomeAdsScreen';
 import { UploadAdScreen } from '../screens/admin/UploadAdScreen';
 import { ManageAgentVerificationsScreen } from '../screens/admin/ManageAgentVerificationsScreen';
 import { NotificationScreen } from '../screens/NotificationScreen';
@@ -40,7 +39,6 @@ export const MinisterStack = () => {
       <Stack.Screen name="ManageListings" component={ManageListingsScreen} />
       <Stack.Screen name="AddListing" component={AddListingScreen} />
       <Stack.Screen name="EditListing" component={EditListingScreen} />
-      <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
       <Stack.Screen name="UploadAd" component={UploadAdScreen} />
       <Stack.Screen name="ManageAgentVerifications" component={ManageAgentVerificationsScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />

@@ -158,7 +158,7 @@ export const AgentManageListingsScreen = ({ navigation }: any) => {
           ) : null}
         </View>
 
-        {/* Landlord contact â€” so availability can be confirmed before a
+        {/* Landlord contact — so availability can be confirmed before a
             student is sent to the house. */}
         {item.landlord_phone ? (
           <TouchableOpacity

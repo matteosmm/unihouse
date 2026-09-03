@@ -84,9 +84,9 @@ export const kwacha = (ngwee: number | null | undefined): string =>
   `K${((ngwee ?? 0) / 100).toFixed(2)}`;
 
 export const formatDate = (iso: string | null | undefined): string => {
-  if (!iso) return 'â€”';
+  if (!iso) return '—';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'â€”';
+  if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleDateString(undefined, {
     day: '2-digit',
     month: 'short',
@@ -95,9 +95,9 @@ export const formatDate = (iso: string | null | undefined): string => {
 };
 
 export const formatDateTime = (iso: string | null | undefined): string => {
-  if (!iso) return 'â€”';
+  if (!iso) return '—';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'â€”';
+  if (Number.isNaN(d.getTime())) return '—';
   return `${formatDate(iso)} at ${d.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
@@ -164,7 +164,7 @@ export const buildReceiptHtml = (r: PaymentReceipt): string => {
 
   if (r.provider_ref) lines.push(row('Provider reference', r.provider_ref));
 
-  lines.push(row('Paid by', r.payer_name || 'â€”'));
+  lines.push(row('Paid by', r.payer_name || '—'));
   if (r.payer_email) lines.push(row('Email', r.payer_email));
   if (r.msisdn) {
     lines.push(

@@ -163,7 +163,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
               await load();
               Alert.alert(
                 'Confirmed',
-                'Save any details you still need â€” they close at the end of today.'
+                'Save any details you still need — they close at the end of today.'
               );
             } catch (e: any) {
               Alert.alert('Could not confirm', e?.message ?? 'Please try again.');
@@ -268,7 +268,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
           <View style={styles.routeRow}>
             <Ionicons name="navigate" size={16} color={colors.primary} />
             <Text style={[styles.routeText, { color: theme.text }]}>
-              {fmtDistance(routeInfo.distance)} Â· {fmtDuration(routeInfo.duration)}
+              {fmtDistance(routeInfo.distance)} · {fmtDuration(routeInfo.duration)}
             </Text>
           </View>
         ) : (

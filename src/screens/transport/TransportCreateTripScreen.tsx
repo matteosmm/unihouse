@@ -59,6 +59,7 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
   const [picker, setPicker] = useState<{ target: 'departure' | 'arrival'; mode: 'date' | 'time' } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [payoutReady, setPayoutReady] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -68,6 +69,9 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
         getProviderTransportRouteFares(user.id),
       ]);
       const activeVehicles = provider?.vehicles?.filter((vehicle) => vehicle.is_active) ?? [];
+      setPayoutReady(Boolean(
+        provider?.payment_phone && provider?.payout_operator && provider?.payout_name && provider?.payout_verified_at
+      ));
       setVehicles(activeVehicles);
       setFares(providerFares.filter((fare) => fare.is_active));
       setVehicleId((current) => current || activeVehicles[0]?.id || '');
@@ -97,6 +101,10 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
 
   const submit = async () => {
     if (!user) return;
+    if (!payoutReady) {
+      Alert.alert('Driver payment account required', 'Return to the provider dashboard and verify the mobile money account that will receive student fares.');
+      return;
+    }
     const priceValue = Number(price);
     const seatCount = Number(seats);
     const selectedVehicle = vehicles.find((vehicle) => vehicle.id === vehicleId);
@@ -161,6 +169,12 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
               <Text style={styles.introBody}>Students will see live times, seats and pricing as soon as you publish.</Text>
             </View>
           </LinearGradient>
+          {!payoutReady ? (
+            <View style={styles.payoutWarning}>
+              <Ionicons name="warning-outline" size={21} color="#B45309" />
+              <Text style={styles.payoutWarningText}>A verified driver payout account is required before this trip can be published.</Text>
+            </View>
+          ) : null}
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Vehicle</Text>
           {vehicles.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleRow}>
@@ -254,7 +268,7 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
           </View>
           <TransportField label="Trip notes (optional)" value={notes} onChangeText={setNotes} placeholder="Luggage limits or other useful details" multiline maxLength={1000} />
 
-          <TouchableOpacity style={[styles.publishBtn, (!vehicles.length || submitting) && styles.disabled]} onPress={submit} disabled={!vehicles.length || submitting}>
+          <TouchableOpacity style={[styles.publishBtn, (!vehicles.length || !payoutReady || submitting) && styles.disabled]} onPress={submit} disabled={!vehicles.length || !payoutReady || submitting}>
             <LinearGradient colors={gradients.sunrise} style={styles.publishGradient}>
               {submitting ? <ActivityIndicator color={colors.white} /> : (
                 <>
@@ -282,6 +296,8 @@ const styles = StyleSheet.create({
   introEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
   introTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: 3 },
   introBody: { color: 'rgba(255,255,255,0.68)', fontSize: 10, lineHeight: 15, marginTop: 3 },
+  payoutWarning: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: borderRadius.lg, backgroundColor: '#FEF3C7', marginBottom: spacing.md },
+  payoutWarningText: { flex: 1, color: '#92400E', fontSize: typography.xs, lineHeight: 18, fontWeight: typography.semibold },
   sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold, marginTop: spacing.sm, marginBottom: spacing.md, letterSpacing: -0.2 },
   vehicleRow: { gap: spacing.sm, paddingBottom: spacing.sm },
   vehicleChip: { minWidth: 158, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous' },

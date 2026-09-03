@@ -168,7 +168,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
               </View>
             </View>
             <Text style={[styles.meta, { color: theme.textSecondary }]}>
-              {complaint.category} Â· {new Date(complaint.created_at).toLocaleString()}
+              {complaint.category} · {new Date(complaint.created_at).toLocaleString()}
             </Text>
             {isStaff && complaint.student && (
               <Text style={[styles.meta, { color: theme.textSecondary }]}>
@@ -236,7 +236,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
                 >
                   <Text style={[styles.bubbleSender, { color: mine ? 'rgba(255,255,255,0.85)' : theme.textSecondary }]}>
                     {r.sender?.full_name ?? 'User'}
-                    {r.sender?.role && r.sender.role !== 'student' ? ' Â· Staff' : ''}
+                    {r.sender?.role && r.sender.role !== 'student' ? ' · Staff' : ''}
                   </Text>
                   <Text style={[styles.bubbleText, { color: mine ? colors.white : theme.text }]}>
                     {r.message}

@@ -292,10 +292,10 @@ export const LocationPickerModal: React.FC<Props> = ({
               <View style={styles.addressRow}>
                 <Ionicons name="pin" size={16} color={colors.primary} />
                 {resolving ? (
-                  <Text style={styles.addressPending}>Looking up the addressâ€¦</Text>
+                  <Text style={styles.addressPending}>Looking up the address…</Text>
                 ) : (
                   <Text style={styles.address} numberOfLines={2}>
-                    {address ?? 'No street address here â€” check the pin is on the right building.'}
+                    {address ?? 'No street address here — check the pin is on the right building.'}
                   </Text>
                 )}
               </View>

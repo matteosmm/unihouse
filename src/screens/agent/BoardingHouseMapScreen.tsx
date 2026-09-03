@@ -63,7 +63,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
       const rows = data ?? [];
       const pinned = rows.filter((l: any) => hasValidCoords(l.latitude, l.longitude));
       // Houses saved before pinning was required have no coordinates and
-      // cannot appear on a map â€” say so rather than letting them vanish.
+      // cannot appear on a map — say so rather than letting them vanish.
       setUnpinned(rows.length - pinned.length);
 
       const pts: MapMarker[] = pinned
@@ -89,9 +89,9 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
                 : undefined,
             address: [l.pinned_address || l.location, l.type ? String(l.type).replace('_', ' ') : null]
               .filter(Boolean)
-              .join(' Â· ') || undefined,
+              .join(' · ') || undefined,
             note: overdue
-              ? 'Occupancy deadline passed â€” refresh it'
+              ? 'Occupancy deadline passed — refresh it'
               : l.occupied_until && status !== 'available'
               ? `Free after ${new Date(l.occupied_until).toLocaleDateString()}`
               : undefined,
@@ -223,7 +223,7 @@ export const BoardingHouseMapScreen = ({ route, navigation }: any) => {
             {locating ? (
               <View style={styles.footerRow}>
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.footerHint}>Finding your locationâ€¦</Text>
+                <Text style={styles.footerHint}>Finding your location…</Text>
               </View>
             ) : !origin ? (
               <TouchableOpacity style={styles.footerRow} onPress={retryLocation}>

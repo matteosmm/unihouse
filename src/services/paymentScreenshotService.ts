@@ -163,7 +163,7 @@ export const verifyPaymentScreenshot = async (
         if (await shouldAppSendPush()) {
           await sendPushNotification(
             screenshot.user_id,
-            'âœ… Payment Approved',
+            '✅ Payment Approved',
             `Your payment of K${screenshot.amount} has been approved!`,
             { type: 'approval', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
           );
@@ -191,7 +191,7 @@ export const verifyPaymentScreenshot = async (
         if (await shouldAppSendPush()) {
           await sendPushNotification(
             screenshot.user_id,
-            'âŒ Payment Rejected',
+            '❌ Payment Rejected',
             `Your payment has been rejected. ${adminNotes || 'Please contact support.'}`,
             { type: 'rejection', screenshot_id: screenshotId, reference_type: screenshot.reference_type }
           );
@@ -261,7 +261,7 @@ const updateRelatedPaymentStatus = async (
           if (await shouldAppSendPush()) {
             await sendPushNotification(
               item.seller_id,
-              'ðŸŽ‰ Item Approved',
+              '🎉 Item Approved',
               `Your item "${item.title}" is now live in the marketplace!`,
               { type: 'marketplace', item_id: referenceId }
             );

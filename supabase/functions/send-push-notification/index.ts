@@ -78,6 +78,86 @@ const shouldRetireToken = (error?: string): boolean => {
   ].some((marker) => error.includes(marker))
 }
 
+/**
+ * Expo's send endpoint returns a ticket, not a delivery confirmation. Reconcile
+ * recent tickets opportunistically whenever the function runs so stale device
+ * tokens are retired and the delivery log reflects the final provider result.
+ */
+const reconcileExpoReceipts = async (supabase: any): Promise<void> => {
+  try {
+    const now = Date.now()
+    const { data: pending, error } = await supabase
+      .from('push_notification_logs')
+      .select('id, receipt_id, push_token, user_id')
+      .eq('status', 'sent')
+      .not('receipt_id', 'is', null)
+      .gte('created_at', new Date(now - 24 * 60 * 60 * 1000).toISOString())
+      .lte('created_at', new Date(now - 60 * 1000).toISOString())
+      .limit(100)
+
+    if (error || !pending?.length) return
+
+    const receiptIds = pending
+      .map((row: any) => row.receipt_id)
+      .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0)
+
+    if (!receiptIds.length) return
+
+    const response = await fetch('https://exp.host/--/api/v2/push/getReceipts', {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ids: receiptIds }),
+    })
+
+    if (!response.ok) return
+
+    const result = await response.json()
+    const receipts = result?.data || {}
+
+    await Promise.all(
+      pending.map(async (row: any) => {
+        const receipt = receipts[row.receipt_id]
+        if (!receipt) return
+
+        if (receipt.status === 'ok') {
+          await supabase
+            .from('push_notification_logs')
+            .update({ status: 'delivered', error_message: null })
+            .eq('id', row.id)
+          return
+        }
+
+        const providerError = receipt.details?.error || receipt.message || 'Expo delivery failed'
+        await supabase
+          .from('push_notification_logs')
+          .update({ status: 'failed', error_message: providerError })
+          .eq('id', row.id)
+
+        if (row.push_token && shouldRetireToken(providerError)) {
+          await supabase
+            .from('user_push_tokens')
+            .update({ active: false })
+            .eq('push_token', row.push_token)
+
+          if (row.user_id) {
+            await supabase
+              .from('users')
+              .update({ push_token: null })
+              .eq('id', row.user_id)
+              .eq('push_token', row.push_token)
+          }
+        }
+      })
+    )
+  } catch (error) {
+    // Receipt cleanup must never prevent a new notification from being sent.
+    console.warn('Expo receipt reconciliation failed:', getErrorMessage(error))
+  }
+}
+
 serve(async (req: Request) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -97,6 +177,8 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     const supabase = createClient(supabaseUrl, supabaseKey)
+
+    await reconcileExpoReceipts(supabase)
 
     // Database-trigger calls carry the service-role token. App calls must be
     // made by a signed-in user, and may identify a recipient but may never

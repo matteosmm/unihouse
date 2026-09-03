@@ -31,11 +31,11 @@ const looksLikeExpoPushToken = (token: string) => {
  * We standardise on Expo push tokens (ExponentPushToken[...]). On Android, Expo
  * delivers these through Firebase Cloud Messaging using the bundled
  * google-services.json, so notifications pop up as heads-up banners even when
- * the app is fully closed â€” no Supabase edge function or FCM server key handling
+ * the app is fully closed — no Supabase edge function or FCM server key handling
  * required on the client.
  *
  * Requirements for closed-app delivery (all build-time, not code):
- *  - A development or production build (NOT Expo Go â€” remote push is disabled
+ *  - A development or production build (NOT Expo Go — remote push is disabled
  *    in Expo Go on Android since SDK 53).
  *  - FCM credentials uploaded to the Expo project (`eas credentials`), so Expo's
  *    push service can talk to your Firebase project.
@@ -94,16 +94,14 @@ export const registerForPushNotifications = async (
       console.warn('Expo project ID not found. Push token registration may fail.');
     }
 
-    // Reuse the existing token only if it is already an Expo push token.
-    // Anything else (e.g. a legacy raw FCM token) is discarded so we re-fetch
-    // a proper Expo token â€” this migrates old installs onto the new pipeline.
-    let token: string | null =
-      existingToken && looksLikeExpoPushToken(existingToken) ? existingToken : null;
-
-    if (token) {
-      console.log('Using existing Expo push token');
-    } else {
-      // Get a fresh Expo push token
+    // Never trust the database token as proof that this installation is still
+    // registered. Expo can accept an old token and only report
+    // DeviceNotRegistered later through the push receipt. Re-resolving the
+    // token on every signed-in bootstrap lets a reinstalled app, restored
+    // backup, or rotated FCM/APNs registration repair itself as soon as it is
+    // opened again.
+    let token: string | null = null;
+    try {
       const tokenData = await Notifications.getExpoPushTokenAsync(
         projectId
           ? {
@@ -112,8 +110,15 @@ export const registerForPushNotifications = async (
           : undefined
       );
       token = tokenData.data;
-
-      console.log('Push token:', token);
+    } catch (tokenError) {
+      // A temporary network outage should not erase a token that may still be
+      // valid. Keep it as a fallback, but retry a fresh lookup on next launch.
+      if (existingToken && looksLikeExpoPushToken(existingToken)) {
+        console.warn('[PUSH] Could not refresh Expo token; keeping the existing token', tokenError);
+        token = existingToken;
+      } else {
+        throw tokenError;
+      }
     }
 
     if (!token || typeof token !== 'string' || !looksLikeExpoPushToken(token)) {
@@ -127,6 +132,12 @@ export const registerForPushNotifications = async (
       brand: Device.brand ?? null,
       model: Device.modelName ?? null,
       osVersion: Device.osVersion ?? null,
+      tokenType: 'expo',
+      expoProjectId: projectId,
+      applicationId:
+        Platform.OS === 'android'
+          ? Constants.expoConfig?.android?.package ?? null
+          : Constants.expoConfig?.ios?.bundleIdentifier ?? null,
     };
 
     // Prefer SECURITY DEFINER RPC (works even when strict RLS blocks direct inserts).
@@ -273,7 +284,7 @@ export const startPushTokenRotationWatch = (userId: string): void => {
 
   try {
     tokenRotationSubscription = Notifications.addPushTokenListener(() => {
-      console.log('[PUSH] Device push token rotated â€” re-registering');
+      console.log('[PUSH] Device push token rotated — re-registering');
       registerForPushNotifications(userId, null).catch((error) =>
         console.warn('[PUSH] Failed to re-register after token rotation', error)
       );

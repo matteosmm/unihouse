@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useChatKeyboard } from '../../hooks/useChatKeyboard';
 import {
   askUniHouseAssistant,
   AssistantHistoryItem,
@@ -90,6 +90,12 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const {
+    behavior: keyboardBehavior,
+    keyboardVerticalOffset,
+    keyboardOffset,
+    inputBottomPadding,
+  } = useChatKeyboard();
   const listRef = useRef<any>(null);
   const roleGuidance = ROLE_GUIDANCE[user?.role ?? 'student'];
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -194,8 +200,9 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.container, { backgroundColor: theme.background, paddingBottom: keyboardOffset }]}
+      behavior={keyboardBehavior}
+      keyboardVerticalOffset={keyboardVerticalOffset}
     >
       <StatusBar style="light" />
 
@@ -282,7 +289,7 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
           {
             backgroundColor: theme.card,
             borderTopColor: theme.border,
-            paddingBottom: Math.max(insets.bottom, spacing.md),
+            paddingBottom: spacing.md + inputBottomPadding,
           },
         ]}
       >

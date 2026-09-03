@@ -129,8 +129,8 @@ export const ManageStudentsScreen = ({ navigation }: any) => {
 
   const deleteAccount = async (studentId: string, studentName: string) => {
     Alert.alert(
-      'âš ï¸ Delete Account',
-      `Are you sure you want to permanently delete ${studentName}'s account?\n\nThis will:\nâ€¢ Delete all their data\nâ€¢ Remove their bookings\nâ€¢ Delete their marketplace items\nâ€¢ Remove their chat messages\n\nThis action cannot be undone!`,
+      '⚠️ Delete Account',
+      `Are you sure you want to permanently delete ${studentName}'s account?\n\nThis will:\n• Delete all their data\n• Remove their bookings\n• Delete their marketplace items\n• Remove their chat messages\n\nThis action cannot be undone!`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

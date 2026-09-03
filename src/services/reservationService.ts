@@ -108,7 +108,7 @@ export const getMyReservations = async (studentId: string) => {
 
 /**
  * Create the reservation. It starts 'awaiting_payment' and only the payment
- * webhook can promote it â€” the app cannot mark itself paid.
+ * webhook can promote it — the app cannot mark itself paid.
  */
 export const createReservation = async (params: {
   listingId: string;
@@ -189,7 +189,7 @@ const invokeWithTimeout = async (
  *
  * supabase-js reports every non-2xx as the same opaque string, "Edge Function
  * returned a non-2xx status code", and hides the body on `error.context`.
- * Without unwrapping it the user is told nothing at all â€” the function may
+ * Without unwrapping it the user is told nothing at all — the function may
  * have said "Bila is not configured yet" or "Reservation not found" and none
  * of it reaches the screen.
  */
@@ -212,7 +212,7 @@ const describeFunctionError = async (error: any, fallback: string): Promise<stri
       if (text) return text;
     }
   } catch {
-    // Body already consumed or not JSON â€” fall through.
+    // Body already consumed or not JSON — fall through.
   }
 
   if (res?.status) return `${fallback} (HTTP ${res.status})`;
@@ -221,7 +221,7 @@ const describeFunctionError = async (error: any, fallback: string): Promise<stri
 
 /**
  * Ask Bila to prompt the student's handset. Confirmation never comes back
- * through this call â€” it arrives on the server webhook â€” so the UI must
+ * through this call — it arrives on the server webhook — so the UI must
  * watch the reservation rather than trust this response.
  */
 export const initiatePayment = async (params: {
@@ -281,13 +281,13 @@ export const getLatestPayment = async (reservationId: string) => {
  *
  * Polls rather than subscribing: a realtime subscription would need RLS to
  * expose the row on UPDATE, and this runs for at most a couple of minutes on
- * one screen. Resolves false on timeout â€” the payment may still land later,
+ * one screen. Resolves false on timeout — the payment may still land later,
  * so the caller must not treat that as failure.
  */
 /**
  * Ask the server to confirm the payment with Bila directly.
  *
- * The webhook is the fast path but not the only one â€” it can be rejected,
+ * The webhook is the fast path but not the only one — it can be rejected,
  * delayed or lost. Bila always knows the true state, so this closes the gap.
  */
 export const verifyPayment = async (reservationId: string) => {
@@ -344,7 +344,7 @@ export const waitForPayment = async (
 
 /**
  * Coordinates and contact details. Throws unless the caller has a PAID
- * reservation â€” the check lives in the database, so hiding the button is a
+ * reservation — the check lives in the database, so hiding the button is a
  * courtesy rather than the actual protection.
  */
 export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDetails> => {
@@ -360,7 +360,7 @@ export const getUnlockedDetails = async (listingId: string): Promise<UnlockedDet
 /**
  * Confirm the student has entered the house.
  *
- * Closes the contact/location window at the end of today. Idempotent â€” the
+ * Closes the contact/location window at the end of today. Idempotent — the
  * database keeps the first timestamp, so confirming twice cannot extend it.
  */
 /**

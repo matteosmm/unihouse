@@ -8,6 +8,8 @@ node_modules/
 .expo/
 dist/
 web-build/
+output/
+tmp/
 .git/
 
 # Documentation & database scripts (not used by the native build)

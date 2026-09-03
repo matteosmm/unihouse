@@ -46,7 +46,7 @@ interface MapboxWebMapProps {
    * Mapbox Directions API. Requires `origin` to be set.
    */
   routing?: boolean;
-  /** The traveller's position â€” start point for routing. */
+  /** The traveller's position — start point for routing. */
   origin?: { latitude: number; longitude: number } | null;
   routeProfile?: RouteProfile;
   onRoute?: (info: RouteInfo) => void;
@@ -74,7 +74,7 @@ interface MapboxWebMapProps {
 }
 
 /**
- * Mapbox GL JS rendered inside a WebView. Uses the public pk token â€” no native
+ * Mapbox GL JS rendered inside a WebView. Uses the public pk token — no native
  * Mapbox SDK required, so it works in any build and needs no secret token.
  *
  * Routing is performed inside the WebView against the Mapbox Directions API so
@@ -441,7 +441,7 @@ ${
     if (pendingRoute) { var p = pendingRoute; pendingRoute = null; routeTo(p); }
   });
 
-  // Switching basemap wipes custom sources/layers â€” rebuild them afterwards.
+  // Switching basemap wipes custom sources/layers — rebuild them afterwards.
   map.on('style.load', function(){
     if (!mapLoaded) return;
     if (is3D) add3DLayers();
@@ -539,7 +539,7 @@ ${
     zoom,
     // Serialised, NOT the raw array/object references. `markers` is rebuilt by
     // .map() on every load and `legend` is usually an inline literal, so
-    // depending on the references rebuilt this HTML on every render â€” which
+    // depending on the references rebuilt this HTML on every render — which
     // reloads the whole WebView. That destroyed any drawn route the instant
     // onRoute fired and the parent re-rendered, and reset the 3D/satellite
     // toggles. Comparing the serialised content keeps the map alive.

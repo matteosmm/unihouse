@@ -22,6 +22,9 @@ export interface TransportProvider {
   status: TransportProviderStatus;
   payment_phone: string | null;
   payment_methods: TransportPaymentMethod[];
+  payout_operator: TransportPaymentMethod | null;
+  payout_name: string | null;
+  payout_verified_at: string | null;
   verification_notes: string | null;
   verified_by: string | null;
   verified_at: string | null;
@@ -158,6 +161,19 @@ export interface TransportPaymentResult {
   settled?: boolean;
 }
 
+export interface TransportPayoutAccountResult {
+  account_name: string;
+  phone: string;
+  operator: TransportPaymentMethod;
+  verified: boolean;
+}
+
+export interface TransportTicketReference {
+  bookingId: string;
+  ticketNumber: string;
+  version: 1;
+}
+
 const TRIP_SELECT = `
   *,
   provider:transport_providers!transport_trips_provider_id_fkey(
@@ -186,6 +202,47 @@ export const formatTransportPrice = (amount: number | string): string =>
 
 export const formatTransportNgwee = (amount: number | null): string =>
   formatTransportPrice((amount ?? 0) / 100);
+
+const TRANSPORT_TICKET_PROTOCOL = 'unihouse:';
+const TRANSPORT_TICKET_HOST = 'transport';
+const TRANSPORT_TICKET_PATH = '/ticket';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const buildTransportTicketQrValue = (
+  booking: Pick<TransportBooking, 'id' | 'ticket_number'>
+): string => {
+  if (!UUID_PATTERN.test(booking.id) || !booking.ticket_number) {
+    throw new Error('A verified ticket is required before a QR code can be created.');
+  }
+
+  return `unihouse://transport/ticket?v=1&booking=${encodeURIComponent(booking.id)}&ticket=${encodeURIComponent(booking.ticket_number)}`;
+};
+
+export const parseTransportTicketQrValue = (rawValue: string): TransportTicketReference => {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawValue.trim());
+  } catch {
+    throw new Error('This is not a UniHouse transport ticket.');
+  }
+
+  const bookingId = parsed.searchParams.get('booking')?.trim() ?? '';
+  const ticketNumber = parsed.searchParams.get('ticket')?.trim() ?? '';
+  const version = parsed.searchParams.get('v');
+  if (
+    parsed.protocol !== TRANSPORT_TICKET_PROTOCOL
+    || parsed.hostname !== TRANSPORT_TICKET_HOST
+    || parsed.pathname !== TRANSPORT_TICKET_PATH
+    || version !== '1'
+    || !UUID_PATTERN.test(bookingId)
+    || !ticketNumber
+    || ticketNumber.length > 100
+  ) {
+    throw new Error('This is not a valid UniHouse transport ticket.');
+  }
+
+  return { bookingId, ticketNumber, version: 1 };
+};
 
 export const providerTypeLabel = (type: TransportProviderType): string => ({
   student_driver: 'Student driver',
@@ -422,7 +479,7 @@ export const holdTransportSeats = async (params: {
   return data as TransportBooking;
 };
 
-const invokeTransportPayment = async (body: Record<string, unknown>): Promise<TransportPaymentResult> => {
+const invokeTransportPayment = async <T = TransportPaymentResult>(body: Record<string, unknown>): Promise<T> => {
   const { data, error } = await supabase.functions.invoke('bila-payments', { body });
   if (error) {
     const response = (error as any)?.context;
@@ -437,8 +494,17 @@ const invokeTransportPayment = async (body: Record<string, unknown>): Promise<Tr
       : error.message || 'Could not contact the payment service.');
   }
   if ((data as any)?.error) throw new Error((data as any).error);
-  return data as TransportPaymentResult;
+  return data as T;
 };
+
+export const configureTransportPayoutAccount = async (params: {
+  phone: string;
+  operator: TransportPaymentMethod;
+}): Promise<TransportPayoutAccountResult> => invokeTransportPayment<TransportPayoutAccountResult>({
+  action: 'configure_transport_payout',
+  phone: params.phone,
+  operator: params.operator,
+});
 
 export const initiateTransportPayment = async (params: {
   bookingId: string;
@@ -462,6 +528,35 @@ export const getTransportBooking = async (bookingId: string): Promise<TransportB
     .single();
   if (error) throw error;
   return data as unknown as TransportBooking;
+};
+
+export const verifyTransportTicketForProvider = async (
+  qrValue: string
+): Promise<TransportBooking> => {
+  const reference = parseTransportTicketQrValue(qrValue);
+  let booking: TransportBooking;
+
+  try {
+    // Row-level security only lets a provider read bookings for their own trips.
+    booking = await getTransportBooking(reference.bookingId);
+  } catch (error: any) {
+    if (error?.code === 'PGRST116') {
+      throw new Error('This ticket is not for one of your trips or no longer exists.');
+    }
+    throw error;
+  }
+
+  if (!booking.ticket_number || booking.ticket_number !== reference.ticketNumber) {
+    throw new Error('The ticket number does not match the booking in UniHouse.');
+  }
+  if (booking.status !== 'confirmed' || booking.payment_status !== 'paid') {
+    throw new Error('This booking has not been confirmed as paid.');
+  }
+  if (!booking.trip) {
+    throw new Error('The trip attached to this ticket could not be verified.');
+  }
+
+  return booking;
 };
 
 export const getMyTransportBookings = async (studentId: string): Promise<TransportBooking[]> => {

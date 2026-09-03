@@ -48,6 +48,9 @@ const formatWhatsAppNumber = (phoneNumber: string): string => {
   return formatted.replace('+', '');
 };
 
+const isValidDialableNumber = (phoneNumber: string): boolean =>
+  /^\+[1-9][0-9]{7,14}$/.test(phoneNumber);
+
 /**
  * Initiate a phone call using the device's native dialer
  */
@@ -59,6 +62,13 @@ export const initiatePhoneCall = async (phoneNumber: string): Promise<boolean> =
     }
 
     const cleanNumber = formatPhoneNumber(phoneNumber);
+    if (!isValidDialableNumber(cleanNumber)) {
+      Alert.alert(
+        'Invalid phone number',
+        'Ask this user to add a complete phone number, including the country code.'
+      );
+      return false;
+    }
     console.log('[CALL] Initiating voice call to:', cleanNumber);
     
     // Use tel: scheme - works on both iOS and Android
@@ -109,75 +119,52 @@ export const initiateWhatsAppCall = async (
       return false;
     }
 
-    const cleanNumber = formatWhatsAppNumber(phoneNumber);
-    console.log('[CALL] Initiating WhatsApp call to:', cleanNumber, 'type:', callType);
-    
-    // Method 1: Try direct WhatsApp API URL (wa.me with video/voice parameter)
-    // This opens WhatsApp chat where user can tap call button
-    const waUrl = `https://wa.me/${cleanNumber}`;
-    
-    // Method 2: Try WhatsApp deep link for direct call (may not work on all devices)
-    const whatsappCallUrl = `whatsapp://call?phone=${cleanNumber}`;
-    
-    // Method 3: WhatsApp send URL (most reliable - opens chat)
-    const whatsappSendUrl = `whatsapp://send?phone=${cleanNumber}`;
-
-    // Try the direct call URL first (works on some devices)
-    try {
-      const canOpenCall = await Linking.canOpenURL(whatsappCallUrl);
-      if (canOpenCall) {
-        await Linking.openURL(whatsappCallUrl);
-        console.log('[CALL] WhatsApp call URL opened successfully');
-        return true;
-      }
-    } catch (e) {
-      console.log('[CALL] WhatsApp call URL not supported, trying alternatives');
-    }
-
-    // Try WhatsApp send URL (opens chat where user can start call)
-    try {
-      const canOpenSend = await Linking.canOpenURL(whatsappSendUrl);
-      if (canOpenSend) {
-        // Show instruction to user
-        Alert.alert(
-          callType === 'video' ? '📹 Video Call' : '📞 Voice Call',
-          `Opening WhatsApp chat. Tap the ${callType === 'video' ? 'video camera 📹' : 'phone 📞'} icon at the top right to start your ${callType} call.`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { 
-              text: 'Open WhatsApp', 
-              onPress: async () => {
-                try {
-                  await Linking.openURL(whatsappSendUrl);
-                } catch (e) {
-                  console.error('[CALL] Failed to open WhatsApp:', e);
-                }
-              }
-            }
-          ]
-        );
-        return true;
-      }
-    } catch (e) {
-      console.log('[CALL] WhatsApp send URL not supported');
-    }
-
-    // Final fallback: Try web WhatsApp URL
-    try {
-      await Linking.openURL(waUrl);
+    const dialableNumber = formatPhoneNumber(phoneNumber);
+    if (!isValidDialableNumber(dialableNumber)) {
       Alert.alert(
-        'WhatsApp',
-        `Opening WhatsApp. Tap the ${callType === 'video' ? 'video' : 'call'} icon to start your call.`
-      );
-      return true;
-    } catch (e) {
-      Alert.alert(
-        'WhatsApp Not Installed',
-        'Please install WhatsApp to make video/voice calls through the app.',
-        [{ text: 'OK' }]
+        'Invalid phone number',
+        'Ask this user to add a complete WhatsApp number, including the country code.'
       );
       return false;
     }
+
+    const cleanNumber = formatWhatsAppNumber(phoneNumber);
+    console.log('[CALL] Initiating WhatsApp call to:', cleanNumber, 'type:', callType);
+
+    // WhatsApp does not publish a URL that other apps can use to place a
+    // call automatically. The old whatsapp://call shortcut could open a
+    // local ringing screen without reliably contacting the other person.
+    // Open the verified conversation instead; the user starts the real call
+    // with WhatsApp's own voice/video control.
+    const whatsappChatUrl = `whatsapp://send?phone=${cleanNumber}`;
+    const universalChatUrl = `https://wa.me/${cleanNumber}`;
+
+    Alert.alert(
+      callType === 'video' ? 'Start video call' : 'Start voice call',
+      `UniHouse will open this person's WhatsApp chat. Tap the ${callType === 'video' ? 'video camera' : 'phone'} button there to place the call.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Open WhatsApp',
+          onPress: async () => {
+            try {
+              await Linking.openURL(whatsappChatUrl);
+            } catch (nativeError) {
+              try {
+                await Linking.openURL(universalChatUrl);
+              } catch (webError) {
+                console.error('[CALL] Failed to open WhatsApp:', nativeError, webError);
+                Alert.alert(
+                  'WhatsApp unavailable',
+                  'Install or update WhatsApp, then try the video call again.'
+                );
+              }
+            }
+          },
+        },
+      ]
+    );
+    return true;
   } catch (error) {
     console.error('[CALL] Error initiating WhatsApp call:', error);
     Alert.alert('Error', 'Failed to open WhatsApp. Please try again.');
@@ -311,12 +298,12 @@ export const showCallOptions = (
     'How would you like to call?',
     [
       { text: 'Cancel', style: 'cancel' },
-      { 
-        text: '📞 Voice Call', 
+      {
+        text: 'Voice call',
         onPress: onVoiceCall 
       },
-      { 
-        text: '📹 WhatsApp Video', 
+      {
+        text: 'WhatsApp video',
         onPress: onVideoCall 
       },
     ]

@@ -103,7 +103,7 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
     { title: 'Complaints', subtitle: 'Respond to students', icon: 'chatbox-ellipses' as const, route: 'ManageComplaints', color: '#F97316' },
     { title: 'Transport Providers', subtitle: 'Review drivers and vehicles', icon: 'bus' as const, route: 'ManageTransportProviders', color: '#0F766E' },
     { title: 'Post a Notice', subtitle: 'Announce to your campus', icon: 'megaphone' as const, route: 'MinisterNotice', color: '#DB2777' },
-    { title: 'Manage Uploads', subtitle: 'Home ads & media', icon: 'megaphone' as const, route: 'ManageHomeAds', color: '#3B82F6' },
+    { title: 'Submit Home Ad', subtitle: 'Send media for admin review', icon: 'megaphone' as const, route: 'UploadAd', color: '#3B82F6' },
   ];
 
   return (

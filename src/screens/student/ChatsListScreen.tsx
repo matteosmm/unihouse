@@ -57,6 +57,7 @@ export const ChatsListScreen = ({ navigation }: any) => {
   useFocusEffect(
     useCallback(() => {
       if (user) {
+        fetchChats();
         fetchUnreadCounts();
         fetchLastMessageStatus();
       }

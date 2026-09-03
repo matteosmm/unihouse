@@ -47,7 +47,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
 
     setSubmitting(true);
     try {
-      // Reuse an unpaid reservation rather than creating a second one â€” the
+      // Reuse an unpaid reservation rather than creating a second one — the
       // database has a unique index on (student, listing) while live, so a
       // duplicate insert would fail anyway.
       let reservation = await getReservationForListing(listing.id, user.id);
@@ -149,7 +149,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
           <View style={[styles.divider, { backgroundColor: 'rgba(0,0,0,0.08)' }]} />
           {[
             'The exact location on the map',
-            'The BH Assistanceâ€™s contact details',
+            'The BH Assistance’s contact details',
             'Your reporting date is held',
           ].map((line) => (
             <View key={line} style={styles.benefitRow}>
@@ -177,7 +177,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
           activeOpacity={0.9}
         >
           <Text style={styles.ctaText}>
-            {submitting ? 'Please waitâ€¦' : `Continue to pay ${formatKwacha(feeNgwee)}`}
+            {submitting ? 'Please wait…' : `Continue to pay ${formatKwacha(feeNgwee)}`}
           </Text>
         </TouchableOpacity>
       </View>

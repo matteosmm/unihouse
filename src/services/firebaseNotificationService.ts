@@ -27,8 +27,8 @@ const resolveExpoProjectId = () => {
   );
 };
 
-// In Expo Go (SDK 53+), any remote-push API â€” getDevicePushTokenAsync,
-// getExpoPushTokenAsync, addPushTokenListener â€” THROWS a fatal error, crashing
+// In Expo Go (SDK 53+), any remote-push API — getDevicePushTokenAsync,
+// getExpoPushTokenAsync, addPushTokenListener — THROWS a fatal error, crashing
 // the app to a red screen. Remote push requires a development build. We detect
 // Expo Go and skip those calls so the app still loads there for UI testing.
 import { isExpoGo } from '../utils/expoEnv';
@@ -124,7 +124,7 @@ export const requestNotificationPermissions = async (): Promise<boolean> => {
  */
 export const getFCMToken = async (): Promise<string | null> => {
   try {
-    // Never touch remote-push APIs in Expo Go â€” they throw fatally there.
+    // Never touch remote-push APIs in Expo Go — they throw fatally there.
     if (Platform.OS === 'android' && isExpoGo()) {
       console.warn(
         '[FCM] Skipping push token in Expo Go (SDK 53+). Use a development build for push.'

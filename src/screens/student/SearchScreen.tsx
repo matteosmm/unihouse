@@ -76,7 +76,7 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
   { id: 'other', label: 'Other', icon: 'apps-outline', type: 'marketplace', marketplaceFilter: 'other' },
 ];
 
-const POPULAR_TAGS = ['Near CBU', 'Affordable', 'Furnished', 'WiFi', 'Parking'];
+const POPULAR_TAGS = ['CBU', 'Affordable', 'Furnished', 'WiFi', 'Parking'];
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_DELAY = 400;
 
@@ -87,7 +87,7 @@ export const SearchScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [recentSearches, setRecentSearches] = useState<string[]>([
-    'Studio apartment near CBU',
+    'Studio apartment CBU',
     'Furnished room',
     'Textbooks',
     'Laptop',
@@ -587,7 +587,7 @@ export const SearchScreen = () => {
                 <Text style={[styles.filterTitle, { color: theme.text }]}>Location</Text>
                 <TextInput
                   style={[styles.locationInput, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Enter location (e.g., Near CBU, Lusaka)"
+                  placeholder="Enter location (e.g., CBU, Lusaka)"
                   value={location}
                   onChangeText={setLocation}
                   placeholderTextColor={theme.textSecondary}

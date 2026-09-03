@@ -20,13 +20,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { colors, gradients, spacing, typography } from '../../theme';
-import { canAgentUpload } from '../../utils/agentUtils';
-import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import {
   sanitizeTitle,
   sanitizeDescription,
   sanitizePrice,
-  checkRateLimit,
 } from '../../utils/security';
 
 export const AddMarketplaceItemScreen = ({ navigation }: any) => {
@@ -39,8 +36,6 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const [condition, setCondition] = useState<'new' | 'like-new' | 'good' | 'fair'>('good');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-
-  const canUpload = canAgentUpload(user);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -78,49 +73,6 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   };
 
   const handleSubmit = async () => {
-    // Rate limiting - prevent spam uploads
-    const rateLimit = checkRateLimit('marketplace_upload', 5, 3600000); // 5 uploads per hour
-    if (!rateLimit.allowed) {
-      Alert.alert(
-        'Upload Limit Reached',
-        'You have reached the upload limit. Please try again later.'
-      );
-      return;
-    }
-
-    // Selling is free for the first three weeks after sign-up, then K5 a week.
-    // The marketplace screen hides the add button once neither applies, but
-    // this screen is reachable by other routes, so the check is repeated where
-    // it actually matters. Re-read rather than trusting the cached profile:
-    // both the free window and a paid week can lapse mid-session, and
-    // getMarketplaceAccess reconciles before answering.
-    if (user?.role === 'student' && user?.id) {
-      const access = await getMarketplaceAccess(user.id);
-      if (!access.canUpload) {
-        Alert.alert(
-          'Marketplace access needed',
-          'Your free three weeks have ended. Selling costs K5 a week from here.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            {
-              text: 'Get access',
-              onPress: () => navigation.navigate('RequestMarketplaceAccess'),
-            },
-          ]
-        );
-        return;
-      }
-    }
-
-    // Check if agent can upload (only applies to agents, students are not affected)
-    if (user?.role === 'agent' && !canUpload) {
-      Alert.alert(
-        'Upload Restricted',
-        'Your account does not have permission to upload marketplace items. Contact support for assistance.'
-      );
-      return;
-    }
-
     // Sanitize inputs
     const sanitizedTitle = sanitizeTitle(title);
     const sanitizedDescription = sanitizeDescription(description);
@@ -167,11 +119,8 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
       return;
     }
 
-    // No per-upload fee. Access is either free (first three weeks) or a weekly
-    // subscription bought once on the access screen, both checked above -
-    // charging again here would bill the same access twice, and the old
-    // per-upload flow collected it through the manual payment-screenshot
-    // gateway, which is gone.
+    // Marketplace listings are available to every signed-in user. The database
+    // still enforces that a user can only create an item under their own ID.
     void proceedWithFreeUpload();
   };
 
@@ -290,11 +239,11 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
                 onValueChange={(value: any) => setCategory(value)}
                 style={styles.picker}
               >
-                <Picker.Item label="ðŸ“± Electronics" value="electronics" />
-                <Picker.Item label="ðŸ“š Books" value="books" />
-                <Picker.Item label="ðŸª‘ Furniture" value="furniture" />
-                <Picker.Item label="ðŸ‘• Clothing" value="clothing" />
-                <Picker.Item label="ðŸ“¦ Other" value="other" />
+                <Picker.Item label="Electronics" value="electronics" />
+                <Picker.Item label="Books" value="books" />
+                <Picker.Item label="Furniture" value="furniture" />
+                <Picker.Item label="Clothing" value="clothing" />
+                <Picker.Item label="Other" value="other" />
               </Picker>
             </View>
           </View>
@@ -307,10 +256,10 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
                 onValueChange={(value: any) => setCondition(value)}
                 style={styles.picker}
               >
-                <Picker.Item label="âœ¨ New" value="new" />
-                <Picker.Item label="â­ Like New" value="like-new" />
-                <Picker.Item label="ðŸ‘ Good" value="good" />
-                <Picker.Item label="ðŸ‘Œ Fair" value="fair" />
+                <Picker.Item label="New" value="new" />
+                <Picker.Item label="Like new" value="like-new" />
+                <Picker.Item label="Good" value="good" />
+                <Picker.Item label="Fair" value="fair" />
               </Picker>
             </View>
           </View>
@@ -362,7 +311,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
 
           <View style={[styles.tipsCard, { backgroundColor: theme.surface }]}
           >
-            <Text style={[styles.tipsTitle, { color: theme.text }]}>ðŸ’¡ Tips for a great listing:</Text>
+            <Text style={[styles.tipsTitle, { color: theme.text }]}>Tips for a great listing</Text>
             <View style={styles.tip}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
               <Text style={[styles.tipText, { color: theme.textSecondary }]}>Use clear, well-lit photos</Text>

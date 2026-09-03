@@ -116,7 +116,7 @@ const formatDate = (isoDate?: string | null): string => {
 
 export const AgentBillingScreen = () => {
   const { user } = useAuth();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation() as any;
 
   const subscriptionStatus = user?.agent_subscription_status ?? 'inactive';
 

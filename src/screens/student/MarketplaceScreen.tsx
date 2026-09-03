@@ -16,7 +16,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { SCREEN_AD_RULES } from '../../config/admob';
 import { supabase } from '../../config/supabase';
-import { getMarketplaceAccess } from '../../services/marketplaceSubscriptionService';
 import { MarketplaceItem } from '../../types';
 import { AdBanner } from '../../components/AdBanner';
 import { RemoteImage, firstImage } from '../../components/RemoteImage';
@@ -88,7 +87,6 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<CategoryId>(null);
-  const [canUpload, setCanUpload] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -104,7 +102,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
   };
 
   const openSellFlow = () => {
-    navigation.navigate(canUpload ? 'AddMarketplaceItem' : 'RequestMarketplaceAccess');
+    navigation.navigate('AddMarketplaceItem');
   };
 
   const feedItems = useMemo<MarketplaceFeedItem[]>(() => {
@@ -136,17 +134,6 @@ export const MarketplaceScreen = ({ navigation }: any) => {
     const timer = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
-
-  const checkUploadPermission = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      const access = await getMarketplaceAccess(user.id);
-      setCanUpload(access.canUpload);
-    } catch (error) {
-      console.error('Error checking marketplace permission:', error);
-    }
-  }, [user?.id]);
 
   const fetchItems = useCallback(
     async (preserveContent = false) => {
@@ -211,13 +198,9 @@ export const MarketplaceScreen = ({ navigation }: any) => {
     void fetchItems();
   }, [fetchItems]);
 
-  useEffect(() => {
-    void checkUploadPermission();
-  }, [checkUploadPermission]);
-
   const onRefresh = () => {
     setRefreshing(true);
-    void Promise.all([fetchItems(true), checkUploadPermission()]);
+    void fetchItems(true);
   };
 
   const renderProductCard = ({ item }: { item: MarketplaceItem }) => {
@@ -348,7 +331,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
             <View style={styles.locationRow}>
               <Ionicons name="location" size={14} color={colors.primary} />
               <Text style={[styles.locationText, { color: theme.textSecondary }]} numberOfLines={1}>
-                {user?.university ? `Near ${user.university}` : 'Student marketplace'}
+                {user?.university || 'Student marketplace'}
               </Text>
             </View>
           </View>
@@ -450,22 +433,6 @@ export const MarketplaceScreen = ({ navigation }: any) => {
           contentContainerStyle={styles.categoryList}
           keyboardShouldPersistTaps="handled"
         />
-
-        {!canUpload && (
-          <TouchableOpacity
-            style={[styles.requestAccessBanner, { backgroundColor: theme.highlightColor }]}
-            onPress={() => navigation.navigate('RequestMarketplaceAccess')}
-          >
-            <View style={styles.accessIcon}>
-              <Ionicons name="storefront" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.accessCopy}>
-              <Text style={[styles.accessTitle, { color: theme.text }]}>Start selling on UniHouse</Text>
-              <Text style={[styles.accessSubtitle, { color: theme.textSecondary }]}>Post student essentials for K5 a week</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.iconColorSecondary} />
-          </TouchableOpacity>
-        )}
 
         <View style={styles.resultsHeader}>
           <Text selectable style={[styles.resultsTitle, { color: theme.text }]}>Today's picks</Text>

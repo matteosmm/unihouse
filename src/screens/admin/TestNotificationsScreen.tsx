@@ -58,11 +58,11 @@ export const TestNotificationsScreen = () => {
     {
       type: 'listing',
       title: 'New Listing Available',
-      message: 'A new 2-bedroom apartment near CBU is now available',
+      message: 'A new 2-bedroom CBU apartment is now available',
       data: {
         listing_id: 'test-listing-id',
         title: '2-Bedroom Apartment',
-        location: 'Near CBU',
+        location: 'CBU',
         type: 'apartment',
         price: 250,
       },

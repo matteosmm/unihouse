@@ -21,16 +21,22 @@ import { AssistantFloatingButton } from '../../components/AssistantFloatingButto
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   cancelTransportTrip,
+  configureTransportPayoutAccount,
   confirmTransportBoarding,
   formatTransportNgwee,
   getBookingsForProvider,
   getProviderTransportTrips,
   getTransportProvider,
   TransportBooking,
+  TransportPaymentMethod,
   TransportProvider,
   TransportTrip,
 } from '../../services/transportService';
-import { TransportEmpty, TransportHeader, TransportStatusBadge, TransportTripCard } from './TransportComponents';
+import {
+  printTransportManifest,
+  saveTransportManifestPdf,
+} from '../../services/transportManifestService';
+import { TransportEmpty, TransportField, TransportHeader, TransportStatusBadge, TransportTripCard } from './TransportComponents';
 
 type ProviderTab = 'schedules' | 'manifest';
 
@@ -43,12 +49,19 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   const [tab, setTab] = useState<ProviderTab>('schedules');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [payoutPhone, setPayoutPhone] = useState('');
+  const [payoutOperator, setPayoutOperator] = useState<TransportPaymentMethod>('airtel');
+  const [savingPayout, setSavingPayout] = useState(false);
+  const [boardingBookingId, setBoardingBookingId] = useState<string | null>(null);
+  const [exportingTripId, setExportingTripId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
     try {
       const nextProvider = await getTransportProvider(user.id);
       setProvider(nextProvider);
+      setPayoutPhone((current) => nextProvider?.payment_phone ?? current);
+      setPayoutOperator(nextProvider?.payout_operator ?? 'airtel');
       if (nextProvider?.status === 'verified') {
         const [nextTrips, nextBookings] = await Promise.all([
           getProviderTransportTrips(user.id),
@@ -93,6 +106,48 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
     [trips]
   );
   const boardedCount = useMemo(() => paidBookings.filter((booking) => booking.boarded_at).length, [paidBookings]);
+  const manifestTrips = useMemo(
+    () => trips
+      .map((trip) => ({
+        trip,
+        bookings: paidBookings.filter((booking) => booking.trip_id === trip.id),
+      }))
+      .filter((group) => group.bookings.length > 0)
+      .sort((left, right) => new Date(right.trip.departure_at).getTime() - new Date(left.trip.departure_at).getTime()),
+    [paidBookings, trips]
+  );
+  const hasPayoutAccount = Boolean(
+    provider?.payment_phone && provider?.payout_operator && provider?.payout_name && provider?.payout_verified_at
+  );
+
+  const openCreateTrip = () => {
+    if (!hasPayoutAccount) {
+      Alert.alert(
+        'Set up driver payments first',
+        'Verify the mobile money account that should receive student transport fares before publishing a trip.'
+      );
+      return;
+    }
+    navigation.navigate('TransportCreateTrip');
+  };
+
+  const savePayoutAccount = async () => {
+    if (!payoutPhone.trim()) {
+      Alert.alert('Mobile money number required', 'Enter the driver number that should receive transport fares.');
+      return;
+    }
+
+    setSavingPayout(true);
+    try {
+      const result = await configureTransportPayoutAccount({ phone: payoutPhone, operator: payoutOperator });
+      Alert.alert('Driver payments ready', `Future transport fares will be sent in full to ${result.account_name}.`);
+      await load();
+    } catch (error: any) {
+      Alert.alert('Could not verify payout account', error?.message ?? 'Check the number and network, then try again.');
+    } finally {
+      setSavingPayout(false);
+    }
+  };
 
   const cancelTrip = (trip: TransportTrip) => {
     Alert.alert('Cancel this schedule?', 'Passenger bookings will be cancelled and their seats released.', [
@@ -113,11 +168,36 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   };
 
   const confirmBoarding = async (booking: TransportBooking) => {
+    const passenger = booking.passenger_name ?? booking.student?.full_name ?? 'this passenger';
+    Alert.alert(
+      'Confirm boarding?',
+      `Mark ${passenger} as boarded? This records the check-in time on their ticket.`,
+      [
+        { text: 'Not yet', style: 'cancel' },
+        {
+          text: 'Mark boarded',
+          onPress: async () => {
+            setBoardingBookingId(booking.id);
+            try {
+              await confirmTransportBoarding(booking.id);
+              await load();
+            } catch (error: any) {
+              Alert.alert('Could not mark passenger as boarded', error?.message ?? 'Please try again.');
+            } finally {
+              setBoardingBookingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const saveManifest = async (trip: TransportTrip, tripBookings: TransportBooking[]) => {
+    setExportingTripId(trip.id);
     try {
-      await confirmTransportBoarding(booking.id);
-      await load();
-    } catch (error: any) {
-      Alert.alert('Could not confirm passenger', error?.message ?? 'Please try again.');
+      await saveTransportManifestPdf(provider, trip, tripBookings);
+    } finally {
+      setExportingTripId(null);
     }
   };
 
@@ -165,7 +245,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         right={
           <View style={styles.headerActions}>
-            <TouchableOpacity onPress={() => navigation.navigate('TransportCreateTrip')}><Ionicons name="add-circle" size={28} color={colors.primary} /></TouchableOpacity>
+            <TouchableOpacity onPress={openCreateTrip}><Ionicons name="add-circle" size={28} color={colors.primary} /></TouchableOpacity>
             {user?.role === 'transport_provider' && <TouchableOpacity onPress={signOut}><Ionicons name="log-out-outline" size={24} color={colors.error} /></TouchableOpacity>}
           </View>
         }
@@ -188,7 +268,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
               <Text style={styles.heroMeta}>{provider.vehicles?.length ?? 0} registered vehicle(s)</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.heroAdd} onPress={() => navigation.navigate('TransportCreateTrip')}>
+          <TouchableOpacity style={styles.heroAdd} onPress={openCreateTrip}>
             <Ionicons name="add" size={20} color={colors.white} />
           </TouchableOpacity>
         </LinearGradient>
@@ -199,8 +279,79 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
           <Stat icon="checkmark-done-outline" label="Boarded" value={boardedCount} tint="#DCFCE7" iconColor="#15803D" />
         </View>
 
+        <TouchableOpacity
+          style={styles.scannerAction}
+          activeOpacity={0.9}
+          onPress={() => navigation.navigate('TransportTicketScanner')}
+        >
+          <LinearGradient colors={['#0F2A24', '#1A3C34', '#2D5A4E']} style={styles.scannerGradient}>
+            <View style={styles.scannerIcon}>
+              <Ionicons name="scan" size={25} color={colors.primary} />
+            </View>
+            <View style={styles.scannerCopy}>
+              <View style={styles.liveCheckRow}>
+                <View style={styles.liveDot} />
+                <Text style={styles.scannerEyebrow}>LIVE PAYMENT CHECK</Text>
+              </View>
+              <Text style={styles.scannerTitle}>Scan passenger ticket</Text>
+              <Text style={styles.scannerBody}>Verify payment and check in a student at boarding.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color="#A7F3D0" />
+          </LinearGradient>
+        </TouchableOpacity>
+
+        <View style={[styles.payoutCard, { backgroundColor: theme.card, borderColor: hasPayoutAccount ? '#86EFAC' : '#FCD34D' }]}>
+          <View style={styles.payoutHeading}>
+            <View style={[styles.payoutIcon, { backgroundColor: hasPayoutAccount ? '#DCFCE7' : '#FEF3C7' }]}>
+              <Ionicons name={hasPayoutAccount ? 'wallet' : 'warning-outline'} size={21} color={hasPayoutAccount ? '#15803D' : '#B45309'} />
+            </View>
+            <View style={styles.payoutCopy}>
+              <Text style={[styles.payoutTitle, { color: theme.text }]}>{hasPayoutAccount ? 'Direct driver payments' : 'Set up driver payments'}</Text>
+              <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>
+                {hasPayoutAccount
+                  ? `The full transport fare goes to ${provider.payout_name} on ${provider.payout_operator?.toUpperCase()} ${provider.payment_phone}. UniHouse takes no transport share.`
+                  : 'Verify a mobile money account. Students cannot pay for your trips until this is complete.'}
+              </Text>
+            </View>
+          </View>
+          {!hasPayoutAccount ? (
+            <>
+              <TransportField
+                label="Driver mobile money number"
+                value={payoutPhone}
+                onChangeText={setPayoutPhone}
+                placeholder="097 000 0000"
+                keyboardType="phone-pad"
+              />
+              <View style={styles.operatorRow}>
+                {(['airtel', 'mtn', 'zamtel'] as TransportPaymentMethod[]).map((operator) => (
+                  <TouchableOpacity
+                    key={operator}
+                    style={[
+                      styles.operatorChip,
+                      { borderColor: payoutOperator === operator ? colors.primary : theme.border },
+                      payoutOperator === operator && styles.operatorChipActive,
+                    ]}
+                    onPress={() => setPayoutOperator(operator)}
+                  >
+                    <Text style={[styles.operatorText, { color: payoutOperator === operator ? colors.white : theme.text }]}>{operator.toUpperCase()}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TouchableOpacity style={[styles.verifyPayoutBtn, savingPayout && styles.disabled]} onPress={savePayoutAccount} disabled={savingPayout}>
+                {savingPayout ? <ActivityIndicator color={colors.white} /> : (
+                  <>
+                    <Ionicons name="shield-checkmark-outline" size={18} color={colors.white} />
+                    <Text style={styles.verifyPayoutText}>Verify payout account</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+
         <View style={styles.manageRow}>
-          <TouchableOpacity style={styles.createBtn} onPress={() => navigation.navigate('TransportCreateTrip')}>
+          <TouchableOpacity style={styles.createBtn} onPress={openCreateTrip}>
             <LinearGradient colors={gradients.sunrise} style={styles.createBtnGradient}>
               <View style={styles.createBtnIcon}><Ionicons name="add" size={20} color={colors.primary} /></View>
               <View style={styles.manageCopy}>
@@ -242,10 +393,53 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             </View>
           )) : <TransportEmpty icon="map-outline" title="No bus schedules" body="Publish a route, travel date, departure and arrival time for students to discover." />
         ) : (
-          paidBookings.length
-            ? paidBookings.map((booking) => (
-                <ManifestRow key={booking.id} booking={booking} onConfirm={confirmBoarding} />
-              ))
+          manifestTrips.length
+            ? manifestTrips.map(({ trip, bookings: tripBookings }) => {
+                const boarded = tripBookings.filter((booking) => booking.boarded_at).length;
+                const departure = new Date(trip.departure_at);
+                return (
+                  <View key={trip.id} style={styles.manifestGroup}>
+                    <View style={[styles.manifestHeader, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                      <View style={styles.manifestHeaderTop}>
+                        <View style={styles.routeIcon}><Ionicons name="bus-outline" size={20} color={colors.primary} /></View>
+                        <View style={styles.manifestHeaderCopy}>
+                          <Text style={[styles.manifestHeaderRoute, { color: theme.text }]}>{trip.origin} → {trip.destination}</Text>
+                          <Text style={[styles.manifestMeta, { color: theme.textSecondary }]}>{departure.toLocaleDateString()} · {departure.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {trip.vehicle?.registration_number ?? 'Vehicle pending'}</Text>
+                        </View>
+                        <View style={styles.boardingCount}>
+                          <Text style={styles.boardingCountValue}>{boarded}/{tripBookings.length}</Text>
+                          <Text style={styles.boardingCountLabel}>BOARDED</Text>
+                        </View>
+                      </View>
+                      <View style={styles.manifestActions}>
+                        <TouchableOpacity
+                          style={[styles.manifestActionBtn, { borderColor: theme.border }]}
+                          onPress={() => printTransportManifest(provider, trip, tripBookings)}
+                        >
+                          <Ionicons name="print-outline" size={17} color={theme.text} />
+                          <Text style={[styles.manifestActionText, { color: theme.text }]}>Print</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.downloadManifestBtn}
+                          onPress={() => void saveManifest(trip, tripBookings)}
+                          disabled={exportingTripId === trip.id}
+                        >
+                          {exportingTripId === trip.id ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="download-outline" size={17} color={colors.white} />}
+                          <Text style={styles.downloadManifestText}>Save PDF list</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                    {tripBookings.map((booking) => (
+                      <ManifestRow
+                        key={booking.id}
+                        booking={booking}
+                        confirming={boardingBookingId === booking.id}
+                        onConfirm={confirmBoarding}
+                      />
+                    ))}
+                  </View>
+                );
+              })
             : <TransportEmpty icon="people-outline" title="No paid passengers" body="Paid students appear here automatically with their ticket and seat number." />
         )}
       </ScrollView>
@@ -265,7 +459,7 @@ const Stat = ({ icon, label, value, tint, iconColor }: { icon: React.ComponentPr
   );
 };
 
-const ManifestRow = ({ booking, onConfirm }: { booking: TransportBooking; onConfirm: (booking: TransportBooking) => void }) => {
+const ManifestRow = ({ booking, confirming, onConfirm }: { booking: TransportBooking; confirming: boolean; onConfirm: (booking: TransportBooking) => void }) => {
   const { theme } = useTheme();
   const seatNumbers = (booking.seats ?? []).map((seat) => seat.seat_number).sort((a, b) => a - b);
   const departure = booking.trip ? new Date(booking.trip.departure_at) : null;
@@ -275,9 +469,8 @@ const ManifestRow = ({ booking, onConfirm }: { booking: TransportBooking; onConf
         <View style={styles.studentIcon}><Text style={styles.studentInitial}>{(booking.passenger_name ?? booking.student?.full_name ?? 'S').charAt(0).toUpperCase()}</Text></View>
         <View style={styles.manifestCopy}>
           <Text style={[styles.studentName, { color: theme.text }]}>{booking.passenger_name ?? booking.student?.full_name ?? 'Student'}</Text>
-          <Text style={[styles.manifestMeta, { color: theme.textSecondary }]}>
-            Student ID: {booking.student_number ?? '—'} · Seat {seatNumbers.join(', ') || '—'}
-          </Text>
+          <Text style={[styles.manifestMeta, { color: theme.textSecondary }]}>Student ID: {booking.student_number ?? '—'} · Seat {seatNumbers.join(', ') || '—'}</Text>
+          <Text style={[styles.manifestMeta, { color: theme.textSecondary }]}>{booking.student?.phone ?? 'Phone not provided'}</Text>
         </View>
         <TransportStatusBadge status={booking.status} />
       </View>
@@ -295,9 +488,9 @@ const ManifestRow = ({ booking, onConfirm }: { booking: TransportBooking; onConf
           <Text style={styles.boardedText}>On passenger list · boarded {new Date(booking.boarded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
         </View>
       ) : (
-        <TouchableOpacity style={styles.confirmBtn} onPress={() => onConfirm(booking)}>
-          <Ionicons name="checkmark-circle-outline" size={19} color={colors.white} />
-          <Text style={styles.confirmBtnText}>Confirm passenger on list</Text>
+        <TouchableOpacity style={[styles.confirmBtn, confirming && styles.disabled]} onPress={() => onConfirm(booking)} disabled={confirming}>
+          {confirming ? <ActivityIndicator size="small" color={colors.white} /> : <Ionicons name="enter-outline" size={19} color={colors.white} />}
+          <Text style={styles.confirmBtnText}>{confirming ? 'Recording check-in...' : 'Mark as boarded'}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -320,10 +513,31 @@ const styles = StyleSheet.create({
   heroMeta: { color: 'rgba(255,255,255,0.72)', fontSize: typography.xs, marginTop: 4 },
   heroAdd: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  scannerAction: { borderRadius: borderRadius.xl, overflow: 'hidden', marginTop: spacing.md, boxShadow: '0 14px 32px rgba(15,42,36,0.2)' },
+  scannerGradient: { minHeight: 104, flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
+  scannerIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  scannerCopy: { flex: 1 },
+  liveCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#34D399' },
+  scannerEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 0.8 },
+  scannerTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: 4 },
+  scannerBody: { color: '#D1FAE5', fontSize: typography.xs, lineHeight: 17, marginTop: 3 },
   stat: { flex: 1, minHeight: 116, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.sm, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
   statIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
   statValue: { fontSize: typography.xl, fontWeight: typography.bold, fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 10, textAlign: 'center', marginTop: 2 },
+  payoutCard: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, marginTop: spacing.md, borderCurve: 'continuous' },
+  payoutHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  payoutIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  payoutCopy: { flex: 1 },
+  payoutTitle: { fontSize: typography.base, fontWeight: typography.bold },
+  payoutBody: { fontSize: typography.xs, lineHeight: 18, marginTop: 3 },
+  operatorRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  operatorChip: { flex: 1, minHeight: 42, borderWidth: 1, borderRadius: borderRadius.md, alignItems: 'center', justifyContent: 'center' },
+  operatorChipActive: { backgroundColor: colors.primary },
+  operatorText: { fontSize: typography.xs, fontWeight: typography.bold },
+  verifyPayoutBtn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, backgroundColor: colors.primary },
+  verifyPayoutText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
   manageRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   createBtn: { flex: 1, minHeight: 70, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 10px 24px rgba(26,60,52,0.2)' },
   createBtnGradient: { width: '100%', minHeight: 70, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
@@ -345,6 +559,20 @@ const styles = StyleSheet.create({
   primaryBtn: { minHeight: 50, paddingHorizontal: spacing.lg, borderRadius: borderRadius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   primaryBtnText: { color: colors.white, fontWeight: typography.bold },
   manifestCard: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, marginBottom: spacing.md, borderCurve: 'continuous', boxShadow: '0 6px 20px rgba(15,42,36,0.05)' },
+  manifestGroup: { marginBottom: spacing.lg },
+  manifestHeader: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, marginBottom: spacing.sm, borderCurve: 'continuous' },
+  manifestHeaderTop: { flexDirection: 'row', alignItems: 'center' },
+  routeIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
+  manifestHeaderCopy: { flex: 1, marginHorizontal: spacing.sm },
+  manifestHeaderRoute: { fontSize: typography.base, fontWeight: typography.bold },
+  boardingCount: { minWidth: 60, alignItems: 'center', paddingVertical: 7, paddingHorizontal: 8, borderRadius: borderRadius.md, backgroundColor: '#ECFDF5' },
+  boardingCountValue: { color: '#047857', fontSize: typography.base, fontWeight: typography.bold, fontVariant: ['tabular-nums'] },
+  boardingCountLabel: { color: '#047857', fontSize: 7, fontWeight: typography.bold, letterSpacing: 0.7, marginTop: 1 },
+  manifestActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  manifestActionBtn: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: borderRadius.md },
+  manifestActionText: { fontSize: typography.sm, fontWeight: typography.semibold },
+  downloadManifestBtn: { flex: 1.4, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderRadius: borderRadius.md, backgroundColor: colors.primary },
+  downloadManifestText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
   manifestTop: { flexDirection: 'row', alignItems: 'center' },
   studentIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.secondary },
   studentInitial: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
@@ -358,4 +586,5 @@ const styles = StyleSheet.create({
   confirmBtnText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
   boardedBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: '#ECFDF5', borderRadius: borderRadius.md },
   boardedText: { color: '#047857', fontSize: typography.xs, fontWeight: typography.semibold },
+  disabled: { opacity: 0.55 },
 });

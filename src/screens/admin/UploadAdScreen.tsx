@@ -46,6 +46,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
   const [uploading, setUploading] = useState(false);
 
   const canUpload = canAgentUpload(user);
+  const isAdmin = user?.role === 'admin';
 
   const pickMedia = async () => {
     try {
@@ -163,11 +164,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
         media_url: uploadedUrl,
         media_type: mediaType,
         link_url: linkUrl.trim() || null,
-        status: 'approved',
+        status: isAdmin ? 'approved' : 'pending',
         payment_status: 'verified',
         payment_amount: 0,
-        approved_by: user.id,
-        approved_at: new Date().toISOString(),
+        approved_by: isAdmin ? user.id : null,
+        approved_at: isAdmin ? new Date().toISOString() : null,
         expires_at: expiresAt.toISOString(),
         views: 0,
         clicks: 0,
@@ -175,12 +176,18 @@ export const UploadAdScreen = ({ navigation }: any) => {
 
       if (error) throw error;
 
-      Alert.alert('Success', 'Advertisement uploaded successfully!', [
+      Alert.alert(
+        isAdmin ? 'Advertisement published' : 'Sent for review',
+        isAdmin
+          ? 'The advertisement is live on the home screen.'
+          : 'An administrator will review the advertisement before it goes live.',
+        [
         {
           text: 'OK',
           onPress: () => navigation.goBack(),
         },
-      ]);
+        ]
+      );
     } catch (error: any) {
       console.error('Error uploading advertisement:', error);
       Alert.alert('Error', error.message || 'Failed to upload advertisement');
@@ -207,8 +214,9 @@ export const UploadAdScreen = ({ navigation }: any) => {
         <View style={[styles.infoCard, { backgroundColor: theme.card }]}>
           <Ionicons name="information-circle" size={24} color={colors.primary} />
           <Text style={[styles.infoText, { color: theme.text }]}>
-            Upload an advertisement to the home screen. Ads remain active for 30 days and
-            are visible immediately.
+            {isAdmin
+              ? 'Publish an advertisement to the home screen. Ads remain active for 30 days.'
+              : 'Submit an advertisement for administrator review. Approved ads remain active for 30 days.'}
           </Text>
         </View>
 
@@ -296,7 +304,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
         )}
 
         <Button
-          title="Publish Advertisement"
+          title={isAdmin ? 'Publish Advertisement' : 'Submit for Admin Review'}
           onPress={handleSubmit}
           loading={loading}
           disabled={loading}

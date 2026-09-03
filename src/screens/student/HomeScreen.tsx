@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   RefreshControl,
   Image,
+  ImageBackground,
   Linking,
-  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -26,9 +26,14 @@ import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Listing } from '../../types';
-import { colors, typography, spacing, borderRadius, gradients, shadows } from '../../theme';
+import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const HOME_SHORTCUTS = [
+  { label: 'Find a room', icon: 'business-outline', route: 'Listings', tint: '#E8F0EE', color: '#1A3C34' },
+  { label: 'Book a ride', icon: 'bus-outline', route: 'Transport', tint: '#FFF3D6', color: '#B45309' },
+  { label: 'Marketplace', icon: 'bag-handle-outline', route: 'Marketplace', tint: '#E9EEFF', color: '#3156C8' },
+  { label: 'My bookings', icon: 'ticket-outline', route: 'MyBookings', tint: '#F2EAFE', color: '#7C3AED' },
+] as const;
 
 interface AdminNotice {
   id: string;
@@ -90,7 +95,9 @@ const HomeListingCard = React.memo(
     const availableRooms = Math.max(0, item.available_rooms ?? 0);
     const totalRooms = Math.max(1, item.total_rooms ?? 1);
     const propertyType = item.type ? item.type.replace(/_/g, ' ') : 'property';
-    const proximity = item.university_proximity || 'Campus area';
+    const proximity = item.university_proximity === 'Both'
+      ? 'CBU & Northrise'
+      : item.university_proximity || 'Campus';
 
     return (
       <TouchableOpacity
@@ -152,7 +159,7 @@ const HomeListingCard = React.memo(
           </View>
 
           <Text style={[styles.cardMetaLine, { color: subTextColor }]} numberOfLines={1}>
-            {propertyType} Â· near {proximity}
+            {propertyType} · {proximity}
           </Text>
         </View>
       </TouchableOpacity>
@@ -270,10 +277,10 @@ export const HomeScreen = ({ navigation }: any) => {
   };
 
   const categories = [
-    { id: 'all', name: 'All', icon: 'apps' },
-    { id: 'house', name: 'House', icon: 'business' },
-    { id: 'apartment', name: 'Apartment', icon: 'building' },
-    { id: 'room', name: 'Room', icon: 'bed' },
+    { id: 'all', name: 'All', icon: 'apps-outline' },
+    { id: 'house', name: 'House', icon: 'home-outline' },
+    { id: 'apartment', name: 'Apartment', icon: 'business-outline' },
+    { id: 'room', name: 'Room', icon: 'bed-outline' },
   ];
 
   // Stable across renders, so HomeListingCard's memo is not defeated by a
@@ -310,16 +317,20 @@ export const HomeScreen = ({ navigation }: any) => {
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <UpdateBanner />
       
-      {/* Header Section */}
+      {/* Compact app header */}
       <View style={[styles.headerContainer, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
         <View style={styles.header}>
-          {/* Top row: location chip + actions */}
           <View style={styles.headerTop}>
-            <TouchableOpacity style={[styles.locationChip, { backgroundColor: isDarkMode ? theme.card : colors.white }]} activeOpacity={0.85}>
-              <Ionicons name="location-outline" size={15} color={colors.primary} />
-              <Text style={[styles.locationChipText, { color: theme.text }]} numberOfLines={1}>Zambia</Text>
-              <Ionicons name="chevron-down" size={13} color={theme.textSecondary} />
-            </TouchableOpacity>
+            <View style={styles.greetingBlock}>
+              <Text style={[styles.greetingEyebrow, { color: theme.textSecondary }]}>WELCOME BACK</Text>
+              <Text style={[styles.greetingName, { color: theme.text }]} numberOfLines={1}>
+                Hello, {user?.full_name?.split(' ')[0] || 'Student'}
+              </Text>
+              <View style={styles.campusLine}>
+                <Ionicons name="location" size={13} color={colors.accent} />
+                <Text style={[styles.campusText, { color: theme.textSecondary }]} numberOfLines={1}>{user?.university || 'Your campus'}, Zambia</Text>
+              </View>
+            </View>
 
             <View style={styles.headerIcons}>
               <TouchableOpacity
@@ -350,62 +361,6 @@ export const HomeScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             </View>
           </View>
-
-          {/* Headline */}
-          <Text style={[styles.discoverLine, { color: theme.textSecondary }]}>Discover</Text>
-          <Text style={[styles.discoverTitle, { color: theme.text }]}>Your New Home</Text>
-
-          {/* Search Bar */}
-          <TouchableOpacity
-            style={[styles.searchBar, { backgroundColor: isDarkMode ? theme.card : colors.white }]}
-            onPress={() => navigation.navigate('Search')}
-            activeOpacity={0.9}
-          >
-            <Ionicons name="search-outline" size={20} color={theme.textSecondary} />
-            <Text style={[styles.searchText, { color: theme.placeholderText }]}>Search destination</Text>
-            <TouchableOpacity 
-              style={[styles.filterBtn, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}
-              onPress={() => navigation.navigate('Search')}
-            >
-              <Ionicons name="options-outline" size={18} color={theme.text} />
-            </TouchableOpacity>
-          </TouchableOpacity>
-
-          {/* Category Tabs */}
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false} 
-            contentContainerStyle={styles.categoryTabsContainer}
-            style={styles.categoryTabs}
-          >
-            {categories.map((category) => (
-              <TouchableOpacity
-                key={category.id}
-                style={[
-                  styles.categoryTab,
-                  selectedCategory === category.id 
-                    ? styles.categoryTabActive 
-                    : { backgroundColor: isDarkMode ? theme.card : colors.white }
-                ]}
-                onPress={() => {
-                  setSelectedCategory(category.id);
-                  if (category.id !== 'all') {
-                    navigation.navigate('Listings', { type: category.id });
-                  }
-                }}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.categoryTabText,
-                  selectedCategory === category.id 
-                    ? styles.categoryTabTextActive 
-                    : { color: theme.text }
-                ]}>
-                  {category.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
         </View>
       </View>
 
@@ -415,6 +370,93 @@ export const HomeScreen = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
+        <View style={styles.heroSection}>
+          <ImageBackground
+            source={require('../../../assets/photos/student-housing-hero.jpg')}
+            style={styles.heroImage}
+            imageStyle={styles.heroImageRadius}
+            resizeMode="cover"
+          >
+            <LinearGradient colors={['rgba(15,42,36,0.08)', 'rgba(15,42,36,0.92)']} style={styles.heroOverlay}>
+              <View style={styles.heroBadge}>
+                <Ionicons name="shield-checkmark" size={13} color="#D1FAE5" />
+                <Text style={styles.heroBadgeText}>VERIFIED STUDENT LIVING</Text>
+              </View>
+              <View style={styles.heroCopy}>
+                <Text style={styles.heroTitle}>A better campus life starts here.</Text>
+                <Text style={styles.heroSubtitle}>Homes, transport and student essentials in one trusted place.</Text>
+                <TouchableOpacity style={styles.heroButton} onPress={() => navigation.navigate('Listings')} activeOpacity={0.88}>
+                  <Text style={styles.heroButtonText}>Explore homes</Text>
+                  <Ionicons name="arrow-forward" size={17} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+          </ImageBackground>
+
+          <TouchableOpacity
+            style={[styles.heroSearch, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={() => navigation.navigate('Search')}
+            activeOpacity={0.9}
+          >
+            <View style={styles.heroSearchIcon}><Ionicons name="search" size={19} color={colors.white} /></View>
+            <View style={styles.heroSearchCopy}>
+              <Text style={[styles.heroSearchLabel, { color: theme.text }]}>Where do you want to live?</Text>
+              <Text style={[styles.heroSearchHint, { color: theme.textSecondary }]}>Search areas, boarding houses or campus</Text>
+            </View>
+            <Ionicons name="options-outline" size={20} color={theme.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.shortcutsCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          {HOME_SHORTCUTS.map((shortcut) => (
+            <TouchableOpacity
+              key={shortcut.label}
+              style={styles.shortcut}
+              onPress={() => navigation.navigate(shortcut.route)}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.shortcutIcon, { backgroundColor: shortcut.tint }]}>
+                <Ionicons name={shortcut.icon} size={21} color={shortcut.color} />
+              </View>
+              <Text style={[styles.shortcutLabel, { color: theme.text }]} numberOfLines={2}>{shortcut.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryTabsContainer}
+          style={styles.categoryTabs}
+        >
+          {categories.map((category) => (
+            <TouchableOpacity
+              key={category.id}
+              style={[
+                styles.categoryTab,
+                selectedCategory === category.id
+                  ? styles.categoryTabActive
+                  : { backgroundColor: isDarkMode ? theme.card : colors.white, borderColor: theme.border }
+              ]}
+              onPress={() => {
+                setSelectedCategory(category.id);
+                if (category.id !== 'all') navigation.navigate('Listings', { type: category.id });
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={category.icon as any}
+                size={15}
+                color={selectedCategory === category.id ? colors.white : theme.textSecondary}
+              />
+              <Text style={[
+                styles.categoryTabText,
+                selectedCategory === category.id ? styles.categoryTabTextActive : { color: theme.text }
+              ]}>{category.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
         {error && (
           <View style={[styles.errorContainer, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}>
             <View style={styles.errorContent}>
@@ -433,7 +475,10 @@ export const HomeScreen = ({ navigation }: any) => {
         {/* Popular Listings Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular Listings</Text>
+            <View>
+              <Text style={styles.sectionEyebrow}>TRENDING CAMPUS HOMES</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular homes</Text>
+            </View>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
               <Text style={styles.viewAll}>View All</Text>
             </TouchableOpacity>
@@ -475,45 +520,13 @@ export const HomeScreen = ({ navigation }: any) => {
           )}
         </View>
 
-        <View style={styles.section}>
-          <View style={styles.quickActionsRow}>
-            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('Marketplace')} activeOpacity={0.9}>
-              <LinearGradient colors={gradients.primary} style={styles.quickActionGradient}>
-                <View style={styles.quickActionIcon}><Ionicons name="cart" size={28} color={colors.white} /></View>
-                <Text style={styles.quickActionTitle}>Marketplace</Text>
-                <Text style={styles.quickActionSubtitle}>Buy & Sell</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.quickActionCard, shadows.md]} onPress={() => navigation.navigate('MyBookings')} activeOpacity={0.9}>
-              <LinearGradient colors={gradients.dark} style={styles.quickActionGradient}>
-                <View style={styles.quickActionIcon}><Ionicons name="calendar" size={28} color={colors.white} /></View>
-                <Text style={styles.quickActionTitle}>My Bookings</Text>
-                <Text style={styles.quickActionSubtitle}>Payments</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity
-            style={[styles.transportCta, shadows.md]}
-            onPress={() => navigation.navigate('Transport')}
-            activeOpacity={0.9}
-          >
-            <LinearGradient colors={['#0F766E', '#0EA5E9']} style={styles.transportCtaGradient}>
-              <View style={styles.transportCtaIcon}>
-                <Ionicons name="bus" size={27} color={colors.white} />
-              </View>
-              <View style={styles.transportCtaCopy}>
-                <Text style={styles.transportCtaTitle}>Student Transport</Text>
-                <Text style={styles.transportCtaSubtitle}>Search verified buses, choose a seat and book</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={colors.white} />
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
-
         {/* Featured Listings Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Listings</Text>
+            <View>
+              <Text style={styles.sectionEyebrow}>HANDPICKED FOR YOU</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Fresh listings</Text>
+            </View>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
               <Text style={styles.viewAll}>View All</Text>
             </TouchableOpacity>
@@ -625,7 +638,7 @@ export const HomeScreen = ({ navigation }: any) => {
             </View>
             <View style={styles.advertiseText}>
               <Text style={[styles.advertiseTitle, { color: colors.primary }]}>Advertise Your Business</Text>
-              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students â€¢ FREE</Text>
+              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students • FREE</Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={colors.primary} />
           </TouchableOpacity>
@@ -637,7 +650,7 @@ export const HomeScreen = ({ navigation }: any) => {
               </View>
               <View style={styles.becomeAgentText}>
                 <Text style={styles.becomeAgentTitle}>Become a BH Assistance</Text>
-                <Text style={styles.becomeAgentSubtitle}>List properties & earn â€¢ FREE</Text>
+                <Text style={styles.becomeAgentSubtitle}>List properties & earn • FREE</Text>
               </View>
               <Ionicons name="chevron-forward" size={24} color={colors.white} />
             </LinearGradient>
@@ -657,25 +670,18 @@ export const HomeScreen = ({ navigation }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerContainer: { paddingTop: 50, paddingBottom: spacing.md },
+  headerContainer: { paddingTop: 48, paddingBottom: spacing.xs },
   header: { paddingHorizontal: spacing.lg },
-  headerTop: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    marginBottom: spacing.md 
-  },
-  locationChip: {
+  headerTop: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    maxWidth: '60%',
-    ...shadows.sm,
   },
-  locationChipText: { fontSize: typography.xs, fontWeight: typography.semibold },
+  greetingBlock: { flex: 1, paddingRight: spacing.md },
+  greetingEyebrow: { fontSize: 9, fontWeight: typography.bold, letterSpacing: 1.4 },
+  greetingName: { fontSize: 22, lineHeight: 27, fontWeight: typography.bold, marginTop: 2 },
+  campusLine: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  campusText: { flex: 1, fontSize: typography.xs },
   iconCircle: {
     width: 42,
     height: 42,
@@ -683,17 +689,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.sm,
-  },
-  discoverLine: {
-    fontSize: 26,
-    fontWeight: typography.semibold,
-    lineHeight: 31,
-  },
-  discoverTitle: {
-    fontSize: 26,
-    fontWeight: typography.bold,
-    lineHeight: 31,
-    marginBottom: spacing.md,
   },
   profileSection: { 
     flexDirection: 'row', 
@@ -719,31 +714,10 @@ const styles = StyleSheet.create({
     fontWeight: typography.bold, 
     color: colors.primary 
   },
-  greetingContainer: { gap: 2 },
-  greetingText: { 
-    fontSize: typography.lg, 
-    fontWeight: typography.semibold 
-  },
-  locationButton: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    gap: 4 
-  },
-  locationText: { 
-    fontSize: typography.sm 
-  },
   headerIcons: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  notificationBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.sm
   },
   notificationBadge: { 
     position: 'absolute', 
@@ -764,38 +738,44 @@ const styles = StyleSheet.create({
     fontSize: 10, 
     fontWeight: 'bold' 
   },
-  searchBar: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    borderRadius: 999, 
-    paddingVertical: 9, 
-    paddingLeft: spacing.md, 
-    paddingRight: 6, 
-    gap: spacing.sm, 
-    ...shadows.sm 
+  heroSection: { marginHorizontal: spacing.lg, paddingBottom: 33 },
+  heroImage: { height: 245, justifyContent: 'flex-end' },
+  heroImageRadius: { borderRadius: borderRadius['2xl'] },
+  heroOverlay: { flex: 1, justifyContent: 'space-between', padding: spacing.lg, borderRadius: borderRadius['2xl'], borderCurve: 'continuous' },
+  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: borderRadius.full, backgroundColor: 'rgba(15,42,36,0.58)', borderWidth: 1, borderColor: 'rgba(209,250,229,0.28)' },
+  heroBadgeText: { color: '#D1FAE5', fontSize: 8, fontWeight: typography.bold, letterSpacing: 1 },
+  heroCopy: { maxWidth: '91%', paddingBottom: spacing.md },
+  heroTitle: { color: colors.white, fontSize: 27, lineHeight: 31, fontWeight: typography.bold, letterSpacing: -0.5 },
+  heroSubtitle: { color: 'rgba(255,255,255,0.82)', fontSize: typography.sm, lineHeight: 19, marginTop: spacing.xs, maxWidth: '92%' },
+  heroButton: { alignSelf: 'flex-start', minHeight: 41, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: borderRadius.full, backgroundColor: colors.white },
+  heroButtonText: { color: colors.primary, fontSize: typography.sm, fontWeight: typography.bold },
+  heroSearch: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: 4, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 10, borderWidth: 1, borderRadius: borderRadius.xl, borderCurve: 'continuous', boxShadow: '0 12px 30px rgba(15,42,36,0.18)' },
+  heroSearchIcon: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  heroSearchCopy: { flex: 1 },
+  heroSearchLabel: { fontSize: typography.sm, fontWeight: typography.bold },
+  heroSearchHint: { fontSize: 10, marginTop: 2 },
+  shortcutsCard: { flexDirection: 'row', marginHorizontal: spacing.lg, marginTop: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: spacing.xs, borderWidth: 1, borderRadius: borderRadius.xl, borderCurve: 'continuous', boxShadow: '0 8px 24px rgba(15,42,36,0.06)' },
+  shortcut: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  shortcutIcon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 7, borderCurve: 'continuous' },
+  shortcutLabel: { minHeight: 26, fontSize: 10, lineHeight: 13, fontWeight: typography.semibold, textAlign: 'center' },
+  categoryTabs: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.xl,
   },
-  searchText: { 
-    flex: 1, 
-    fontSize: typography.base 
+  categoryTabsContainer: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
-  filterBtn: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: 20, 
-    alignItems: 'center', 
-    justifyContent: 'center' 
-  },
-  categoryTabs: { 
-    marginTop: spacing.lg 
-  },
-  categoryTabsContainer: { 
-    gap: spacing.sm 
-  },
-  categoryTab: { 
-    paddingHorizontal: spacing.lg, 
-    paddingVertical: spacing.sm, 
-    borderRadius: borderRadius['2xl'], 
-    ...shadows.sm 
+  categoryTab: {
+    minHeight: 39,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: borderRadius.full,
   },
   categoryTabActive: { 
     backgroundColor: '#1A3C34' 
@@ -808,7 +788,7 @@ const styles = StyleSheet.create({
     color: colors.white 
   },
   content: { flex: 1 },
-  contentContainer: { paddingTop: spacing.lg },
+  contentContainer: { paddingTop: spacing.md },
   section: { marginBottom: spacing.xl },
   adBannerSection: {
     marginBottom: spacing.xl,
@@ -821,10 +801,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg, 
     marginBottom: spacing.md 
   },
-  sectionTitle: { 
-    fontSize: typography.xl, 
-    fontWeight: typography.bold 
+  sectionTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold
   },
+  sectionEyebrow: { color: colors.accent, fontSize: 8, fontWeight: typography.bold, letterSpacing: 1.2, marginBottom: 2 },
   viewAll: { 
     fontSize: typography.sm, 
     fontWeight: typography.medium, 
@@ -844,7 +825,7 @@ const styles = StyleSheet.create({
     ...shadows.md 
   },
   listingCardHorizontal: {
-    width: 320,
+    width: 286,
     borderRadius: borderRadius.xl,
     overflow: 'hidden',
     borderWidth: 1,
@@ -857,7 +838,7 @@ const styles = StyleSheet.create({
   },
   cardImageContainerHorizontal: {
     position: 'relative',
-    height: 200,
+    height: 174,
   },
   cardImageGradient: {
     position: 'absolute',
@@ -1060,62 +1041,6 @@ const styles = StyleSheet.create({
   featureText: { 
     fontSize: 11 
   },
-  quickActionsRow: { 
-    flexDirection: 'row', 
-    paddingHorizontal: spacing.lg, 
-    gap: spacing.md 
-  },
-  quickActionCard: { 
-    flex: 1, 
-    borderRadius: borderRadius.xl, 
-    overflow: 'hidden' 
-  },
-  quickActionGradient: { 
-    padding: spacing.lg, 
-    alignItems: 'center' 
-  },
-  quickActionIcon: { 
-    width: 56, 
-    height: 56, 
-    borderRadius: 28, 
-    backgroundColor: 'rgba(255,255,255,0.2)', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    marginBottom: spacing.sm 
-  },
-  quickActionTitle: { 
-    fontSize: typography.lg, 
-    fontWeight: typography.bold, 
-    color: colors.white 
-  },
-  quickActionSubtitle: { 
-    fontSize: typography.sm, 
-    color: colors.white, 
-    opacity: 0.8 
-  },
-  transportCta: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    borderRadius: borderRadius.xl,
-    overflow: 'hidden',
-  },
-  transportCtaGradient: {
-    minHeight: 86,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-  transportCtaIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  transportCtaCopy: { flex: 1, marginHorizontal: spacing.md },
-  transportCtaTitle: { color: colors.white, fontSize: typography.lg, fontWeight: typography.bold },
-  transportCtaSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: typography.xs, marginTop: 2 },
   noticesScroll: { 
     paddingHorizontal: spacing.lg, 
     gap: spacing.md 

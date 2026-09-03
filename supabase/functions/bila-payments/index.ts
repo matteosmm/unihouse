@@ -91,12 +91,14 @@ const json = (body: unknown, status = 200) =>
  * prefix is how the webhook tells a reservation from an agent payout from a
  * marketplace subscription when the event name is missing:
  *   UH- reservation   PO- agent payout   MS- marketplace subscription
+ *   TB- transport collection             TP- transport driver payout
  */
 const makeReference = (id: string, prefix = 'UH') =>
   `${prefix}-${id.slice(0, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
 const MARKETPLACE_PREFIX = 'MS-';
 const TRANSPORT_PREFIX = 'TB-';
+const TRANSPORT_PAYOUT_PREFIX = 'TP-';
 
 /**
  * Pay the BH Assistance their K240 for this reservation, right away.
@@ -130,6 +132,83 @@ async function triggerPayout(db: any, reservationId: string): Promise<void> {
   } catch (e) {
     // Swallowed on purpose - the sweep is the safety net.
     console.error('[bila] immediate payout trigger failed; sweep will retry', e);
+  }
+}
+
+/**
+ * Send the complete transport fare to the driver whose trip was booked.
+ * The claim RPC changes the payout to processing before Bila is called, so
+ * webhook delivery and a manual status check cannot pay the same fare twice.
+ */
+async function triggerTransportPayout(db: any, bookingId: string): Promise<void> {
+  const { data: claimed, error: claimError } = await db.rpc('claim_transport_payout', {
+    p_booking_id: bookingId,
+  });
+
+  if (claimError) {
+    console.error('[bila] could not claim transport payout', claimError);
+    return;
+  }
+
+  const payout = Array.isArray(claimed) ? claimed[0] : claimed;
+  if (!payout?.payout_id) return;
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/transfers/mobile-money`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: {
+        'x-api-key': BILA_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: payout.amount_ngwee / 100,
+        reference: payout.reference,
+        phone: payout.msisdn,
+        operator: String(payout.operator).toLowerCase(),
+        country: BILA_COUNTRY,
+        narration: 'UniHouse transport fare - paid directly to driver',
+        ...(BILA_WALLET_ID ? { walletId: BILA_WALLET_ID } : {}),
+        ...(payout.recipient_name ? { recipientName: payout.recipient_name } : {}),
+      }),
+    });
+
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out?.status === false) {
+      await db.rpc('settle_transport_payout', {
+        p_reference: payout.reference,
+        p_provider_ref: out?.data?.id ?? null,
+        p_success: false,
+        p_reason: out?.message ?? `Bila returned HTTP ${res.status}`,
+        p_payload: out,
+      });
+      return;
+    }
+
+    const status = out?.data?.status;
+    if (status === 'successful' || status === 'completed') {
+      await db.rpc('settle_transport_payout', {
+        p_reference: payout.reference,
+        p_provider_ref: out?.data?.id ?? null,
+        p_success: true,
+        p_reason: null,
+        p_payload: out,
+      });
+      return;
+    }
+
+    await db
+      .from('transport_payouts')
+      .update({ provider_ref: out?.data?.id ?? null, provider_payload: out })
+      .eq('id', payout.payout_id);
+  } catch (e) {
+    // A timeout is ambiguous: the transfer may have reached Bila. Keeping the
+    // row processing prevents an unsafe automatic duplicate transfer.
+    await db
+      .from('transport_payouts')
+      .update({ failure_reason: `UNCONFIRMED: ${e instanceof Error ? e.message : String(e)}` })
+      .eq('id', payout.payout_id);
+    console.error('[bila] transport payout outcome is unconfirmed', e);
   }
 }
 
@@ -185,6 +264,7 @@ serve(async (req: Request) => {
     if (action === 'verify') return await verify(raw, req);
     if (action === 'initiate_transport') return await initiateTransport(raw, req);
     if (action === 'verify_transport') return await verifyTransport(raw, req);
+    if (action === 'configure_transport_payout') return await configureTransportPayout(raw, req);
     if (action === 'subscribe_marketplace') return await subscribeMarketplace(raw, req);
     if (action === 'verify_marketplace') return await verifyMarketplace(raw, req);
     if (action === 'webhook') return await webhook(req, raw);
@@ -650,7 +730,7 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
 
   const { data: booking, error: bookingError } = await db
     .from('transport_bookings')
-    .select('id, student_id, status, amount_ngwee, hold_expires_at, passenger_name')
+    .select('id, trip_id, student_id, status, amount_ngwee, hold_expires_at, passenger_name')
     .eq('id', booking_id)
     .maybeSingle();
 
@@ -666,6 +746,33 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
     return json({ error: 'The booking amount is invalid' }, 409);
   }
 
+  const { data: trip } = await db
+    .from('transport_trips')
+    .select('provider_id')
+    .eq('id', booking.trip_id)
+    .maybeSingle();
+
+  const { data: driver } = trip?.provider_id
+    ? await db
+        .from('transport_providers')
+        .select('user_id, display_name, status, payment_phone, payout_operator, payout_name, payout_verified_at')
+        .eq('user_id', trip.provider_id)
+        .maybeSingle()
+    : { data: null };
+
+  if (
+    !driver ||
+    driver.status !== 'verified' ||
+    !driver.payment_phone?.trim() ||
+    !driver.payout_operator ||
+    !driver.payout_name?.trim() ||
+    !driver.payout_verified_at
+  ) {
+    return json({
+      error: 'This driver has not verified the mobile money account that receives fares yet.',
+    }, 409);
+  }
+
   const reference = makeReference(booking.id, 'TB');
   const normalizedNetwork = String(network).toLowerCase();
 
@@ -679,6 +786,10 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
       network: normalizedNetwork,
       msisdn: String(msisdn).trim(),
       status: 'pending',
+      recipient_id: driver.user_id,
+      payout_msisdn: driver.payment_phone.trim(),
+      payout_operator: driver.payout_operator,
+      recipient_name: driver.payout_name,
     })
     .select()
     .single();
@@ -744,6 +855,7 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
         p_payload: body,
       });
       if (settleError) return json({ error: settleError.message }, 500);
+      await triggerTransportPayout(db, booking.id);
     } else {
       await db.from('transport_payments').update({
         provider_ref: providerRef,
@@ -794,7 +906,10 @@ async function verifyTransport(raw: string, req: Request): Promise<Response> {
 
   const { data: payment } = await query.maybeSingle();
   if (!payment) return json({ status: 'no_payment' });
-  if (payment.status === 'successful') return json({ status: 'successful', already: true, booking_id: payment.booking_id });
+  if (payment.status === 'successful') {
+    await triggerTransportPayout(db, payment.booking_id);
+    return json({ status: 'successful', already: true, booking_id: payment.booking_id });
+  }
 
   try {
     const res = await fetch(
@@ -816,6 +931,7 @@ async function verifyTransport(raw: string, req: Request): Promise<Response> {
         p_payload: body,
       });
       if (error) return json({ error: error.message }, 500);
+      await triggerTransportPayout(db, payment.booking_id);
       return json({ status: 'successful', settled: true, booking_id: payment.booking_id });
     }
 
@@ -828,6 +944,105 @@ async function verifyTransport(raw: string, req: Request): Promise<Response> {
     }
 
     return json({ status, settled: false, sandbox: IS_SANDBOX });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 502);
+  }
+}
+
+// ------------------------------------------------------------
+// POST { action: 'configure_transport_payout', phone, operator }
+// Resolves the signed-in driver's account with Bila before saving it.
+// ------------------------------------------------------------
+async function configureTransportPayout(raw: string, req: Request): Promise<Response> {
+  const { phone, operator } = JSON.parse(raw || '{}');
+  const caller = await callerId(req);
+  if (!caller) return json({ error: 'Sign in and retry.' }, 401);
+  if (!phone || !operator) return json({ error: 'phone and operator are required' }, 400);
+
+  const normalizedOperator = String(operator).toLowerCase();
+  const normalizedPhone = String(phone).replace(/[\s()-]/g, '').trim();
+  if (!['airtel', 'mtn', 'zamtel'].includes(normalizedOperator)) {
+    return json({ error: 'Choose Airtel, MTN or Zamtel mobile money' }, 400);
+  }
+  if (!/^\+?260\d{9}$/.test(normalizedPhone) && !/^0\d{9}$/.test(normalizedPhone)) {
+    return json({ error: 'Enter a valid Zambian mobile money number' }, 400);
+  }
+  if (!BILA_SECRET_KEY) return json({ error: 'Bila is not configured' }, 501);
+
+  const db = admin();
+  const { data: provider } = await db
+    .from('transport_providers')
+    .select('user_id, status')
+    .eq('user_id', caller)
+    .maybeSingle();
+  if (!provider || !['pending', 'verified'].includes(provider.status)) {
+    return json({ error: 'Transport provider account not found' }, 404);
+  }
+
+  try {
+    const res = await fetch(`${BILA_BASE_URL}/bila/resolve/mobile-money`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: {
+        'x-api-key': BILA_SECRET_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        phone: normalizedPhone,
+        operator: normalizedOperator,
+        country: BILA_COUNTRY,
+      }),
+    });
+
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out?.status === false) {
+      return json({ error: out?.message ?? `Bila returned HTTP ${res.status}` }, 502);
+    }
+
+    const accountName = out?.data?.accountName?.trim();
+    if (!accountName) return json({ error: 'Bila could not verify the account holder' }, 502);
+
+    const verifiedPhone = String(out?.data?.phone ?? normalizedPhone).trim();
+    const verifiedOperator = String(out?.data?.operator ?? normalizedOperator).toLowerCase();
+    const { error: updateError } = await db
+      .from('transport_providers')
+      .update({
+        payment_phone: verifiedPhone,
+        payout_operator: verifiedOperator,
+        payout_name: accountName,
+        payout_verified_at: new Date().toISOString(),
+      })
+      .eq('user_id', caller);
+    if (updateError) return json({ error: updateError.message }, 500);
+
+    // A corrected account also repairs fares that failed before the driver
+    // updated their number. Processing rows remain untouched because their
+    // provider outcome is ambiguous and must be reconciled first.
+    const { data: retryPayouts } = await db
+      .from('transport_payouts')
+      .update({
+        msisdn: verifiedPhone,
+        operator: verifiedOperator,
+        recipient_name: accountName,
+        status: 'pending',
+        failure_reason: null,
+      })
+      .eq('provider_id', caller)
+      .eq('status', 'failed')
+      .select('booking_id');
+
+    // Correcting a rejected payout account should finish the affected fares
+    // without waiting for the student to reopen their payment screen.
+    for (const payout of retryPayouts ?? []) {
+      await triggerTransportPayout(db, payout.booking_id);
+    }
+
+    return json({
+      account_name: accountName,
+      phone: verifiedPhone,
+      operator: verifiedOperator,
+      verified: true,
+    });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 502);
   }
@@ -1217,6 +1432,7 @@ async function webhook(req: Request, raw: string): Promise<Response> {
       console.error('[bila] transport settle failed', error);
       return json({ error: error.message }, 500);
     }
+    await triggerTransportPayout(db, data as string);
     return json({ received: true, settled: true, booking_id: data });
   }
 
@@ -1252,6 +1468,25 @@ async function webhook(req: Request, raw: string): Promise<Response> {
       return json({ error: error.message }, 500); // non-2xx asks Bila to retry
     }
     return json({ received: true, settled: true, user_id: data });
+  }
+
+  if (reference.startsWith(TRANSPORT_PAYOUT_PREFIX)) {
+    const ok = status === 'successful' || status === 'completed' || event === 'transfer.completed';
+    const finished = ok || status === 'failed' || event === 'transfer.failed';
+    if (!finished) return json({ received: true, settled: false, status: status ?? event });
+
+    const { data, error } = await db.rpc('settle_transport_payout', {
+      p_reference: reference,
+      p_provider_ref: providerRef ?? null,
+      p_success: ok,
+      p_reason: ok ? null : (collection?.message ?? status ?? 'transfer failed'),
+      p_payload: parsed,
+    });
+    if (error) {
+      console.error('[bila] transport payout settle failed', error);
+      return json({ error: error.message }, 500);
+    }
+    return json({ received: true, settled: true, payout_id: data });
   }
 
   // Bila delivers transfer.* events to the same endpoint. Those settle an

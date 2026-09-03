@@ -93,7 +93,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         setNote('Approve the prompt on your phone to complete the payment.');
       }
 
-      // Never trust the initiate response for confirmation â€” only the server
+      // Never trust the initiate response for confirmation — only the server
       // webhook can mark a reservation paid. Watch the reservation instead.
       const paid = isBalance
         ? await waitForBalancePayment(reservation.id, { signal: cancelRef.current })
@@ -198,7 +198,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
               activeOpacity={0.9}
             >
               <Text style={styles.ctaText}>
-                {checkingAgain ? 'Checkingâ€¦' : 'Check again'}
+                {checkingAgain ? 'Checking…' : 'Check again'}
               </Text>
             </TouchableOpacity>
           )}
@@ -290,7 +290,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
           <View style={[styles.waitCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <ActivityIndicator color={colors.primary} />
             <Text style={[styles.waitText, { color: theme.text }]}>
-              {note ?? 'Approve the prompt on your phoneâ€¦'}
+              {note ?? 'Approve the prompt on your phone…'}
             </Text>
             <Text style={[styles.waitHint, { color: theme.textSecondary }]}>
               Keep this screen open. It confirms automatically.
@@ -314,7 +314,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
           activeOpacity={0.9}
         >
           <Text style={styles.ctaText}>
-            {waiting ? 'Waiting for approvalâ€¦' : `Pay ${formatKwacha(reservation.fee_ngwee)}`}
+            {waiting ? 'Waiting for approval…' : `Pay ${formatKwacha(reservation.fee_ngwee)}`}
           </Text>
         </TouchableOpacity>
       </View>

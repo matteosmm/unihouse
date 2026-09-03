@@ -22,45 +22,21 @@ export const borderRadius = {
 // Modern shadow presets
 export const shadows = {
   sm: {
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    boxShadow: '0 2px 8px rgba(15, 42, 36, 0.06)',
   },
   md: {
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    boxShadow: '0 7px 20px rgba(15, 42, 36, 0.09)',
   },
   lg: {
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 6,
+    boxShadow: '0 14px 34px rgba(15, 42, 36, 0.12)',
   },
   xl: {
-    shadowColor: '#64748B',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    elevation: 10,
+    boxShadow: '0 20px 46px rgba(15, 42, 36, 0.16)',
   },
   card: {
-    shadowColor: '#94A3B8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    boxShadow: '0 8px 24px rgba(15, 42, 36, 0.08)',
   },
   float: {
-    shadowColor: '#1A3C34',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
+    boxShadow: '0 14px 34px rgba(26, 60, 52, 0.22)',
   },
 };

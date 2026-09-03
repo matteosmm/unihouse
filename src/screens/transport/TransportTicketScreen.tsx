@@ -13,13 +13,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import QRCode from 'react-native-qrcode-svg';
 import { useTheme } from '../../context/ThemeContext';
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   formatTransportNgwee,
+  buildTransportTicketQrValue,
   getTransportBooking,
   TransportBooking,
 } from '../../services/transportService';
+import {
+  printTransportReceipt,
+  saveTransportReceiptPdf,
+  transportReceiptNumber,
+} from '../../services/transportReceiptService';
 import { TransportHeader } from './TransportComponents';
 
 export const TransportTicketScreen = ({ navigation, route }: any) => {
@@ -27,6 +34,7 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
   const [booking, setBooking] = useState<TransportBooking | null>(null);
   const [loading, setLoading] = useState(true);
+  const [receiptAction, setReceiptAction] = useState<'save' | 'print' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +62,19 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
   const arrival = trip.arrival_at ? new Date(trip.arrival_at) : null;
   const seatNumbers = (booking.seats ?? []).map((seat) => seat.seat_number).sort((a, b) => a - b);
   const isValid = booking.status === 'confirmed' && booking.payment_status === 'paid';
+  const qrValue = isValid && booking.ticket_number ? buildTransportTicketQrValue(booking) : null;
+
+  const runReceiptAction = async (
+    action: 'save' | 'print',
+    task: (paidBooking: TransportBooking) => Promise<void>
+  ) => {
+    setReceiptAction(action);
+    try {
+      await task(booking);
+    } finally {
+      setReceiptAction(null);
+    }
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
@@ -75,6 +96,11 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
               <Text style={styles.paidBadgeText}>{isValid ? 'PAID' : 'PENDING'}</Text>
             </View>
           </LinearGradient>
+
+          <View pointerEvents="none" style={styles.watermarkLayer}>
+            <Text style={styles.watermarkText}>UNIHOUSE</Text>
+            <Ionicons name="home" size={54} color={colors.primary} style={styles.watermarkIcon} />
+          </View>
 
           <View style={styles.routeBlock}>
             <View style={styles.routePlace}>
@@ -117,12 +143,28 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
           <View style={[styles.ticketNumberBox, { backgroundColor: colors.primaryMuted }]}> 
             <Text style={styles.ticketNumberLabel}>TICKET NUMBER</Text>
             <Text selectable style={styles.ticketNumber}>{booking.ticket_number ?? 'PAYMENT PENDING'}</Text>
-            <View style={styles.barcode}>
-              {[3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 3, 1, 2, 4, 1, 3, 2, 4].map((width, index) => (
-                <View key={index} style={[styles.bar, { width }]} />
-              ))}
-            </View>
-            <Text style={styles.scanHint}>Present this ticket when boarding</Text>
+            {qrValue ? (
+              <View style={styles.qrCard}>
+                <QRCode
+                  value={qrValue}
+                  size={164}
+                  color={colors.primaryDark}
+                  backgroundColor={colors.white}
+                  ecl="H"
+                />
+                <View style={styles.qrBrandRow}>
+                  <Ionicons name="shield-checkmark" size={15} color={colors.primary} />
+                  <Text style={styles.qrBrandText}>UNIHOUSE VERIFIED</Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.pendingQr}>
+                <Ionicons name="qr-code-outline" size={42} color={colors.gray} />
+              </View>
+            )}
+            <Text style={styles.scanHint}>
+              {qrValue ? 'Provider scans this code to verify payment' : 'QR code appears after verified payment'}
+            </Text>
           </View>
         </View>
 
@@ -145,6 +187,58 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
             </Text>
           </View>
         </View>
+
+        {isValid && (
+          <View style={[styles.receiptCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={styles.receiptHeading}>
+              <View style={styles.receiptIcon}>
+                <Ionicons name="receipt-outline" size={22} color={colors.primary} />
+              </View>
+              <View style={styles.receiptCopy}>
+                <Text style={[styles.receiptTitle, { color: theme.text }]}>Payment receipt ready</Text>
+                <Text selectable style={[styles.receiptNumber, { color: theme.textSecondary }]}>
+                  {transportReceiptNumber(booking)}
+                </Text>
+              </View>
+              <View style={styles.receiptVerified}>
+                <Ionicons name="checkmark-circle" size={15} color={colors.success} />
+                <Text style={styles.receiptVerifiedText}>VERIFIED</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.receiptDescription, { color: theme.textSecondary }]}>
+              Download a professional PDF showing the passenger, journey, payment reference,
+              and that the full fare was paid directly to the transport provider.
+            </Text>
+
+            <View style={styles.receiptActions}>
+              <TouchableOpacity
+                style={styles.downloadReceiptButton}
+                onPress={() => void runReceiptAction('save', saveTransportReceiptPdf)}
+                disabled={Boolean(receiptAction)}
+              >
+                {receiptAction === 'save' ? (
+                  <ActivityIndicator size="small" color={colors.white} />
+                ) : (
+                  <Ionicons name="download-outline" size={18} color={colors.white} />
+                )}
+                <Text style={styles.downloadReceiptText}>Download PDF</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.printReceiptButton, { borderColor: colors.primary }]}
+                onPress={() => void runReceiptAction('print', printTransportReceipt)}
+                disabled={Boolean(receiptAction)}
+              >
+                {receiptAction === 'print' ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons name="print-outline" size={18} color={colors.primary} />
+                )}
+                <Text style={styles.printReceiptText}>Print</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         <TouchableOpacity style={styles.bookingsButton} onPress={() => navigation.navigate('TransportBookings')}>
           <Ionicons name="albums-outline" size={19} color={colors.primary} />
@@ -170,6 +264,9 @@ const styles = StyleSheet.create({
   loader: { marginTop: spacing['3xl'] },
   content: { padding: spacing.lg, paddingBottom: spacing['3xl'], gap: spacing.md },
   ticket: { borderWidth: 1, borderRadius: borderRadius['2xl'], overflow: 'hidden', borderCurve: 'continuous', boxShadow: '0 18px 42px rgba(15,42,36,0.13)' },
+  watermarkLayer: { position: 'absolute', top: 185, left: -48, right: -48, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-25deg' }], opacity: 0.055 },
+  watermarkText: { color: colors.primary, fontSize: 48, lineHeight: 58, fontWeight: typography.bold, letterSpacing: 8 },
+  watermarkIcon: { marginTop: -2 },
   ticketHeader: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg },
   headerGlow: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -45, top: -70, backgroundColor: 'rgba(16,185,129,0.18)' },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -199,13 +296,29 @@ const styles = StyleSheet.create({
   ticketNumberBox: { alignItems: 'center', padding: spacing.lg },
   ticketNumberLabel: { color: colors.primaryDark, fontSize: 10, fontWeight: typography.bold, letterSpacing: 1 },
   ticketNumber: { color: colors.primaryDark, fontSize: typography.xl, fontWeight: typography.bold, letterSpacing: 1.5, marginTop: 4, fontVariant: ['tabular-nums'] },
-  barcode: { height: 38, flexDirection: 'row', alignItems: 'stretch', gap: 3, marginTop: spacing.md },
-  bar: { backgroundColor: colors.primaryDark },
+  qrCard: { alignItems: 'center', backgroundColor: colors.white, borderRadius: borderRadius.xl, padding: 14, marginTop: spacing.md, borderWidth: 1, borderColor: '#D1E7E2', boxShadow: '0 8px 20px rgba(15,42,36,0.12)' },
+  qrBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.sm },
+  qrBrandText: { color: colors.primary, fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.8 },
+  pendingQr: { width: 92, height: 92, borderRadius: borderRadius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)', marginTop: spacing.md },
   scanHint: { color: colors.primary, fontSize: 10, fontWeight: typography.semibold, marginTop: spacing.sm },
   validityCard: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.lg, borderCurve: 'continuous' },
   validityCopy: { flex: 1 },
   validityTitle: { fontSize: typography.base, fontWeight: typography.bold },
   validityBody: { fontSize: typography.sm, lineHeight: 20, marginTop: 3 },
+  receiptCard: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.lg, borderCurve: 'continuous', boxShadow: '0 10px 28px rgba(15,42,36,0.08)' },
+  receiptHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  receiptIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryMuted },
+  receiptCopy: { flex: 1 },
+  receiptTitle: { fontSize: typography.base, fontWeight: typography.bold },
+  receiptNumber: { fontSize: 10, marginTop: 2, letterSpacing: 0.7, fontVariant: ['tabular-nums'] },
+  receiptVerified: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  receiptVerifiedText: { color: colors.success, fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.6 },
+  receiptDescription: { fontSize: typography.sm, lineHeight: 20, marginTop: spacing.md },
+  receiptActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  downloadReceiptButton: { flex: 1, minHeight: 48, borderRadius: borderRadius.lg, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  downloadReceiptText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
+  printReceiptButton: { minWidth: 104, minHeight: 48, borderWidth: 1, borderRadius: borderRadius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.md },
+  printReceiptText: { color: colors.primary, fontSize: typography.sm, fontWeight: typography.bold },
   bookingsButton: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.primary, borderRadius: borderRadius.lg },
   bookingsButtonText: { color: colors.primary, fontSize: typography.sm, fontWeight: typography.bold },
 });

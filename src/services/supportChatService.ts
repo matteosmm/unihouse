@@ -30,7 +30,7 @@ const SUPPORT_NOTIFICATION_TITLE = 'New Support Message';
  * Support staff who should receive incoming support messages.
  *
  * Admins and ministers (union leaders) only. BH Assistances are senders in
- * support chat, not recipients â€” including them here meant every BH
+ * support chat, not recipients — including them here meant every BH
  * Assistance was notified of every support message while ministers, who
  * actually handle them, were notified of none.
  */

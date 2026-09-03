@@ -203,7 +203,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
           })
           .eq('id', bookingData.id);
         Alert.alert(
-          'Booking Created! ðŸŽ‰',
+          'Booking Created! 🎉',
           `Reserve it for ZMW ${fee} to unlock the location and contact details. The rest is paid to the BH Assistance directly. ${newAvailableRooms} room(s) remaining.`,
           [
             {
@@ -224,7 +224,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
       } catch (paywallError) {
         console.error('Failed to load paywall settings', paywallError);
         Alert.alert(
-          'Booking Created! ðŸŽ‰',
+          'Booking Created! 🎉',
           `Please pay the reservation fee within 3 days to secure your booking. ${newAvailableRooms} room(s) remaining.`,
           [
             { text: 'OK', onPress: () => navigation.navigate('MyBookings') },
@@ -813,7 +813,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                 <View style={styles.locationInfo}>
                   <Text style={[styles.locationTitle, { color: theme.text }]}>{listing.location}</Text>
                   <Text style={[styles.locationSubtitle, { color: theme.textSecondary }]}>
-                    Near {listing.university_proximity === 'Both' ? 'CBU & Northrise' : listing.university_proximity}
+                    {listing.university_proximity === 'Both' ? 'CBU & Northrise' : listing.university_proximity}
                   </Text>
                 </View>
               </View>

@@ -41,6 +41,14 @@
       "expo-secure-store",
       "expo-sharing",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow UniHouse transport providers to scan student ticket QR codes for secure boarding check-in.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "UniHouse uses your location to capture and pin the exact position of boarding houses on the map."

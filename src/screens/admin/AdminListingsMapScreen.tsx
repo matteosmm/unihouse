@@ -100,7 +100,7 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
           address:
             [l.pinned_address || l.location, l.type ? String(l.type).replace('_', ' ') : null]
               .filter(Boolean)
-              .join(' Â· ') || undefined,
+              .join(' · ') || undefined,
           note: overdue
             ? 'Occupancy deadline passed'
             : ownerNames.get(l.owner_id)
@@ -220,7 +220,7 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
               <View style={styles.footerRow}>
                 <ActivityIndicator size="small" color={colors.primary} />
                 <Text style={[styles.footerHint, { color: theme.textSecondary }]}>
-                  Finding your locationâ€¦
+                  Finding your location…
                 </Text>
               </View>
             ) : !origin ? (

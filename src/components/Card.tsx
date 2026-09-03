@@ -117,7 +117,9 @@ export const ListingCard: React.FC<ListingCardProps> = ({
     const availableRooms = Math.max(0, listing.available_rooms ?? 0);
     const totalRooms = Math.max(1, listing.total_rooms ?? 1);
     const propertyType = listing.type.replace(/_/g, ' ');
-    const proximity = listing.university_proximity || 'Campus area';
+    const proximity = listing.university_proximity === 'Both'
+      ? 'CBU & Northrise'
+      : listing.university_proximity || 'Campus';
 
     return (
       <Pressable
@@ -190,7 +192,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </View>
 
           <Text style={[styles.immersiveMetaLine, { color: theme.textSecondary }]} numberOfLines={1}>
-            {propertyType} Â· near {proximity}
+            {propertyType} · {proximity}
           </Text>
         </View>
       </Pressable>
@@ -237,7 +239,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           <Text style={[styles.roomsPillText, { color: spaces.color }]}>{spaces.label}</Text>
         </View>
 
-        {/* Favourite, bottom-right â€” clear of the price pill */}
+        {/* Favourite, bottom-right — clear of the price pill */}
         {showFavorite && user && (
           <TouchableOpacity
             style={styles.favoriteButton}

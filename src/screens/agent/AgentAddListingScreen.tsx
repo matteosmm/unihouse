@@ -330,7 +330,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
 
         <Input
           label="Landlord's Phone Line"
-          placeholder="+260 XXX XXXXXX â€” used to confirm bookings"
+          placeholder="+260 XXX XXXXXX — used to confirm bookings"
           value={landlordPhone}
           onChangeText={setLandlordPhone}
           keyboardType="phone-pad"
@@ -376,7 +376,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
             <View style={styles.coordsRow}>
               <Ionicons name="alert-circle" size={16} color={colors.error} />
               <Text style={styles.coordsRequired}>
-                Location required â€” pin the house before saving
+                Location required — pin the house before saving
               </Text>
             </View>
           )}

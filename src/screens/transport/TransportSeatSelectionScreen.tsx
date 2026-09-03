@@ -332,7 +332,7 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
           </LinearGradient>
         </TouchableOpacity>
         <Text style={[styles.secureNote, { color: theme.textSecondary }]}>
-          Your seats are held for 10 minutes. A ticket is issued only after the payment provider verifies the payment.
+          Your seats are held for 10 minutes. After verification, the full fare is sent directly to the driver. UniHouse takes no transport share.
         </Text>
       </ScrollView>
     </SafeAreaView>

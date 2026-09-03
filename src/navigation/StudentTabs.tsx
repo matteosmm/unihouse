@@ -63,25 +63,18 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
               <TouchableOpacity
                 key={route.key}
                 onPress={onPress}
-                style={styles.tabButton}
+                style={[styles.tabButton, isFocused ? styles.tabButtonFocused : styles.tabButtonIdle]}
                 activeOpacity={0.7}
                 accessibilityRole="tab"
                 accessibilityLabel={route.name}
                 accessibilityState={{ selected: isFocused }}
               >
-                <View style={[
-                  styles.iconWrapper,
-                  isFocused && styles.iconWrapperFocused
-                ]}>
-                  <Ionicons
-                    name={getIcon(route.name, isFocused) as any}
-                    size={24}
-                    color={isFocused ? '#B8E5D5' : '#9CA3AF'}
-                  />
-                </View>
-                <Text style={[styles.tabLabel, { color: isFocused ? theme.text : theme.textSecondary }]} numberOfLines={1}>
-                  {route.name}
-                </Text>
+                <Ionicons
+                  name={getIcon(route.name, isFocused) as any}
+                  size={isFocused ? 20 : 22}
+                  color={isFocused ? '#FFFFFF' : theme.textSecondary}
+                />
+                {isFocused && <Text style={styles.tabLabel} numberOfLines={1}>{route.name}</Text>}
               </TouchableOpacity>
             );
           })}
@@ -119,49 +112,43 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
   },
   tabBarOuter: {
     width: '100%',
-    borderRadius: 50,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 10,
+    borderRadius: 28,
+    boxShadow: '0 16px 38px rgba(15,42,36,0.2)',
   },
   tabBarContainer: {
     width: '100%',
     flexDirection: 'row',
-    minHeight: 68,
-    paddingVertical: 7,
+    minHeight: 66,
+    paddingVertical: 6,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'space-around',
-    borderRadius: 50,
+    borderRadius: 28,
     borderWidth: 1,
+    borderCurve: 'continuous',
   },
   tabButton: {
-    flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 44,
+    borderRadius: 18,
   },
-  iconWrapper: {
-    width: 40,
-    height: 36,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-  },
-  iconWrapperFocused: {
+  tabButtonIdle: { flex: 0.82 },
+  tabButtonFocused: {
+    flex: 1.55,
+    flexDirection: 'row',
+    gap: 6,
     backgroundColor: '#1A3C34',
+    boxShadow: '0 6px 14px rgba(26,60,52,0.22)',
   },
   tabLabel: {
-    fontSize: 8,
-    fontWeight: '600',
-    marginTop: 2,
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });
