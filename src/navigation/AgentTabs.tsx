@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,10 +13,12 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { useTheme } from '../context/ThemeContext';
 import { useFabOffset } from '../hooks/useTabBarClearance';
 import { colors, spacing, borderRadius, shadows } from '../theme';
+import { useAuth } from '../context/AuthContext';
+import { useUnreadChatCount } from '../hooks/useUnreadChatCount';
 
 const Tab = createBottomTabNavigator();
 
-const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
+const FloatingTabBar = ({ state, descriptors, navigation, unreadChatCount = 0 }: any) => {
   const insets = useSafeAreaInsets();
   const { theme, isDarkMode } = useTheme();
 
@@ -59,6 +61,11 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
               activeOpacity={0.8}
             >
               <Ionicons name={getIcon() as any} size={22} color={isFocused ? colors.white : theme.tabBarInactive} />
+              {route.name === 'AgentChats' && unreadChatCount > 0 && (
+                <View style={styles.chatBadge}>
+                  <Text style={styles.chatBadgeText}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</Text>
+                </View>
+              )}
             </TouchableOpacity>
           );
         })}
@@ -94,10 +101,12 @@ const MapFab = () => {
 
 export const AgentTabs = () => {
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const { unreadCount: unreadChatCount } = useUnreadChatCount(user?.id);
 
   return (
     <View style={{ flex: 1 }}>
-      <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} />} sceneContainerStyle={{ backgroundColor: theme.background }} screenOptions={{ headerShown: false }}>
+      <Tab.Navigator tabBar={(props) => <FloatingTabBar {...props} unreadChatCount={unreadChatCount} />} sceneContainerStyle={{ backgroundColor: theme.background }} screenOptions={{ headerShown: false }}>
         <Tab.Screen name="AgentDashboard" component={AgentDashboardScreen} />
         <Tab.Screen name="AgentChats" component={AgentChatsScreen} />
         <Tab.Screen name="AgentListings" component={AgentManageListingsScreen} />
@@ -138,6 +147,21 @@ const styles = StyleSheet.create({
   tabButtonActive: { 
     transform: [{ scale: 1.05 }] 
   },
+  chatBadge: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E53935',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  chatBadgeText: { color: '#FFFFFF', fontSize: 9, lineHeight: 11, fontWeight: '800' },
   fab: {
     position: 'absolute',
     right: spacing.lg,

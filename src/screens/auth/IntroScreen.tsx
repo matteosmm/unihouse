@@ -8,31 +8,24 @@ import {
   Animated,
   Easing,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
   Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography } from '../../theme';
 
-const { height } = Dimensions.get('window');
-
-/**
- * Height of the curved white sheet that overlaps the hero image. Kept to just
- * over a third of the screen so the building photograph behind it stays the
- * dominant thing on the screen rather than a strip above a white panel.
- */
-const SHEET_HEIGHT = Math.max(300, height * 0.36);
-
 export const IntroScreen = () => {
   const navigation = useNavigation() as any;
+  const { height } = useWindowDimensions();
+  const sheetHeight = Math.max(300, Math.min(430, height * 0.46));
 
   // One driver per stage keeps the choreography readable: the sheet rises,
   // then the badge pops, then the copy and buttons fade up in sequence.
   // Started well past the sheet's own height: the sheet grows to fit its
   // content, so offsetting by exactly SHEET_HEIGHT would leave a sliver of
   // white showing before the animation runs.
-  const sheetY = useRef(new Animated.Value(SHEET_HEIGHT + 200)).current;
+  const sheetY = useRef(new Animated.Value(630)).current;
   const badgeScale = useRef(new Animated.Value(0.4)).current;
   const badgeOpacity = useRef(new Animated.Value(0)).current;
   const copyY = useRef(new Animated.Value(24)).current;
@@ -127,7 +120,7 @@ export const IntroScreen = () => {
       </Animated.View>
 
       {/* Curved sheet */}
-      <Animated.View style={[styles.sheet, { transform: [{ translateY: sheetY }] }]}>
+      <Animated.View style={[styles.sheet, { minHeight: sheetHeight, transform: [{ translateY: sheetY }] }]}>
         {/* Logo badge straddling the curve */}
         <Animated.View
           style={[
@@ -196,7 +189,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    minHeight: SHEET_HEIGHT,
     backgroundColor: colors.white,
     borderTopLeftRadius: 150,
     borderTopRightRadius: 150,

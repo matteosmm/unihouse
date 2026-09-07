@@ -153,7 +153,7 @@ export const searchMarketplaceItems = async (
   }
 
   // Validate category to prevent injection
-  const validCategories = ['electronics', 'books', 'furniture', 'clothing', 'headphones', 'other'];
+  const validCategories = ['electronics', 'books', 'furniture', 'clothing', 'food', 'other'];
   if (category && validCategories.includes(category)) {
     query = query.eq('category', category);
   }

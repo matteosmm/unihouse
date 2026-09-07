@@ -195,7 +195,7 @@ export interface MarketplaceItem {
   title: string;
   description: string;
   price: number;
-  category: 'electronics' | 'books' | 'furniture' | 'clothing' | 'other';
+  category: 'electronics' | 'books' | 'furniture' | 'clothing' | 'food' | 'other';
   images: string[];
   condition: 'new' | 'like-new' | 'good' | 'fair';
   seller_id: string;

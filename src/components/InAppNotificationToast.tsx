@@ -12,14 +12,11 @@ import {
   StyleSheet,
   Animated,
   TouchableOpacity,
-  Dimensions,
   Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, typography } from '../theme';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface ToastNotification {
   id: string;

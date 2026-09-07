@@ -23,6 +23,8 @@ import {
   TransportTrip,
 } from '../../services/transportService';
 import { TransportHeader, TransportStatusBadge } from './TransportComponents';
+import { useCurrentTime } from '../../hooks/useCurrentTime';
+import { hasTransportDeparted } from '../../utils/transportSchedule';
 
 export const TransportTripDetailScreen = ({ navigation, route }: any) => {
   const { tripId } = route.params;
@@ -30,6 +32,7 @@ export const TransportTripDetailScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
   const [trip, setTrip] = useState<TransportTrip | null>(null);
   const [loading, setLoading] = useState(true);
+  const now = useCurrentTime();
 
   const load = useCallback(async () => {
     try {
@@ -54,7 +57,8 @@ export const TransportTripDetailScreen = ({ navigation, route }: any) => {
 
   const departure = new Date(trip.departure_at);
   const arrival = trip.arrival_at ? new Date(trip.arrival_at) : null;
-  const canBook = trip.status === 'open' && trip.seats_available > 0 && trip.provider_id !== user?.id;
+  const departed = hasTransportDeparted(trip.departure_at, now);
+  const canBook = !departed && trip.status === 'open' && trip.seats_available > 0 && trip.provider_id !== user?.id;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
@@ -124,8 +128,15 @@ export const TransportTripDetailScreen = ({ navigation, route }: any) => {
           <Text style={[styles.perSeat, { color: theme.textSecondary }]}>per seat</Text>
         </View>
 
+        {departed && <Text style={[styles.ownTrip, { color: theme.textSecondary }]}>Booking closed: this trip's scheduled departure time has passed.</Text>}
         {canBook && (
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('TransportSeatSelection', { tripId: trip.id })}>
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => {
+            if (hasTransportDeparted(trip.departure_at)) {
+              Alert.alert('Booking closed', 'This trip has reached its scheduled departure time.');
+              return;
+            }
+            navigation.navigate('TransportSeatSelection', { tripId: trip.id });
+          }}>
             <LinearGradient colors={gradients.sunrise} style={styles.primaryBtnGradient}>
               <Text style={styles.primaryBtnText}>Choose your seat</Text>
               <View style={styles.primaryBtnArrow}><Ionicons name="arrow-forward" size={18} color={colors.primary} /></View>

@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS public.marketplace_items (
   title TEXT NOT NULL,
   description TEXT NOT NULL,
   price DECIMAL(10, 2) NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('electronics', 'books', 'furniture', 'clothing', 'sports', 'other')),
+  category TEXT NOT NULL CHECK (category IN ('electronics', 'books', 'furniture', 'clothing', 'food', 'sports', 'other')),
   images TEXT[],
   condition TEXT CHECK (condition IN ('new', 'like-new', 'good', 'fair', 'poor')),
   seller_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,

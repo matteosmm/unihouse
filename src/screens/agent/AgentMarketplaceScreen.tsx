@@ -32,6 +32,7 @@ const categories: { id: MarketplaceItem['category'] | null; name: string; icon: 
   { id: 'books', name: 'Books', icon: 'book' },
   { id: 'furniture', name: 'Furniture', icon: 'bed' },
   { id: 'clothing', name: 'Clothing', icon: 'shirt' },
+  { id: 'food', name: 'Food', icon: 'fast-food' },
   { id: 'other', name: 'Other', icon: 'ellipsis-horizontal' },
 ];
 

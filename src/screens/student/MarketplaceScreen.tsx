@@ -39,6 +39,7 @@ const CATEGORIES: Array<{
   { id: 'books', name: 'Books', icon: 'book-outline' },
   { id: 'furniture', name: 'Furniture', icon: 'bed-outline' },
   { id: 'clothing', name: 'Clothing', icon: 'shirt-outline' },
+  { id: 'food', name: 'Food', icon: 'fast-food-outline' },
   { id: 'other', name: 'Other', icon: 'grid-outline' },
 ];
 

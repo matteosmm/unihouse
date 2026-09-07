@@ -459,11 +459,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.lg,
   },
   content: {
-    flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   backButton: {
     position: 'absolute',
@@ -496,6 +498,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   brandText: {
+    flexShrink: 1,
     fontSize: 32,
     fontWeight: '700',
     color: colors.primary,
@@ -504,7 +507,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: 24,
-    padding: spacing.xl,
+    padding: spacing.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -538,7 +541,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 50,
+    minWidth: 0,
+    minHeight: 50,
+    paddingVertical: spacing.sm,
     fontSize: typography.base,
     color: colors.black,
   },

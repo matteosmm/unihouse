@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity, Pressable, Dimensions } from 'react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RemoteImage, firstImage } from './RemoteImage';
@@ -8,8 +8,6 @@ import { Listing, MarketplaceItem } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { isListingFavorited, toggleFavorite } from '../services/favoritesService';
-
-const { width } = Dimensions.get('window');
 
 export interface SpacesLabel {
   label: string;
@@ -79,6 +77,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   onFavoriteChange,
 }) => {
   const { theme } = useTheme();
+  const { width } = useWindowDimensions();
   const { user } = useAuth();
   const [isFavorited, setIsFavorited] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
@@ -129,6 +128,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           { backgroundColor: theme.card },
           shadows.card,
           compact && styles.cardCompact,
+          compact && { width: Math.min(420, Math.max(240, width * 0.72)) },
         ]}
         onPress={onPress}
       >
@@ -206,6 +206,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
         { backgroundColor: theme.card },
         shadows.card,
         compact && styles.cardCompact,
+        compact && { width: Math.min(420, Math.max(240, width * 0.72)) },
       ]} 
       onPress={onPress} 
       activeOpacity={0.9}
@@ -283,6 +284,7 @@ interface MarketplaceCardProps {
 
 export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress, isListView = false }) => {
   const { theme } = useTheme();
+  const { width } = useWindowDimensions();
   // RemoteImage owns the failure state and draws its own placeholder, so the
   // old imageError flag and the via.placeholder.com round trip both go.
   const imageUri = firstImage(item.images, 'marketplace');
@@ -327,7 +329,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
 
   return (
     <TouchableOpacity 
-      style={[styles.marketCard, { backgroundColor: theme.card }, shadows.card]} 
+      style={[styles.marketCard, { width: Math.max(140, (width - spacing.xl * 2 - spacing.md) / 2), backgroundColor: theme.card }, shadows.card]}
       onPress={onPress} 
       activeOpacity={0.9}
     >
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cardCompact: {
-    width: width * 0.72,
+    flexShrink: 0,
   },
   immersiveCard: {
     borderWidth: 1,
@@ -617,7 +619,6 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   marketCard: {
-    width: (width - spacing.xl * 2 - spacing.md) / 2,
     backgroundColor: colors.white,
     borderRadius: borderRadius.xl,
     marginBottom: spacing.md,

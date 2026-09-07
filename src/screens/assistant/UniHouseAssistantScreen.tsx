@@ -29,6 +29,7 @@ interface ChatMessage {
   text: string;
   includeInHistory?: boolean;
   isError?: boolean;
+  retryQuestion?: string;
 }
 
 const ROLE_GUIDANCE = {
@@ -138,7 +139,7 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
     scrollToLatest();
 
     try {
-      const answer = await askUniHouseAssistant(userMessage.text, history);
+      const answer = await askUniHouseAssistant(userMessage.text, history, user?.role);
       setMessages((current) => [
         ...current,
         {
@@ -157,6 +158,7 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
           text: error?.message || 'I could not respond right now. Please try again.',
           includeInHistory: false,
           isError: true,
+          retryQuestion: userMessage.text,
         },
       ]);
     } finally {
@@ -193,6 +195,18 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
           <Text selectable style={[styles.messageText, { color: isUser ? colors.white : theme.text }]}>
             {item.text}
           </Text>
+          {item.isError && item.retryQuestion ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Try this question again"
+              style={styles.retryInline}
+              onPress={() => void sendQuestion(item.retryQuestion)}
+              disabled={sending}
+            >
+              <Ionicons name="refresh" size={15} color={colors.primary} />
+              <Text style={styles.retryInlineText}>Try again</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
     );
@@ -407,6 +421,17 @@ const styles = StyleSheet.create({
   },
   userBubble: { backgroundColor: colors.primary, borderColor: colors.primary, borderBottomRightRadius: 7 },
   messageText: { fontSize: typography.sm, lineHeight: 21 },
+  retryInline: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: `${colors.error}33`,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+  },
+  retryInlineText: { color: colors.primary, fontSize: typography.xs, fontWeight: typography.bold },
   typingBubble: {
     minHeight: 44,
     flexDirection: 'row',

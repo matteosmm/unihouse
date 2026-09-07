@@ -397,6 +397,13 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('ManagePayments'),
       },
       {
+        key: 'receipts',
+        title: 'Payment Receipts',
+        icon: 'receipt' as const,
+        color: '#059669',
+        onPress: () => navigation.navigate('StaffReceipts'),
+      },
+      {
         key: 'upload-ad',
         title: 'Upload Home Ad',
         icon: 'megaphone' as const,

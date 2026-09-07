@@ -84,7 +84,7 @@ export const Input: React.FC<InputProps> = ({
           {...props}
         />
         {secureTextEntry && (
-          <TouchableOpacity onPress={() => setIsSecure(!isSecure)}>
+          <TouchableOpacity style={styles.eyeButton} accessibilityLabel={isSecure ? 'Show password' : 'Hide password'} onPress={() => setIsSecure(!isSecure)}>
             <Ionicons
               name={isSecure ? 'eye-off' : 'eye'}
               size={20}
@@ -140,9 +140,17 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 48,
     paddingVertical: spacing.md,
     fontSize: typography.base,
     color: colors.black,
+  },
+  eyeButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   frostedInput: {
     color: colors.white,

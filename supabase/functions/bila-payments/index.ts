@@ -23,6 +23,7 @@
 //   the amount, a modified app could reserve a house for one ngwee.
 
 declare const Deno: { env: { get: (k: string) => string | undefined } };
+declare const EdgeRuntime: { waitUntil: (work: Promise<unknown>) => void };
 
 // @ts-ignore remote URL import, resolved by Deno at runtime
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
@@ -99,6 +100,93 @@ const makeReference = (id: string, prefix = 'UH') =>
 const MARKETPLACE_PREFIX = 'MS-';
 const TRANSPORT_PREFIX = 'TB-';
 const TRANSPORT_PAYOUT_PREFIX = 'TP-';
+const TRANSPORT_REFUND_PREFIX = 'TR-';
+
+async function transportCollectionsEnabled(db: any): Promise<boolean> {
+  const { data, error } = await db.from('transport_payment_health').select('collections_enabled').eq('id', true).single();
+  return !error && data?.collections_enabled === true;
+}
+
+async function triggerTransportRefund(db: any, refundId: string): Promise<void> {
+  const { data, error } = await db.rpc('claim_transport_refund', { p_refund_id: refundId });
+  if (error) throw error;
+  const refund = data?.[0];
+  if (!refund) return;
+  try {
+    const response = await fetch(`${BILA_BASE_URL}/bila/transfers/mobile-money`, {
+      method: 'POST', signal: AbortSignal.timeout(BILA_TIMEOUT_MS),
+      headers: { 'x-api-key': BILA_SECRET_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: refund.amount_ngwee / 100, reference: refund.reference,
+        phone: refund.msisdn, operator: refund.operator, country: BILA_COUNTRY,
+        narration: 'UniHouse transport refund', walletId: BILA_WALLET_ID }),
+    });
+    const out = await response.json();
+    const status = out?.data?.status;
+    const successful = ['successful', 'completed'].includes(status);
+    // Only an explicit rejection is a known failure. An HTTP error without a
+    // structured rejection may have happened after the transfer was accepted.
+    const failed = out?.status === false || status === 'failed';
+    if (successful || failed) {
+      const { error: settleError } = await db.rpc('settle_transport_refund', {
+        p_reference: refund.reference, p_provider_ref: out?.data?.id ?? null,
+        p_success: successful, p_reason: successful ? null : out?.message ?? 'Transfer rejected', p_payload: out,
+      });
+      if (settleError) throw settleError;
+    } else {
+      await db.from('transport_refunds').update({ provider_ref: out?.data?.id ?? null, provider_payload: out }).eq('id', refund.id);
+    }
+  } catch (error) {
+    // Never retry a transfer with an unknown outcome. Reconcile it first.
+    await db.from('transport_refunds').update({ failure_reason: 'Transfer outcome unconfirmed; support must reconcile before retrying.' }).eq('id', refund.id);
+    console.error('[bila] refund transfer requires reconciliation', error);
+  }
+}
+
+async function triggerBookingRefunds(db: any, bookingId: string): Promise<void> {
+  const { data } = await db.from('transport_refunds').select('id').eq('booking_id', bookingId).eq('status', 'pending');
+  for (const refund of data ?? []) await triggerTransportRefund(db, refund.id);
+}
+
+async function cancelTransport(raw: string, req: Request): Promise<Response> {
+  if (!(await callerId(req))) return json({ error: 'Sign in and retry.' }, 401);
+  const { booking_id, trip_id } = JSON.parse(raw || '{}');
+  if (Boolean(booking_id) === Boolean(trip_id)) return json({ error: 'Supply one booking or trip.' }, 400);
+  const callerDb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization')! } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await callerDb.rpc(trip_id ? 'cancel_transport_trip' : 'cancel_transport_booking',
+    trip_id ? { p_trip_id: trip_id } : { p_booking_id: booking_id });
+  if (error) return json({ error: error.message }, 400);
+  // Cancellation commits independently of transfer availability. The ledger
+  // survives client disconnection and can be resumed by the settlement action.
+  const db = admin();
+  const settleCancelledBookings = async () => {
+    if (booking_id) return triggerBookingRefunds(db, booking_id);
+    const { data: bookings, error: lookupError } = await db.from('transport_bookings').select('id').eq('trip_id', trip_id).eq('payment_status', 'refund_pending');
+    if (lookupError) throw lookupError;
+    for (const booking of bookings ?? []) await triggerBookingRefunds(db, booking.id);
+  };
+  EdgeRuntime.waitUntil(settleCancelledBookings().catch(error => console.error('[bila] queued refunds await settlement check', error)));
+  return json({ cancelled: true, message: 'Cancellation saved. Eligible refunds appear under My bookings. A refund remains pending until confirmed by mobile money.' });
+}
+
+async function processTransportSettlements(req: Request): Promise<Response> {
+  const internal = isServiceRole(req);
+  const caller = internal ? null : await callerId(req);
+  if (!internal && !caller) return json({ error: 'Sign in and retry.' }, 401);
+  const db = admin();
+  const { data: profile } = caller ? await db.from('users').select('role').eq('id', caller).single() : { data: null };
+  const staff = internal || profile?.role === 'admin';
+  let payouts = db.from('transport_payouts').select('booking_id').in('status', ['pending', 'failed']).order('created_at').limit(1);
+  let refunds = db.from('transport_refunds').select('id').eq('status', 'pending').order('created_at').limit(1);
+  if (!staff) { payouts = payouts.eq('provider_id', caller); refunds = refunds.eq('student_id', caller); }
+  const [p, r] = await Promise.all([payouts, refunds]);
+  if (p.error || r.error) return json({ error: 'Could not load outstanding settlements.' }, 500);
+  for (const payout of p.data ?? []) await triggerTransportPayout(db, payout.booking_id);
+  for (const refund of r.data ?? []) await triggerTransportRefund(db, refund.id);
+  return json({ message: 'Settlement check complete. Refresh to see the confirmed status.' });
+}
 
 /**
  * Pay the BH Assistance their K240 for this reservation, right away.
@@ -141,6 +229,7 @@ async function triggerPayout(db: any, reservationId: string): Promise<void> {
  * webhook delivery and a manual status check cannot pay the same fare twice.
  */
 async function triggerTransportPayout(db: any, bookingId: string): Promise<void> {
+  await triggerBookingRefunds(db, bookingId);
   const { data: claimed, error: claimError } = await db.rpc('claim_transport_payout', {
     p_booking_id: bookingId,
   });
@@ -174,7 +263,10 @@ async function triggerTransportPayout(db: any, bookingId: string): Promise<void>
     });
 
     const out = await res.json().catch(() => ({}));
-    if (!res.ok || out?.status === false) {
+    if (out?.status === false || out?.data?.status === 'failed') {
+      if (/transfers.*disabled/i.test(out?.message ?? '')) {
+        await db.from('transport_payment_health').update({ collections_enabled: false, updated_at: new Date().toISOString() }).eq('id', true);
+      }
       await db.rpc('settle_transport_payout', {
         p_reference: payout.reference,
         p_provider_ref: out?.data?.id ?? null,
@@ -264,6 +356,8 @@ serve(async (req: Request) => {
     if (action === 'verify') return await verify(raw, req);
     if (action === 'initiate_transport') return await initiateTransport(raw, req);
     if (action === 'verify_transport') return await verifyTransport(raw, req);
+    if (action === 'cancel_transport') return await cancelTransport(raw, req);
+    if (action === 'process_transport_settlements') return await processTransportSettlements(req);
     if (action === 'configure_transport_payout') return await configureTransportPayout(raw, req);
     if (action === 'subscribe_marketplace') return await subscribeMarketplace(raw, req);
     if (action === 'verify_marketplace') return await verifyMarketplace(raw, req);
@@ -726,6 +820,9 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
   if (!caller) return json({ error: 'Sign in and retry.' }, 401);
 
   const db = admin();
+  if (!(await transportCollectionsEnabled(db))) {
+    return json({ error: 'Transport payments are temporarily paused because mobile money transfers to providers are unavailable. You have not been charged for this attempt.' }, 503);
+  }
   await db.rpc('expire_transport_holds', { p_trip_id: null });
 
   const { data: booking, error: bookingError } = await db
@@ -748,9 +845,13 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
 
   const { data: trip } = await db
     .from('transport_trips')
-    .select('provider_id')
+    .select('provider_id, departure_at, status')
     .eq('id', booking.trip_id)
     .maybeSingle();
+
+  if (!trip || !['open', 'full'].includes(trip.status) || !Number.isFinite(Date.parse(trip.departure_at)) || Date.parse(trip.departure_at) <= Date.now()) {
+    return json({ error: 'Booking closed: this trip has reached its scheduled departure time or is no longer available.' }, 409);
+  }
 
   const { data: driver } = trip?.provider_id
     ? await db
@@ -794,17 +895,9 @@ async function initiateTransport(raw: string, req: Request): Promise<Response> {
     .select()
     .single();
 
-  if (paymentError) return json({ error: paymentError.message }, 500);
-
-  await db
-    .from('transport_bookings')
-    .update({
-      status: 'payment_pending',
-      payment_status: 'processing',
-      payment_method: normalizedNetwork,
-      payment_reference: reference,
-    })
-    .eq('id', booking.id);
+  // The payment insert trigger validates the server clock and atomically moves
+  // the booking to payment_pending, without resurrecting a cancelled hold.
+  if (paymentError) return json({ error: paymentError.message }, paymentError.code === 'P0001' ? 409 : 500);
 
   if (!BILA_SECRET_KEY || !BILA_WALLET_ID) {
     return json({
@@ -1397,6 +1490,17 @@ async function webhook(req: Request, raw: string): Promise<Response> {
 
   const db = admin();
 
+  if (reference.startsWith(TRANSPORT_REFUND_PREFIX)) {
+    const successful = status === 'successful' || status === 'completed' || event === 'transfer.completed';
+    const failed = status === 'failed' || event === 'transfer.failed';
+    if (!successful && !failed) return json({ received: true, settled: false });
+    const { data, error } = await db.rpc('settle_transport_refund', {
+      p_reference: reference, p_provider_ref: providerRef ?? null, p_success: successful,
+      p_reason: successful ? null : collection?.message ?? 'Transfer failed', p_payload: parsed,
+    });
+    return error ? json({ error: error.message }, 500) : json({ received: true, refund_id: data });
+  }
+
   if (reference.startsWith(TRANSPORT_PREFIX)) {
     const paid = status === 'successful' || event === 'collection.completed';
 
@@ -1411,6 +1515,7 @@ async function webhook(req: Request, raw: string): Promise<Response> {
             completed_at: new Date().toISOString(),
           })
           .eq('reference', reference)
+          .neq('status', 'successful')
           .select('booking_id')
           .maybeSingle();
         if (failedPayment?.booking_id) {

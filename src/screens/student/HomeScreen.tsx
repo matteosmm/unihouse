@@ -276,13 +276,6 @@ export const HomeScreen = ({ navigation }: any) => {
     fetchHomeAds();
   };
 
-  const categories = [
-    { id: 'all', name: 'All', icon: 'apps-outline' },
-    { id: 'house', name: 'House', icon: 'home-outline' },
-    { id: 'apartment', name: 'Apartment', icon: 'business-outline' },
-    { id: 'room', name: 'Room', icon: 'bed-outline' },
-  ];
-
   // Stable across renders, so HomeListingCard's memo is not defeated by a
   // fresh onPress on every pass.
   const openListing = useCallback(
@@ -291,6 +284,17 @@ export const HomeScreen = ({ navigation }: any) => {
   );
 
   const cardBackground = isDarkMode ? theme.card : colors.white;
+  const popularListingIds = React.useMemo(
+    () => new Set(popularListings.map((listing) => listing.id)),
+    [popularListings]
+  );
+  const homeListings = React.useMemo(() => {
+    const uniqueListings = new Map<string, Listing>();
+    [...popularListings, ...listings].forEach((listing) => {
+      if (!uniqueListings.has(listing.id)) uniqueListings.set(listing.id, listing);
+    });
+    return Array.from(uniqueListings.values()).slice(0, 6);
+  }, [popularListings, listings]);
 
   const renderHomeListingCard = (
     item: Listing,
@@ -308,8 +312,6 @@ export const HomeScreen = ({ navigation }: any) => {
       onPress={openListing}
     />
   );
-
-  const [selectedCategory, setSelectedCategory] = useState('all');
 
   return (
     <View style={[styles.container, { backgroundColor: isDarkMode ? theme.background : '#F5F5F5' }]}>
@@ -423,40 +425,6 @@ export const HomeScreen = ({ navigation }: any) => {
           ))}
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryTabsContainer}
-          style={styles.categoryTabs}
-        >
-          {categories.map((category) => (
-            <TouchableOpacity
-              key={category.id}
-              style={[
-                styles.categoryTab,
-                selectedCategory === category.id
-                  ? styles.categoryTabActive
-                  : { backgroundColor: isDarkMode ? theme.card : colors.white, borderColor: theme.border }
-              ]}
-              onPress={() => {
-                setSelectedCategory(category.id);
-                if (category.id !== 'all') navigation.navigate('Listings', { type: category.id });
-              }}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={category.icon as any}
-                size={15}
-                color={selectedCategory === category.id ? colors.white : theme.textSecondary}
-              />
-              <Text style={[
-                styles.categoryTabText,
-                selectedCategory === category.id ? styles.categoryTabTextActive : { color: theme.text }
-              ]}>{category.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
         {error && (
           <View style={[styles.errorContainer, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}>
             <View style={styles.errorContent}>
@@ -472,25 +440,25 @@ export const HomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        {/* Popular Listings Section */}
+        {/* One curated housing rail keeps the first screen useful without duplication. */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
-              <Text style={styles.sectionEyebrow}>TRENDING CAMPUS HOMES</Text>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Popular homes</Text>
+              <Text style={styles.sectionEyebrow}>CURATED FOR YOUR CAMPUS</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Homes for you</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
               <Text style={styles.viewAll}>View All</Text>
             </TouchableOpacity>
           </View>
           
-          {popularListings.length === 0 && !loading ? (
+          {homeListings.length === 0 && !loading ? (
             <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
               <View style={styles.emptyIconContainer}>
-                <Ionicons name="trending-up" size={48} color={colors.primary} />
+                <Ionicons name="home-outline" size={48} color={colors.primary} />
               </View>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No popular listings yet</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for trending properties</Text>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No homes available yet</Text>
+              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for new campus listings</Text>
             </View>
           ) : loading ? (
             <ScrollView 
@@ -515,55 +483,14 @@ export const HomeScreen = ({ navigation }: any) => {
               removeClippedSubviews
               contentContainerStyle={styles.listingsScrollContainer}
             >
-              {popularListings.map((item) => renderHomeListingCard(item, 'flame', 'Popular'))}
-            </ScrollView>
-          )}
-        </View>
-
-        {/* Featured Listings Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionEyebrow}>HANDPICKED FOR YOU</Text>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Fresh listings</Text>
-            </View>
-            <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
-              <Text style={styles.viewAll}>View All</Text>
-            </TouchableOpacity>
-          </View>
-
-          {listings.length === 0 && !loading ? (
-            <View style={[styles.emptyState, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-              <View style={styles.emptyIconContainer}>
-                <Ionicons name="home-outline" size={48} color={colors.primary} />
-              </View>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No listings available</Text>
-              <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>Check back soon for more properties</Text>
-            </View>
-          ) : loading ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.listingsScrollContainer}
-            >
-              {[1, 2, 3].map((i) => (
-                <View key={`featured-skeleton-${i}`} style={[styles.listingCardHorizontal, { backgroundColor: isDarkMode ? theme.card : colors.white }]}>
-                  <Skeleton height={140} radius={16} />
-                  <View style={styles.cardContentNew}>
-                    <Skeleton height={16} width="70%" radius={6} />
-                    <Skeleton height={12} width="50%" radius={6} style={{ marginTop: 8 }} />
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              removeClippedSubviews
-              contentContainerStyle={styles.listingsScrollContainer}
-            >
-              {listings.map((item) => renderHomeListingCard(item, 'star', 'Featured'))}
+              {homeListings.map((item) => {
+                const isPopular = popularListingIds.has(item.id);
+                return renderHomeListingCard(
+                  item,
+                  isPopular ? 'flame' : 'star',
+                  isPopular ? 'Popular' : 'New'
+                );
+              })}
             </ScrollView>
           )}
         </View>
@@ -577,7 +504,7 @@ export const HomeScreen = ({ navigation }: any) => {
               </View>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.noticesScroll}>
-              {notices.map((notice) => (
+              {notices.slice(0, 3).map((notice) => (
                 <TouchableOpacity key={notice.id} style={[styles.noticeCard, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.card]} onPress={() => handleNoticePress(notice)} activeOpacity={0.9}>
                   {notice.image_url && (
                     <RemoteImage
@@ -603,13 +530,12 @@ export const HomeScreen = ({ navigation }: any) => {
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Ads</Text>
             </View>
-            {homeAds.length === 0 ? (
-              <View style={[styles.emptyAdsState, { backgroundColor: isDarkMode ? theme.card : '#F3F4F6' }]}>
-                <Ionicons name="image-outline" size={36} color={theme.textSecondary} />
-                <Text style={[styles.emptyAdsText, { color: theme.textSecondary }]}>No featured ads available</Text>
-              </View>
-            ) : (
-              homeAds.map((ad) => (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.adsScroll}
+            >
+              {homeAds.slice(0, 5).map((ad) => (
                 <TouchableOpacity key={ad.id} style={[styles.adCard, shadows.lg]} onPress={() => handleAdPress(ad)} activeOpacity={0.95}>
                   <RemoteImage
                     uri={ad.media_url}
@@ -622,8 +548,8 @@ export const HomeScreen = ({ navigation }: any) => {
                     {ad.description && <Text style={styles.adDescription} numberOfLines={1}>{ad.description}</Text>}
                   </LinearGradient>
                 </TouchableOpacity>
-              ))
-            )}
+              ))}
+            </ScrollView>
           </View>
         )}
 
@@ -632,29 +558,34 @@ export const HomeScreen = ({ navigation }: any) => {
         </View>
 
         <View style={styles.section}>
-          <TouchableOpacity style={[styles.advertiseCta, { backgroundColor: colors.primaryMuted }, shadows.sm]} onPress={() => navigation.navigate('ApplyAdvertising')} activeOpacity={0.9}>
-            <View style={[styles.advertiseIcon, { backgroundColor: colors.white }]}>
-              <Ionicons name="megaphone" size={28} color={colors.primary} />
-            </View>
-            <View style={styles.advertiseText}>
-              <Text style={[styles.advertiseTitle, { color: colors.primary }]}>Advertise Your Business</Text>
-              <Text style={[styles.advertiseSubtitle, { color: colors.darkGray }]}>Reach thousands of students • FREE</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={24} color={colors.primary} />
-          </TouchableOpacity>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>More with UniHouse</Text>
+          </View>
+          <View style={styles.utilityGrid}>
+            <TouchableOpacity
+              style={[styles.utilityCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={() => navigation.navigate('ApplyAdvertising')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.utilityIcon, { backgroundColor: colors.primaryMuted }]}>
+                <Ionicons name="megaphone" size={22} color={colors.primary} />
+              </View>
+              <Text style={[styles.utilityTitle, { color: theme.text }]}>Advertise</Text>
+              <Text style={[styles.utilitySubtitle, { color: theme.textSecondary }]}>Reach students</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.becomeAgentCta, shadows.md]} onPress={() => navigation.navigate('AgentVerification')} activeOpacity={0.9}>
-            <LinearGradient colors={['#6366F1', '#8B5CF6']} style={styles.becomeAgentGradient}>
-              <View style={styles.becomeAgentIcon}>
-                <Ionicons name="briefcase" size={28} color={colors.white} />
+            <TouchableOpacity
+              style={[styles.utilityCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={() => navigation.navigate('AgentVerification')}
+              activeOpacity={0.85}
+            >
+              <View style={[styles.utilityIcon, { backgroundColor: '#F2EAFE' }]}>
+                <Ionicons name="briefcase" size={22} color="#7C3AED" />
               </View>
-              <View style={styles.becomeAgentText}>
-                <Text style={styles.becomeAgentTitle}>Become a BH Assistance</Text>
-                <Text style={styles.becomeAgentSubtitle}>List properties & earn • FREE</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={24} color={colors.white} />
-            </LinearGradient>
-          </TouchableOpacity>
+              <Text style={[styles.utilityTitle, { color: theme.text }]}>BH Assistance</Text>
+              <Text style={[styles.utilitySubtitle, { color: theme.textSecondary }]}>List & earn</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.bottomSpacer} />
@@ -739,7 +670,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold' 
   },
   heroSection: { marginHorizontal: spacing.lg, paddingBottom: 33 },
-  heroImage: { height: 245, justifyContent: 'flex-end' },
+  heroImage: { height: 218, justifyContent: 'flex-end' },
   heroImageRadius: { borderRadius: borderRadius['2xl'] },
   heroOverlay: { flex: 1, justifyContent: 'space-between', padding: spacing.lg, borderRadius: borderRadius['2xl'], borderCurve: 'continuous' },
   heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: borderRadius.full, backgroundColor: 'rgba(15,42,36,0.58)', borderWidth: 1, borderColor: 'rgba(209,250,229,0.28)' },
@@ -758,38 +689,9 @@ const styles = StyleSheet.create({
   shortcut: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   shortcutIcon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 7, borderCurve: 'continuous' },
   shortcutLabel: { minHeight: 26, fontSize: 10, lineHeight: 13, fontWeight: typography.semibold, textAlign: 'center' },
-  categoryTabs: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.xl,
-  },
-  categoryTabsContainer: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  categoryTab: {
-    minHeight: 39,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: borderRadius.full,
-  },
-  categoryTabActive: { 
-    backgroundColor: '#1A3C34' 
-  },
-  categoryTabText: { 
-    fontSize: typography.sm, 
-    fontWeight: typography.medium 
-  },
-  categoryTabTextActive: { 
-    color: colors.white 
-  },
   content: { flex: 1 },
   contentContainer: { paddingTop: spacing.md },
-  section: { marginBottom: spacing.xl },
+  section: { marginTop: spacing.lg, marginBottom: spacing.lg },
   adBannerSection: {
     marginBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
@@ -1066,12 +968,16 @@ const styles = StyleSheet.create({
     fontSize: typography.sm, 
     lineHeight: 18 
   },
-  adCard: { 
-    marginHorizontal: spacing.lg, 
-    marginBottom: spacing.md, 
+  adsScroll: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.md,
+  },
+  adCard: {
+    width: 292,
     borderRadius: borderRadius.xl, 
     overflow: 'hidden', 
-    height: 180 
+    height: 168,
   },
   adImage: { 
     width: '100%', 
@@ -1095,61 +1001,34 @@ const styles = StyleSheet.create({
     color: colors.white, 
     opacity: 0.9 
   },
-  advertiseCta: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginHorizontal: spacing.lg, 
-    padding: spacing.lg, 
-    borderRadius: borderRadius.xl, 
-    gap: spacing.md 
+  utilityGrid: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
   },
-  advertiseIcon: { 
-    width: 56, 
-    height: 56, 
-    borderRadius: 28, 
-    alignItems: 'center', 
-    justifyContent: 'center' 
+  utilityCard: {
+    flex: 1,
+    minHeight: 132,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: borderRadius.xl,
+    ...shadows.sm,
   },
-  advertiseText: { flex: 1 },
-  advertiseTitle: { 
-    fontSize: typography.base, 
-    fontWeight: typography.bold, 
-    marginBottom: spacing.xs 
+  utilityIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
   },
-  advertiseSubtitle: { 
-    fontSize: typography.sm 
+  utilityTitle: {
+    fontSize: typography.sm,
+    fontWeight: typography.bold,
   },
-  becomeAgentCta: { 
-    marginHorizontal: spacing.lg, 
-    marginTop: spacing.md, 
-    borderRadius: borderRadius.xl, 
-    overflow: 'hidden' 
-  },
-  becomeAgentGradient: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    padding: spacing.lg, 
-    gap: spacing.md 
-  },
-  becomeAgentIcon: { 
-    width: 56, 
-    height: 56, 
-    borderRadius: 28, 
-    backgroundColor: 'rgba(255,255,255,0.2)', 
-    alignItems: 'center', 
-    justifyContent: 'center' 
-  },
-  becomeAgentText: { flex: 1 },
-  becomeAgentTitle: { 
-    fontSize: typography.base, 
-    fontWeight: typography.bold, 
-    color: colors.white, 
-    marginBottom: spacing.xs 
-  },
-  becomeAgentSubtitle: { 
-    fontSize: typography.sm, 
-    color: colors.white, 
-    opacity: 0.9 
+  utilitySubtitle: {
+    fontSize: typography.xs,
+    marginTop: 3,
   },
   bottomSpacer: { height: 100 },
   // Error handling styles

@@ -12,13 +12,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   PanResponder,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface CallOverlayProps {
   isVisible: boolean;
@@ -37,6 +35,9 @@ export const CallOverlay = ({
   onPress,
   onEndCall,
 }: CallOverlayProps) => {
+  const { width } = useWindowDimensions();
+  const screenWidth = useRef(width);
+  screenWidth.current = width;
   const translateY = useRef(new Animated.Value(-100)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.8)).current;
@@ -51,9 +52,9 @@ export const CallOverlay = ({
       },
       onPanResponderRelease: (_, gestureState) => {
         // Snap to edges
-        const snapToRight = gestureState.moveX > SCREEN_WIDTH / 2;
+        const snapToRight = gestureState.moveX > screenWidth.current / 2;
         Animated.spring(translateX, {
-          toValue: snapToRight ? SCREEN_WIDTH - 180 : 0,
+          toValue: snapToRight ? Math.max(0, screenWidth.current - 180) : 0,
           useNativeDriver: true,
           friction: 7,
         }).start();

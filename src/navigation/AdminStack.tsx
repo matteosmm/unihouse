@@ -34,6 +34,7 @@ import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScre
 import { ComplaintDetailScreen } from '../screens/minister/ComplaintDetailScreen';
 import { ManageTransportProvidersScreen } from '../screens/transport/ManageTransportProvidersScreen';
 import { UniHouseAssistantScreen } from '../screens/assistant/UniHouseAssistantScreen';
+import { StaffReceiptsScreen } from '../screens/staff/StaffReceiptsScreen';
 
 const Stack = createStackNavigator();
 
@@ -57,6 +58,7 @@ export const AdminStack = () => {
       <Stack.Screen name="ManageHomeAds" component={ManageHomeAdsScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
       <Stack.Screen name="Receipt" component={ReceiptScreen} />
+      <Stack.Screen name="StaffReceipts" component={StaffReceiptsScreen} />
       <Stack.Screen name="AdminUnanswered" component={AdminUnansweredScreen} />
       {/* Staff need a real chat screen to message an assistance; it was only
           ever registered on the student and assistance stacks. */}

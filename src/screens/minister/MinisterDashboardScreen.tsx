@@ -102,6 +102,7 @@ export const MinisterDashboardScreen = ({ navigation }: any) => {
     { title: 'Manage Listings', subtitle: 'All property listings', icon: 'home' as const, route: 'ManageListings', color: '#0F766E' },
     { title: 'Complaints', subtitle: 'Respond to students', icon: 'chatbox-ellipses' as const, route: 'ManageComplaints', color: '#F97316' },
     { title: 'Transport Providers', subtitle: 'Review drivers and vehicles', icon: 'bus' as const, route: 'ManageTransportProviders', color: '#0F766E' },
+    { title: 'Payment Receipts', subtitle: 'View, save or print PDFs', icon: 'receipt' as const, route: 'StaffReceipts', color: '#059669' },
     { title: 'Post a Notice', subtitle: 'Announce to your campus', icon: 'megaphone' as const, route: 'MinisterNotice', color: '#DB2777' },
     { title: 'Submit Home Ad', subtitle: 'Send media for admin review', icon: 'megaphone' as const, route: 'UploadAd', color: '#3B82F6' },
   ];

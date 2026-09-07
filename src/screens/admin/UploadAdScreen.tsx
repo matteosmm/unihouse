@@ -47,11 +47,14 @@ export const UploadAdScreen = ({ navigation }: any) => {
 
   const canUpload = canAgentUpload(user);
   const isAdmin = user?.role === 'admin';
+  const isTransportProvider = user?.role === 'transport_provider';
 
   const pickMedia = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.All,
+        mediaTypes: isTransportProvider
+          ? ImagePicker.MediaTypeOptions.Images
+          : ImagePicker.MediaTypeOptions.All,
         allowsEditing: false,
         quality: 0.7,
         videoMaxDuration: 420, // 7 minutes max
@@ -88,11 +91,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
           setMediaType('video');
           setVideoDuration(duration / 1000); // Convert to seconds
         } else {
-          // Check image file size (max 20MB)
-          if (asset.fileSize && asset.fileSize > 20 * 1024 * 1024) {
+          // The advertisements storage bucket accepts files up to 15 MB.
+          if (asset.fileSize && asset.fileSize > 15 * 1024 * 1024) {
             Alert.alert(
               'File Too Large',
-              'Image file must be smaller than 20MB.',
+              'Image file must be smaller than 15MB.',
               [{ text: 'OK' }]
             );
             return;
@@ -130,7 +133,12 @@ export const UploadAdScreen = ({ navigation }: any) => {
     }
 
     if (!mediaUri) {
-      Alert.alert('Error', 'Please select an image or video to upload');
+      Alert.alert(
+        'Error',
+        isTransportProvider
+          ? 'Please select a fare flyer image to upload'
+          : 'Please select an image or video to upload'
+      );
       return;
     }
 
@@ -177,9 +185,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
       if (error) throw error;
 
       Alert.alert(
-        isAdmin ? 'Advertisement published' : 'Sent for review',
+        isAdmin ? 'Advertisement published' : isTransportProvider ? 'Fare flyer sent for review' : 'Sent for review',
         isAdmin
           ? 'The advertisement is live on the home screen.'
+          : isTransportProvider
+            ? 'An administrator will review your fare flyer before it appears in Featured Ads.'
           : 'An administrator will review the advertisement before it goes live.',
         [
         {
@@ -205,7 +215,9 @@ export const UploadAdScreen = ({ navigation }: any) => {
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={24} color={colors.white} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Upload Home Ad</Text>
+          <Text style={styles.headerTitle}>
+            {isTransportProvider ? 'Upload Fare Flyer' : 'Upload Home Ad'}
+          </Text>
           <View style={{ width: 24 }} />
         </View>
       </LinearGradient>
@@ -216,13 +228,15 @@ export const UploadAdScreen = ({ navigation }: any) => {
           <Text style={[styles.infoText, { color: theme.text }]}>
             {isAdmin
               ? 'Publish an advertisement to the home screen. Ads remain active for 30 days.'
+              : isTransportProvider
+                ? 'Promote your routes with a fare flyer. Your flyer appears in Featured Ads after administrator review; set bookable prices separately under Set fares.'
               : 'Submit an advertisement for administrator review. Approved ads remain active for 30 days.'}
           </Text>
         </View>
 
         <Input
-          label="Title *"
-          placeholder="e.g., Student Discount Week"
+          label={isTransportProvider ? 'Flyer title *' : 'Title *'}
+          placeholder={isTransportProvider ? 'e.g., CBU to Ndola from K50' : 'e.g., Student Discount Week'}
           value={title}
           onChangeText={setTitle}
         />
@@ -230,7 +244,9 @@ export const UploadAdScreen = ({ navigation }: any) => {
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: theme.text }]}>Description</Text>
           <Input
-            placeholder="Describe the promotion or advert details..."
+            placeholder={isTransportProvider
+              ? 'Add the route, fare, travel dates and contact details...'
+              : 'Describe the promotion or advert details...'}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -247,7 +263,9 @@ export const UploadAdScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.mediaSection}>
-          <Text style={[styles.label, { color: theme.text }]}>Advertisement Media (Image or Video) *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>
+            {isTransportProvider ? 'Fare flyer image *' : 'Advertisement Media (Image or Video) *'}
+          </Text>
 
           {mediaUri ? (
             <View style={styles.mediaPreview}>
@@ -289,9 +307,13 @@ export const UploadAdScreen = ({ navigation }: any) => {
           ) : (
             <TouchableOpacity style={styles.uploadButton} onPress={pickMedia}>
               <Ionicons name="cloud-upload" size={48} color={colors.primary} />
-              <Text style={styles.uploadText}>Select Image or Video</Text>
-              <Text style={styles.uploadHint}>Images: PNG/JPG (Max 20MB)</Text>
-              <Text style={styles.uploadHint}>Videos: MP4/MOV (Max 7 minutes, 500MB)</Text>
+              <Text style={styles.uploadText}>
+                {isTransportProvider ? 'Select fare flyer' : 'Select Image or Video'}
+              </Text>
+              <Text style={styles.uploadHint}>Images: PNG/JPG (Max 15MB)</Text>
+              {!isTransportProvider && (
+                <Text style={styles.uploadHint}>Videos: MP4/MOV (Max 7 minutes, 500MB)</Text>
+              )}
             </TouchableOpacity>
           )}
         </View>
@@ -304,7 +326,11 @@ export const UploadAdScreen = ({ navigation }: any) => {
         )}
 
         <Button
-          title={isAdmin ? 'Publish Advertisement' : 'Submit for Admin Review'}
+          title={isAdmin
+            ? 'Publish Advertisement'
+            : isTransportProvider
+              ? 'Submit Fare Flyer for Review'
+              : 'Submit for Admin Review'}
           onPress={handleSubmit}
           loading={loading}
           disabled={loading}

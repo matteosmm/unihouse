@@ -21,6 +21,9 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 
+// @ts-ignore Deno resolves the shared TypeScript module at deployment.
+import { assistantHelp } from '../_shared/assistantHelp.ts'
+
 type ChatRole = 'user' | 'assistant'
 
 interface IncomingMessage {
@@ -33,11 +36,14 @@ interface AssistantRequest {
   history?: IncomingMessage[]
 }
 
+// Google's production response rejects 2.5 for this account and explicitly
+// directs it to 3.5. Keep the deadline and a fallback for availability changes.
 const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
 const MAX_MESSAGE_LENGTH = 800
 const MAX_HISTORY_MESSAGES = 6
 const MAX_REQUESTS_PER_MINUTE = 8
 const MAX_REQUESTS_PER_DAY = 40
+const GEMINI_TIMEOUT_MS = 18_000
 
 const APP_KNOWLEDGE = `
 UniHouse is a Zambian student services app. It brings together student accommodation,
@@ -156,11 +162,35 @@ serve(async (req: Request) => {
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return json({ error: 'Assistant service is unavailable.' }, 503)
   }
-  if (!geminiApiKey) {
-    return json({ error: 'The UniHouse Assistant has not been configured yet.' }, 503)
-  }
   if (!authorization.startsWith('Bearer ')) {
     return json({ error: 'Please sign in to use the UniHouse Assistant.' }, 401)
+  }
+
+  let payload: AssistantRequest & { action?: string }
+  try { payload = await req.json() } catch { return json({ error: 'The request was not valid JSON.' }, 400) }
+  if (payload.action === 'health') {
+    // Operator-only fixed-input check, using the existing project service role.
+    // No end-user prompt, credentials or account data are returned.
+    const token = authorization.slice(7)
+    let difference = token.length ^ serviceRoleKey.length
+    for (let i = 0; i < serviceRoleKey.length; i++) difference |= (token.charCodeAt(i) || 0) ^ serviceRoleKey.charCodeAt(i)
+    if (difference !== 0) return json({ error: 'Forbidden' }, 403)
+    if (!geminiApiKey) return json({ healthy: false, code: 'not_configured' }, 503)
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKey },
+          signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildSystemInstruction('student') }] },
+            contents: [{ role: 'user', parts: [{ text: 'How do I book a bus in UniHouse?' }] }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 768, thinkingConfig: { thinkingLevel: 'minimal' } } }) },
+      )
+      const result = await response.json()
+      const answer = (result?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('').trim()
+      return json({ healthy: response.ok && Boolean(answer), model: MODEL, upstream_status: response.status,
+        code: result?.error?.status || result?.candidates?.[0]?.finishReason, answer: answer || undefined }, response.ok ? 200 : 502)
+    } catch { return json({ healthy: false, model: MODEL, code: 'timeout_or_network_error' }, 504) }
   }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
@@ -174,13 +204,6 @@ serve(async (req: Request) => {
   const { data: authData, error: authError } = await callerClient.auth.getUser()
   if (authError || !authData.user) {
     return json({ error: 'Your session has expired. Please sign in again.' }, 401)
-  }
-
-  let payload: AssistantRequest
-  try {
-    payload = await req.json()
-  } catch {
-    return json({ error: 'The request was not valid JSON.' }, 400)
   }
 
   const message = cleanText(payload.message, MAX_MESSAGE_LENGTH)
@@ -211,7 +234,8 @@ serve(async (req: Request) => {
       .from('ai_assistant_requests')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
-      .gte('created_at', dayAgo),
+      .gte('created_at', dayAgo)
+      .neq('status', 'failed'),
   ])
 
   if (minuteResult.error || dayResult.error) {
@@ -243,49 +267,67 @@ serve(async (req: Request) => {
         .filter((item) => item.parts[0].text)
     : []
 
-  const geminiResponse = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': geminiApiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildSystemInstruction(profile?.role || 'user') }],
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS)
+  let upstreamStatus: number | null = null
+  let failureCode = geminiApiKey ? 'unavailable' : 'not_configured'
+  try {
+    // A retired/unavailable configured model must not strand every request.
+    const models = [...new Set([MODEL, 'gemini-3.1-flash-lite'])]
+    for (const model of models) {
+      if (!geminiApiKey || controller.signal.aborted) break
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKey },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildSystemInstruction(profile?.role || 'user') }] },
+            contents: [...history, { role: 'user', parts: [{ text: message }] }],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 768,
+              ...(model.startsWith('gemini-2.5')
+                ? { thinkingConfig: { thinkingBudget: 0 } }
+                : model.startsWith('gemini-3')
+                  ? { thinkingConfig: { thinkingLevel: 'minimal' } }
+                  : {}),
+            },
+          }),
         },
-        contents: [...history, { role: 'user', parts: [{ text: message }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 600,
-        },
-      }),
-    },
-  )
-
-  if (!geminiResponse.ok) {
-    const failureText = await geminiResponse.text()
-    console.error('Gemini request failed:', geminiResponse.status, failureText.slice(0, 400))
-    await adminClient.from('ai_assistant_requests').update({ status: 'failed' }).eq('id', usage.id)
-
-    if (geminiResponse.status === 429) {
-      return json({ error: 'The free assistant is busy right now. Please try again shortly.' }, 429)
+      )
+      // Keep the deadline active while reading the response body, too.
+      const result = await response.json()
+      upstreamStatus = response.status
+      if (!response.ok) {
+        failureCode = typeof result?.error?.status === 'string' ? result.error.status.slice(0, 80) : 'upstream_rejected'
+        console.error('Assistant upstream rejected request:', model, upstreamStatus, failureCode)
+        if ([401, 403, 429].includes(response.status)) break
+        continue
+      }
+      const answer = (result?.candidates?.[0]?.content?.parts || [])
+        .filter((part: { thought?: boolean }) => !part.thought)
+        .map((part: { text?: string }) => part.text || '').join('').trim()
+      if (answer) {
+        await adminClient.from('ai_assistant_requests')
+          .update({ status: 'completed', model, upstream_status: response.status, failure_code: null }).eq('id', usage.id)
+        return json({ answer, model, source: 'ai' })
+      }
+      failureCode = result?.candidates?.[0]?.finishReason || 'empty_answer'
     }
-    return json({ error: 'The assistant could not answer right now. Please try again.' }, 502)
+  } catch (error) {
+    failureCode = controller.signal.aborted ? 'timeout' : 'network_or_response_error'
+    console.error('Assistant request failed:', failureCode)
+  } finally {
+    clearTimeout(timeout)
   }
 
-  const result = await geminiResponse.json()
-  const answer = (result?.candidates?.[0]?.content?.parts || [])
-    .map((part: { text?: string }) => part?.text || '')
-    .join('')
-    .trim()
-
-  if (!answer) {
-    await adminClient.from('ai_assistant_requests').update({ status: 'failed' }).eq('id', usage.id)
-    return json({ error: 'I could not form an answer. Please rephrase the question or use human Support Chat.' }, 502)
-  }
-
-  await adminClient.from('ai_assistant_requests').update({ status: 'completed' }).eq('id', usage.id)
-  return json({ answer, model: MODEL })
+  await adminClient.from('ai_assistant_requests')
+    .update({ status: 'failed', upstream_status: upstreamStatus, failure_code: failureCode }).eq('id', usage.id)
+  // Clearly identify curated help instead of presenting it as a model answer.
+  return json({
+    answer: 'The AI service is temporarily unavailable. Here is the UniHouse help guide:\n\n' + assistantHelp(message, profile?.role || 'student'),
+    source: 'help_guide',
+  })
 })

@@ -68,7 +68,7 @@ export const Button: React.FC<ButtonProps> = ({
           icon={variant === 'outline' || variant === 'ghost' ? 'sparkles-outline' : 'flash-outline'}
         />
       ) : (
-        <Text style={textStyles} numberOfLines={1}>{title}</Text>
+        <Text style={textStyles}>{title}</Text>
       )}
       {icon && iconPosition === 'right' && <View style={styles.iconRight}>{icon}</View>}
     </View>
@@ -149,6 +149,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   buttonContent: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -166,6 +167,8 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   text: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontWeight: typography.semibold,
     letterSpacing: 0.3,
   },

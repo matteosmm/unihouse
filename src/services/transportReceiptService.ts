@@ -226,8 +226,8 @@ export const buildTransportReceiptHtml = (booking: TransportBooking): string => 
       <table class="details">${details}</table>
 
       <div class="settlement">
-        <div class="settlement-title">Paid directly to the transport provider</div>
-        <div class="settlement-copy">UniHouse facilitated the booking and payment confirmation. The full transport fare belongs to the provider.</div>
+        <div class="settlement-title">Transport fare payment</div>
+        <div class="settlement-copy">This receipt confirms the passenger payment. The full fare belongs to the provider; confirmation of their wallet transfer is tracked separately.</div>
         <table class="split">
           <tr><td>Transport provider</td><td class="right">${esc(formatTransportNgwee(amountNgwee))}</td></tr>
           <tr><td>UniHouse transport fee</td><td class="right">K0.00</td></tr>

@@ -16,6 +16,12 @@ interface Notification {
   created_at: string;
 }
 
+// Chat activity has its own destination and unread badge. Keeping message rows
+// out of this context prevents them from appearing in the main notification
+// feed or inflating the bell badge.
+const isMessageNotification = (notification: Pick<Notification, 'type'>) =>
+  notification.type === 'message' || notification.type === 'chat';
+
 interface NotificationContextType {
   notifications: Notification[];
   unreadCount: number;
@@ -45,10 +51,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         .from('notifications')
         .select('*')
         .eq('user_id', user.id)
+        .not('type', 'in', '(message,chat)')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setNotifications(data || []);
+      setNotifications((data || []).filter((item) => !isMessageNotification(item)));
     } catch (error) {
       console.error('Error fetching notifications:', error);
     } finally {
@@ -93,6 +100,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         .from('notifications')
         .update({ read: true, read_at: new Date().toISOString() })
         .eq('user_id', user.id)
+        .not('type', 'in', '(message,chat)')
         .eq('read', false);
 
       // Update local state
@@ -157,14 +165,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           console.log('Real-time notification update:', payload);
 
           if (payload.eventType === 'INSERT') {
-            setNotifications(prev => [payload.new as Notification, ...prev]);
+            const next = payload.new as Notification;
+            if (!isMessageNotification(next)) {
+              setNotifications(prev => [next, ...prev]);
+            }
           } else if (payload.eventType === 'UPDATE') {
+            const next = payload.new as Notification;
             setNotifications(prev =>
-              prev.map(notification =>
-                notification.id === payload.new.id
-                  ? payload.new as Notification
-                  : notification
-              )
+              isMessageNotification(next)
+                ? prev.filter(notification => notification.id !== next.id)
+                : prev.map(notification =>
+                    notification.id === next.id ? next : notification
+                  )
             );
           } else if (payload.eventType === 'DELETE') {
             setNotifications(prev =>

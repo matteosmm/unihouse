@@ -6,7 +6,7 @@ import {
   Modal,
   TouchableOpacity,
   ScrollView,
-  Dimensions,
+  useWindowDimensions,
   Animated,
   Easing,
 } from 'react-native';
@@ -15,8 +15,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { colors, typography, spacing, gradients } from '../theme';
 import { useTheme } from '../context/ThemeContext';
-
-const { width, height } = Dimensions.get('window');
 
 interface WelcomeModalProps {
   visible: boolean;
@@ -74,6 +72,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
   userName,
   onClose,
 }) => {
+  const { width, height } = useWindowDimensions();
   const { theme, isDarkMode } = useTheme();
   const [currentPage, setCurrentPage] = useState(0);
   
@@ -493,6 +492,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
         <View
           style={[
             styles.modalContainer,
+            { width: Math.min(500, Math.max(280, width - spacing.xl)), maxHeight: height * 0.85 },
             { backgroundColor: theme.background },
           ]}
         >
@@ -568,9 +568,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   modalContainer: {
-    width: width * 0.9,
     maxWidth: 500,
-    maxHeight: height * 0.85,
     borderRadius: 24,
     padding: spacing.xl,
     shadowColor: '#000',

@@ -1,6 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -29,6 +30,8 @@ import {
   TransportTrip,
 } from '../../services/transportService';
 import { TransportEmpty, TransportField, TransportTripCard } from './TransportComponents';
+import { useCurrentTime } from '../../hooks/useCurrentTime';
+import { hasTransportDeparted } from '../../utils/transportSchedule';
 
 const dateKey = (date: Date) => {
   const year = date.getFullYear();
@@ -40,17 +43,36 @@ const dateKey = (date: Date) => {
 export const TransportHomeScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
-  const [trips, setTrips] = useState<TransportTrip[]>([]);
+  const [loadedTrips, setTrips] = useState<TransportTrip[]>([]);
+  const now = useCurrentTime();
+  const trips = loadedTrips.filter(trip => !hasTransportDeparted(trip.departure_at, now));
   const [providers, setProviders] = useState<TransportProvider[]>([]);
   const [fares, setFares] = useState<TransportRouteFare[]>([]);
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [travelDate, setTravelDate] = useState(new Date());
+  const [hasSelectedTravelDate, setHasSelectedTravelDate] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const scrollRef = useRef<any>(null);
+  const resultsOffset = useRef(0);
+
+  const navigateToStudentScreen = useCallback((screen: string, params?: Record<string, unknown>) => {
+    const studentStack = navigation.getParent?.();
+    (studentStack ?? navigation).navigate(screen, params);
+  }, [navigation]);
+
+  const scrollToResults = useCallback(() => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, resultsOffset.current - spacing.md),
+        animated: true,
+      });
+    });
+  }, []);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -77,13 +99,16 @@ export const TransportHomeScreen = ({ navigation }: any) => {
     setSearching(true);
     setHasSearched(true);
     try {
-      setTrips(await getAvailableTransportTrips({
+      const nextTrips = await getAvailableTransportTrips({
         origin,
         destination,
-        travelDate: dateKey(travelDate),
-      }));
-    } catch (error) {
+        travelDate: hasSelectedTravelDate ? dateKey(travelDate) : undefined,
+      });
+      setTrips(nextTrips);
+      scrollToResults();
+    } catch (error: any) {
       console.error('Could not search buses:', error);
+      Alert.alert('Search unavailable', error?.message || 'Could not search for buses. Please try again.');
     } finally {
       setSearching(false);
     }
@@ -95,13 +120,16 @@ export const TransportHomeScreen = ({ navigation }: any) => {
     setSearching(true);
     setHasSearched(true);
     try {
-      setTrips(await getAvailableTransportTrips({
+      const nextTrips = await getAvailableTransportTrips({
         origin: fare.pickup_location,
         destination: fare.destination,
-        travelDate: dateKey(travelDate),
-      }));
-    } catch (error) {
+        travelDate: hasSelectedTravelDate ? dateKey(travelDate) : undefined,
+      });
+      setTrips(nextTrips);
+      scrollToResults();
+    } catch (error: any) {
       console.error('Could not search route fare:', error);
+      Alert.alert('Search unavailable', error?.message || 'Could not search this route. Please try again.');
     } finally {
       setSearching(false);
     }
@@ -114,13 +142,17 @@ export const TransportHomeScreen = ({ navigation }: any) => {
 
   const onDateChange = (_event: DateTimePickerEvent, nextDate?: Date) => {
     if (Platform.OS === 'android') setShowDatePicker(false);
-    if (nextDate) setTravelDate(nextDate);
+    if (nextDate) {
+      setTravelDate(nextDate);
+      setHasSelectedTravelDate(true);
+    }
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <StatusBar style="light" />
       <ScrollView
+        ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -142,7 +174,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
               <Ionicons name="bus" size={16} color="#A7F3D0" />
               <Text style={styles.heroBrandText}>UniHouse Ride</Text>
             </View>
-            <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigation.navigate('TransportBookings')} accessibilityLabel="Open my tickets">
+            <TouchableOpacity style={styles.heroIconBtn} onPress={() => navigateToStudentScreen('TransportBookings')} accessibilityLabel="Open my tickets">
               <Ionicons name="ticket-outline" size={21} color={colors.white} />
             </TouchableOpacity>
           </View>
@@ -176,7 +208,9 @@ export const TransportHomeScreen = ({ navigation }: any) => {
               <View>
                 <Text style={[styles.dateLabel, { color: theme.textSecondary }]}>Travel date</Text>
                 <Text style={[styles.dateValue, { color: theme.text }]}>
-                  {travelDate.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  {hasSelectedTravelDate
+                    ? travelDate.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+                    : 'Any upcoming date'}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -187,6 +221,16 @@ export const TransportHomeScreen = ({ navigation }: any) => {
                 minimumDate={new Date()}
                 onChange={onDateChange}
               />
+            )}
+            {hasSelectedTravelDate && (
+              <TouchableOpacity
+                style={styles.clearDateButton}
+                onPress={() => setHasSelectedTravelDate(false)}
+                accessibilityLabel="Clear travel date"
+              >
+                <Ionicons name="close-circle-outline" size={16} color={colors.primary} />
+                <Text style={styles.clearDateText}>Show any upcoming date</Text>
+              </TouchableOpacity>
             )}
             <TouchableOpacity style={styles.searchButton} onPress={searchBuses} disabled={searching}>
               {searching ? <ActivityIndicator color={colors.white} /> : (
@@ -210,7 +254,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
         <View style={styles.quickActions}>
           <TouchableOpacity
             style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('TransportBookings')}
+            onPress={() => navigateToStudentScreen('TransportBookings')}
           >
             <View style={[styles.actionIcon, { backgroundColor: colors.accentSoft }]}>
               <Ionicons name="ticket" size={22} color={colors.primary} />
@@ -226,7 +270,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
 
           <TouchableOpacity
             style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => navigation.navigate('UniHouseAssistant')}
+            onPress={() => navigateToStudentScreen('UniHouseAssistant')}
           >
             <View style={[styles.actionIcon, styles.supportActionIcon]}>
               <Ionicons name="sparkles-outline" size={21} color="#6D28D9" />
@@ -247,7 +291,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
               <View>
                 <Text style={[styles.sectionEyebrow, { color: colors.secondary }]}>POPULAR ROUTES</Text>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>Plan by price</Text>
-                <Text style={[styles.fareIntro, { color: theme.textSecondary }]}>Tap a route to find buses for today</Text>
+                <Text style={[styles.fareIntro, { color: theme.textSecondary }]}>Tap a route to see matching upcoming buses</Text>
               </View>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fareRow}>
@@ -305,7 +349,10 @@ export const TransportHomeScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        <View style={styles.listSection}>
+        <View
+          style={styles.listSection}
+          onLayout={(event) => { resultsOffset.current = event.nativeEvent.layout.y; }}
+        >
           <View style={styles.sectionHeading}>
             <View>
               <Text style={[styles.sectionEyebrow, { color: colors.primary }]}>READY WHEN YOU ARE</Text>
@@ -325,7 +372,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
               <TransportTripCard
                 key={trip.id}
                 trip={trip}
-                onPress={() => navigation.navigate('TransportTripDetail', { tripId: trip.id })}
+                onPress={() => navigateToStudentScreen('TransportTripDetail', { tripId: trip.id })}
               />
             ))
           ) : (
@@ -365,6 +412,8 @@ const styles = StyleSheet.create({
   dateButton: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.md, marginBottom: spacing.md },
   dateLabel: { fontSize: 11 },
   dateValue: { fontSize: typography.sm, fontWeight: typography.semibold, marginTop: 2 },
+  clearDateButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: -spacing.xs, marginBottom: spacing.md, paddingVertical: spacing.xs },
+  clearDateText: { color: colors.primary, fontSize: typography.xs, fontWeight: typography.semibold },
   searchButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 8px 18px rgba(26, 60, 52, 0.22)' },
   searchButtonText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
   trustRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: spacing.md },

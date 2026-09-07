@@ -13,6 +13,10 @@ const config = getDefaultConfig(__dirname);
  * rather than at runtime.
  */
 const WEB_STUBS = {
+  '@react-native-firebase/messaging': path.resolve(
+    __dirname,
+    'src/stubs/firebaseMessagingStub.js'
+  ),
   'react-native-google-mobile-ads': path.resolve(
     __dirname,
     'src/stubs/googleMobileAdsStub.js'

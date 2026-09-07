@@ -208,8 +208,8 @@ export const LoginScreen = ({ navigation }: any) => {
                   <Text style={styles.rememberText}>Remember me</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-                  <Text style={styles.forgotText}>Forget password?</Text>
+                <TouchableOpacity style={styles.forgotButton} onPress={() => navigation.navigate('ForgotPassword')}>
+                  <Text style={styles.forgotText}>Forgot password?</Text>
                 </TouchableOpacity>
               </View>
 
@@ -280,11 +280,13 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing['2xl'],
   },
   content: {
-    flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     justifyContent: 'center',
   },
   brandContainer: {
@@ -300,6 +302,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   brandText: {
+    flexShrink: 1,
     fontSize: 32,
     fontWeight: '700',
     color: colors.primary,
@@ -308,7 +311,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: 24,
-    padding: spacing.xl,
+    padding: spacing.lg,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -347,15 +350,22 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    height: 50,
+    minWidth: 0,
+    minHeight: 50,
+    paddingVertical: spacing.sm,
     fontSize: typography.base,
     color: colors.black,
   },
   eyeButton: {
-    padding: spacing.xs,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.md,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.lg,
@@ -363,8 +373,11 @@ const styles = StyleSheet.create({
   rememberContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
+    maxWidth: '100%',
   },
   checkbox: {
+    flexShrink: 0,
     width: 18,
     height: 18,
     borderRadius: 4,
@@ -379,8 +392,14 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   rememberText: {
+    flexShrink: 1,
     fontSize: typography.sm,
     color: colors.darkGray,
+  },
+  forgotButton: {
+    minHeight: 44,
+    maxWidth: '100%',
+    justifyContent: 'center',
   },
   forgotText: {
     fontSize: typography.sm,
@@ -413,6 +432,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lightGray,
   },
   dividerText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: typography.sm,
     color: colors.gray,
     paddingHorizontal: spacing.md,
@@ -434,6 +455,8 @@ const styles = StyleSheet.create({
   },
   registerContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xl,
   },

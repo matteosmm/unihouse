@@ -59,6 +59,22 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      }
+    );
+  });
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -71,35 +87,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signupRetryAfterRef = useRef(0);
 
   useEffect(() => {
+    let isMounted = true;
+
     // Initialize auth state
     initializeAuth();
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setSession(session);
-      if (session) {
-        // Store minimal session data for auto-login (avoid SecureStore size limit)
-        try {
-          await secureSessionStorage.setItem('user_session', JSON.stringify({
-            access_token: session.access_token,
-            refresh_token: session.refresh_token,
-          }));
-          // Store user ID for push notification routing when app is closed
-          await AsyncStorage.setItem('logged_in_user_id', session.user.id);
-        } catch (e) {
-          console.warn('Failed to store session:', e);
-        }
-        fetchUserProfile(session.user.id);
-      } else {
-        // Clear stored session on logout
-        await secureSessionStorage.removeItem('user_session');
-        await AsyncStorage.removeItem('logged_in_user_id');
-        setUser(null);
-        setLoading(false);
-      }
+    // Supabase waits for auth subscribers before resolving signInWithPassword.
+    // Keep this callback synchronous: awaiting storage or starting a Supabase
+    // query here can deadlock the auth client and leave the login button stuck.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+
+      setTimeout(() => {
+        if (!isMounted) return;
+
+        void (async () => {
+          if (nextSession) {
+            // Persistence is deliberately independent from profile hydration.
+            // A slow Android Keystore write must not delay opening the app.
+            void (async () => {
+              try {
+                await secureSessionStorage.setItem('user_session', JSON.stringify({
+                  access_token: nextSession.access_token,
+                  refresh_token: nextSession.refresh_token,
+                }));
+                await AsyncStorage.setItem('logged_in_user_id', nextSession.user.id);
+              } catch (error) {
+                console.warn('Failed to store session:', error);
+              }
+            })();
+
+            await fetchUserProfile(nextSession.user.id);
+            return;
+          }
+
+          setUser(null);
+          setLoading(false);
+          void secureSessionStorage.removeItem('user_session');
+          void AsyncStorage.removeItem('logged_in_user_id');
+        })();
+      }, 0);
     });
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
       if (profileChannelRef.current) {
         void supabase.removeChannel(profileChannelRef.current);
@@ -516,33 +547,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signIn = async (email: string, password: string, rememberMe: boolean = true) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const { data, error } = await withTimeout(
+      supabase.auth.signInWithPassword({ email, password }),
+      20000,
+      'Login timed out. Check your internet connection and try again.'
+    );
     
     if (error) throw error;
 
-    if (data.user) {
-      try {
-        await ensureProfileAndAgentVerification(data.user);
-      } catch (reconciliationError) {
-        console.warn('Post-signup reconciliation failed:', reconciliationError);
+    // These tasks are important, but none of them should hold the login button
+    // hostage after Supabase has already authenticated the user. The auth-state
+    // listener hydrates the profile and routes into the app independently.
+    void (async () => {
+      if (data.user) {
+        try {
+          await ensureProfileAndAgentVerification(data.user);
+          await fetchUserProfile(data.user.id);
+        } catch (reconciliationError) {
+          console.warn('Post-login profile reconciliation failed:', reconciliationError);
+        }
       }
-    }
 
-    // Always store session for push notifications to work when app is closed
-    // The rememberMe flag controls whether we auto-login on app restart
-    if (data.session) {
-      await secureSessionStorage.setItem('user_session', JSON.stringify({
-        access_token: data.session.access_token,
-        refresh_token: data.session.refresh_token,
-      }));
-      await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
-      
-      // Store user ID for push notification routing when app is closed
-      await AsyncStorage.setItem('logged_in_user_id', data.session.user.id);
-    }
+      if (data.session) {
+        try {
+          await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
+        } catch (storageError) {
+          console.warn('Failed to persist login preferences:', storageError);
+        }
+      }
+    })();
   };
 
   const signUp = async (

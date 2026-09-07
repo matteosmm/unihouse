@@ -73,6 +73,7 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
     type: 'marketplace',
     marketplaceFilter: 'clothing',
   },
+  { id: 'food', label: 'Food', icon: 'fast-food-outline', type: 'marketplace', marketplaceFilter: 'food' },
   { id: 'other', label: 'Other', icon: 'apps-outline', type: 'marketplace', marketplaceFilter: 'other' },
 ];
 

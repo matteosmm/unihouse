@@ -30,6 +30,8 @@ import {
   verifyTransportPayment,
 } from '../../services/transportService';
 import { TransportField, TransportHeader } from './TransportComponents';
+import { useCurrentTime } from '../../hooks/useCurrentTime';
+import { hasTransportDeparted } from '../../utils/transportSchedule';
 
 const METHODS: { value: TransportPaymentMethod; label: string; color: string }[] = [
   { value: 'airtel', label: 'Airtel Money', color: '#E21B2D' },
@@ -53,6 +55,8 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const now = useCurrentTime();
+  const departed = hasTransportDeparted(trip?.departure_at, now);
 
   const load = useCallback(async () => {
     try {
@@ -91,7 +95,7 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
   );
 
   const toggleSeat = (seat: TransportBookingSeat) => {
-    if (booking || seat.status !== 'available') return;
+    if (booking || hasTransportDeparted(trip?.departure_at) || seat.status !== 'available') return;
     setSelectedSeats((current) => {
       if (current.includes(seat.seat_number)) return current.filter((value) => value !== seat.seat_number);
       if (current.length >= 4) {
@@ -103,6 +107,10 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
   };
 
   const reserveAndPay = async () => {
+    if (hasTransportDeparted(trip?.departure_at)) {
+      Alert.alert('Booking closed', 'This trip has reached its scheduled departure time. Please choose an upcoming trip.');
+      return;
+    }
     if (!trip || !selectedSeats.length) {
       Alert.alert('Choose a seat', 'Select at least one available seat.');
       return;
@@ -162,8 +170,10 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
       setSandbox(Boolean(result.sandbox));
       const current = await getTransportBooking(booking.id);
       setBooking(current);
-      if (result.status === 'successful' || current.payment_status === 'paid') {
+      if (current.payment_status === 'paid' && current.status === 'confirmed') {
         navigation.replace('TransportTicket', { bookingId: booking.id });
+      } else if (['refund_pending', 'refunded'].includes(current.payment_status)) {
+        Alert.alert('Payment returned for refund', 'Payment arrived after this booking closed. No boarding ticket was issued. Check My bookings for refund status.');
       } else {
         Alert.alert('Payment still processing', 'Approve the prompt on your phone, then check again before the seat hold expires.');
       }
@@ -249,7 +259,7 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
                       },
                     ]}
                     onPress={() => toggleSeat(seat)}
-                    disabled={unavailable || Boolean(booking)}
+                    disabled={departed || unavailable || Boolean(booking)}
                     accessibilityLabel={`Seat ${seat.seat_number}, ${unavailable ? 'unavailable' : selected ? 'selected' : 'available'}`}
                   >
                     <Ionicons name="person" size={16} color={selected || unavailable ? colors.white : colors.primary} />
@@ -316,10 +326,11 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
           <Text style={styles.total}>{formatTransportPrice(total)}</Text>
         </View>
 
+        {departed && <Text style={[styles.secureNote, { color: theme.text }]}>Booking closed: the scheduled departure time has passed. You can still check an existing payment below.</Text>}
         <TouchableOpacity
-          style={[styles.payButton, (!selectedSeats.length || submitting || remainingSeconds === 0 && Boolean(booking)) && styles.disabled]}
+          style={[styles.payButton, (submitting || (!booking && (departed || !selectedSeats.length))) && styles.disabled]}
           onPress={booking ? checkPayment : reserveAndPay}
-          disabled={submitting || !selectedSeats.length || (Boolean(booking) && remainingSeconds === 0)}
+          disabled={submitting || (!booking && (departed || !selectedSeats.length))}
         >
           <LinearGradient colors={gradients.sunrise} style={styles.payButtonGradient}>
             {submitting ? <ActivityIndicator color={colors.white} /> : (
@@ -332,7 +343,7 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
           </LinearGradient>
         </TouchableOpacity>
         <Text style={[styles.secureNote, { color: theme.textSecondary }]}>
-          Your seats are held for 10 minutes. After verification, the full fare is sent directly to the driver. UniHouse takes no transport share.
+          Your seats are held for up to 10 minutes, or until scheduled departure, whichever comes first. The full fare belongs to the driver. Payment confirmation and transfer to the driver's wallet are tracked separately. UniHouse takes no transport share.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -376,7 +387,7 @@ const styles = StyleSheet.create({
   stepLabel: { color: colors.gray, fontSize: 10, fontWeight: typography.semibold, marginTop: 5 },
   stepLabelActive: { color: colors.primary },
   stepLine: { width: 36, height: 2, backgroundColor: '#D7E5E1', marginTop: 13 },
-  headingRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  headingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold },
   help: { fontSize: typography.xs, marginTop: 2 },
   legend: { gap: 4 },
@@ -390,9 +401,9 @@ const styles = StyleSheet.create({
   driverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lightGray },
   driverLabel: { fontSize: 9, fontWeight: typography.bold, letterSpacing: 0.8 },
   driver: { width: 48, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lightGray },
-  seatGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: spacing.lg, gap: spacing.sm },
-  seat: { width: '19%', minHeight: 54, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
-  aisle: { width: '9%' },
+  seatGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: spacing.lg, rowGap: spacing.sm },
+  seat: { width: '21%', marginHorizontal: '1%', minHeight: 54, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
+  aisle: { width: '8%' },
   seatNumber: { fontSize: 11, fontWeight: typography.bold, marginTop: 2, fontVariant: ['tabular-nums'] },
   methodRow: { gap: spacing.sm },
   method: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.sm },
@@ -402,13 +413,13 @@ const styles = StyleSheet.create({
   holdCopy: { flex: 1 },
   holdTitle: { fontSize: typography.sm, fontWeight: typography.bold },
   holdBody: { fontSize: typography.xs, marginTop: 2, fontVariant: ['tabular-nums'] },
-  totalCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.lg, borderCurve: 'continuous' },
+  totalCard: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.lg, borderCurve: 'continuous' },
   totalLabel: { fontSize: typography.sm },
   seatList: { fontSize: typography.xs, marginTop: 3 },
   total: { color: colors.primary, fontSize: typography['2xl'], fontWeight: typography.bold },
   payButton: { minHeight: 56, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 10px 24px rgba(26,60,52,0.22)' },
   payButtonGradient: { width: '100%', minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.md },
-  payButtonText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  payButtonText: { flexShrink: 1, textAlign: 'center', paddingVertical: spacing.sm, color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
   secureNote: { textAlign: 'center', fontSize: typography.xs, lineHeight: 18 },
   disabled: { opacity: 0.55 },
 });

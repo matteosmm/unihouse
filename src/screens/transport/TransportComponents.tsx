@@ -129,6 +129,9 @@ export const TransportTripCard = ({
       style={[styles.tripCard, { backgroundColor: theme.card, borderColor: theme.border }]}
       onPress={onPress}
       activeOpacity={0.9}
+      accessibilityRole="button"
+      accessibilityLabel={`${trip.origin} to ${trip.destination}`}
+      accessibilityHint="Opens bus details so you can choose a seat and book"
     >
       <View style={styles.tripTop}>
         <View style={styles.operatorRow}>

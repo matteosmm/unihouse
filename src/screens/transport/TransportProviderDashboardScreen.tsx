@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,7 +19,7 @@ import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
-import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
+import { borderRadius, colors, spacing, typography } from '../../theme';
 import {
   cancelTransportTrip,
   configureTransportPayoutAccount,
@@ -27,6 +28,9 @@ import {
   getBookingsForProvider,
   getProviderTransportTrips,
   getTransportProvider,
+  getTransportPayouts,
+  checkTransportSettlements,
+  TransportPayoutSummary,
   TransportBooking,
   TransportPaymentMethod,
   TransportProvider,
@@ -46,6 +50,8 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   const [provider, setProvider] = useState<TransportProvider | null>(null);
   const [trips, setTrips] = useState<TransportTrip[]>([]);
   const [bookings, setBookings] = useState<TransportBooking[]>([]);
+  const [payouts, setPayouts] = useState<TransportPayoutSummary[]>([]);
+  const [checkingSettlement, setCheckingSettlement] = useState(false);
   const [tab, setTab] = useState<ProviderTab>('schedules');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -63,12 +69,14 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
       setPayoutPhone((current) => nextProvider?.payment_phone ?? current);
       setPayoutOperator(nextProvider?.payout_operator ?? 'airtel');
       if (nextProvider?.status === 'verified') {
-        const [nextTrips, nextBookings] = await Promise.all([
+        const [nextTrips, nextBookings, nextPayouts] = await Promise.all([
           getProviderTransportTrips(user.id),
           getBookingsForProvider(user.id),
+          getTransportPayouts(user.id),
         ]);
         setTrips(nextTrips);
         setBookings(nextBookings);
+        setPayouts(nextPayouts);
       }
     } catch (error) {
       console.error('Could not load transport provider dashboard:', error);
@@ -150,7 +158,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   };
 
   const cancelTrip = (trip: TransportTrip) => {
-    Alert.alert('Cancel this schedule?', 'Passenger bookings will be cancelled and their seats released.', [
+    Alert.alert('Cancel this schedule?', 'Passenger bookings will be cancelled. Every paid passenger qualifies for a full-fare refund. Money already sent to your wallet must be reconciled with support before it can be refunded.', [
       { text: 'Keep schedule', style: 'cancel' },
       {
         text: 'Cancel schedule',
@@ -255,22 +263,31 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
       >
-        <LinearGradient colors={gradients.primary} style={styles.hero}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroIdentity}>
-            <View style={styles.providerLogo}><Ionicons name="bus" size={25} color={colors.primary} /></View>
-            <View style={styles.heroCopy}>
-              <View style={styles.verifiedProviderLabel}>
-                <Ionicons name="shield-checkmark" size={13} color="#A7F3D0" />
-                <Text style={styles.heroEyebrow}>VERIFIED PROVIDER</Text>
-              </View>
-              <Text style={styles.heroTitle}>{provider.display_name}</Text>
-              <Text style={styles.heroMeta}>{provider.vehicles?.length ?? 0} registered vehicle(s)</Text>
+        <LinearGradient colors={['#071C17', '#123A30', '#1A3C34']} style={styles.hero}>
+          <Image
+            source={require('../../../assets/transport-provider-bus.png')}
+            style={styles.heroBusArtwork}
+            resizeMode="cover"
+            accessibilityLabel="Green UniHouse shuttle bus"
+          />
+          <LinearGradient
+            colors={['rgba(7,28,23,0.98)', 'rgba(7,28,23,0.76)', 'rgba(7,28,23,0.08)']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.heroShade}
+          />
+          <View style={styles.heroCopy}>
+            <View style={styles.verifiedProviderLabel}>
+              <Ionicons name="shield-checkmark" size={13} color="#A7F3D0" />
+              <Text style={styles.heroEyebrow}>VERIFIED PROVIDER</Text>
             </View>
+            <Text style={styles.heroTitle} numberOfLines={2}>{provider.display_name}</Text>
+            <Text style={styles.heroMeta}>{provider.vehicles?.length ?? 0} registered vehicle(s) · ready for bookings</Text>
+            <TouchableOpacity style={styles.heroPrimaryAction} onPress={openCreateTrip} activeOpacity={0.88}>
+              <Ionicons name="add" size={17} color={colors.primary} />
+              <Text style={styles.heroPrimaryActionText}>New trip</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.heroAdd} onPress={openCreateTrip}>
-            <Ionicons name="add" size={20} color={colors.white} />
-          </TouchableOpacity>
         </LinearGradient>
 
         <View style={styles.stats}>
@@ -301,6 +318,23 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
         </TouchableOpacity>
 
         <View style={[styles.payoutCard, { backgroundColor: theme.card, borderColor: hasPayoutAccount ? '#86EFAC' : '#FCD34D' }]}>
+          <Text style={[styles.payoutTitle, { color: theme.text }]}>Wallet settlement</Text>
+          <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>Received: {formatTransportNgwee(payouts.filter(p => p.status === 'settled').reduce((sum, p) => sum + p.amount_ngwee, 0))}</Text>
+          <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>Awaiting transfer: {formatTransportNgwee(payouts.filter(p => ['pending', 'processing', 'failed'].includes(p.status)).reduce((sum, p) => sum + p.amount_ngwee, 0))}</Text>
+          {payouts.filter(p => p.status === 'failed').map(p => (
+            <Text key={p.id} selectable style={[styles.payoutBody, { color: theme.textSecondary }]}>{p.reference}: {p.failure_reason || 'Transfer requires support.'}</Text>
+          ))}
+          <TouchableOpacity disabled={checkingSettlement} onPress={async () => {
+            setCheckingSettlement(true);
+            try {
+              const result = await checkTransportSettlements();
+              Alert.alert('Wallet settlement', result.message);
+              await load();
+            } catch (error: any) { Alert.alert('Could not check settlement', error?.message ?? 'Please try again.'); }
+            finally { setCheckingSettlement(false); }
+          }} style={{ paddingVertical: spacing.md }}>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>{checkingSettlement ? 'Checking...' : 'Check pending transfers'}</Text>
+          </TouchableOpacity>
           <View style={styles.payoutHeading}>
             <View style={[styles.payoutIcon, { backgroundColor: hasPayoutAccount ? '#DCFCE7' : '#FEF3C7' }]}>
               <Ionicons name={hasPayoutAccount ? 'wallet' : 'warning-outline'} size={21} color={hasPayoutAccount ? '#15803D' : '#B45309'} />
@@ -350,25 +384,52 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
           ) : null}
         </View>
 
-        <View style={styles.manageRow}>
-          <TouchableOpacity style={styles.createBtn} onPress={openCreateTrip}>
-            <LinearGradient colors={gradients.sunrise} style={styles.createBtnGradient}>
-              <View style={styles.createBtnIcon}><Ionicons name="add" size={20} color={colors.primary} /></View>
-              <View style={styles.manageCopy}>
-                <Text style={styles.manageEyebrow}>SCHEDULES</Text>
-                <Text style={styles.createBtnText}>Publish trip</Text>
-              </View>
-              <Ionicons name="arrow-forward" size={18} color={colors.white} />
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.faresBtn, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => navigation.navigate('TransportFareList')}>
-            <View style={styles.faresIcon}><Ionicons name="pricetags-outline" size={20} color={colors.primary} /></View>
-            <View style={styles.manageCopy}>
-              <Text style={[styles.faresEyebrow, { color: theme.textSecondary }]}>PRICING</Text>
-              <Text style={[styles.faresText, { color: theme.text }]}>Route fares</Text>
+        <View style={styles.toolsSection}>
+          <View style={styles.toolsHeading}>
+            <View>
+              <Text style={[styles.toolsEyebrow, { color: colors.success }]}>RUN YOUR SERVICE</Text>
+              <Text style={[styles.toolsTitle, { color: theme.text }]}>Provider tools</Text>
             </View>
-            <Ionicons name="chevron-forward" size={17} color={theme.textSecondary} />
-          </TouchableOpacity>
+            <Text style={[styles.toolsHint, { color: theme.textSecondary }]}>Prices appear to students</Text>
+          </View>
+          <View style={styles.toolsGrid}>
+            <ProviderTool
+              icon="calendar-outline"
+              label="Publish trip"
+              caption="Add a schedule"
+              tint="#E0F2FE"
+              iconColor="#0369A1"
+              background={theme.card}
+              borderColor={theme.border}
+              textColor={theme.text}
+              subTextColor={theme.textSecondary}
+              onPress={openCreateTrip}
+            />
+            <ProviderTool
+              icon="pricetags-outline"
+              label="Set fares"
+              caption="Price each route"
+              tint="#DCFCE7"
+              iconColor="#15803D"
+              background={theme.card}
+              borderColor={theme.border}
+              textColor={theme.text}
+              subTextColor={theme.textSecondary}
+              onPress={() => navigation.navigate('TransportFareList')}
+            />
+            <ProviderTool
+              icon="image-outline"
+              label="Upload flyer"
+              caption="Promote your fares"
+              tint="#FEF3C7"
+              iconColor="#B45309"
+              background={theme.card}
+              borderColor={theme.border}
+              textColor={theme.text}
+              subTextColor={theme.textSecondary}
+              onPress={() => navigation.navigate('TransportFareFlyer')}
+            />
+          </View>
         </View>
 
         <View style={[styles.tabs, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -459,6 +520,42 @@ const Stat = ({ icon, label, value, tint, iconColor }: { icon: React.ComponentPr
   );
 };
 
+const ProviderTool = ({
+  icon,
+  label,
+  caption,
+  tint,
+  iconColor,
+  background,
+  borderColor,
+  textColor,
+  subTextColor,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  caption: string;
+  tint: string;
+  iconColor: string;
+  background: string;
+  borderColor: string;
+  textColor: string;
+  subTextColor: string;
+  onPress: () => void;
+}) => (
+  <TouchableOpacity
+    style={[styles.toolCard, { backgroundColor: background, borderColor }]}
+    onPress={onPress}
+    activeOpacity={0.82}
+  >
+    <View style={[styles.toolIcon, { backgroundColor: tint }]}>
+      <Ionicons name={icon} size={21} color={iconColor} />
+    </View>
+    <Text style={[styles.toolLabel, { color: textColor }]} numberOfLines={1}>{label}</Text>
+    <Text style={[styles.toolCaption, { color: subTextColor }]} numberOfLines={2}>{caption}</Text>
+  </TouchableOpacity>
+);
+
 const ManifestRow = ({ booking, confirming, onConfirm }: { booking: TransportBooking; confirming: boolean; onConfirm: (booking: TransportBooking) => void }) => {
   const { theme } = useTheme();
   const seatNumbers = (booking.seats ?? []).map((seat) => seat.seat_number).sort((a, b) => a - b);
@@ -502,16 +599,16 @@ const styles = StyleSheet.create({
   loader: { marginTop: spacing['3xl'] },
   content: { padding: spacing.lg, paddingBottom: 120 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  hero: { overflow: 'hidden', borderRadius: borderRadius['2xl'], padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderCurve: 'continuous', boxShadow: '0 16px 36px rgba(15,42,36,0.18)' },
-  heroGlow: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -45, top: -65, backgroundColor: 'rgba(16,185,129,0.2)' },
-  heroIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  providerLogo: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
-  heroCopy: { flex: 1, marginLeft: spacing.md },
+  hero: { minHeight: 198, overflow: 'hidden', borderRadius: borderRadius['2xl'], padding: spacing.lg, justifyContent: 'center', borderCurve: 'continuous', boxShadow: '0 16px 36px rgba(15,42,36,0.18)' },
+  heroBusArtwork: { position: 'absolute', right: -36, top: 0, width: 286, height: 198, opacity: 0.92 },
+  heroShade: { ...StyleSheet.absoluteFillObject },
+  heroCopy: { width: '59%', zIndex: 2 },
   verifiedProviderLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  heroEyebrow: { color: '#A7F3D0', fontSize: typography.xs, fontWeight: typography.bold, letterSpacing: 1 },
-  heroTitle: { color: colors.white, fontSize: typography.xl, fontWeight: typography.bold, marginTop: spacing.xs },
-  heroMeta: { color: 'rgba(255,255,255,0.72)', fontSize: typography.xs, marginTop: 4 },
-  heroAdd: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  heroEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
+  heroTitle: { color: colors.white, fontSize: 23, lineHeight: 27, fontWeight: typography.bold, marginTop: spacing.xs },
+  heroMeta: { color: 'rgba(255,255,255,0.76)', fontSize: 10, lineHeight: 15, marginTop: 5 },
+  heroPrimaryAction: { alignSelf: 'flex-start', minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: borderRadius.full, backgroundColor: colors.white },
+  heroPrimaryActionText: { color: colors.primary, fontSize: typography.xs, fontWeight: typography.bold },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   scannerAction: { borderRadius: borderRadius.xl, overflow: 'hidden', marginTop: spacing.md, boxShadow: '0 14px 32px rgba(15,42,36,0.2)' },
   scannerGradient: { minHeight: 104, flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
@@ -538,17 +635,16 @@ const styles = StyleSheet.create({
   operatorText: { fontSize: typography.xs, fontWeight: typography.bold },
   verifyPayoutBtn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, backgroundColor: colors.primary },
   verifyPayoutText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
-  manageRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  createBtn: { flex: 1, minHeight: 70, overflow: 'hidden', borderRadius: borderRadius.lg, backgroundColor: colors.primary, boxShadow: '0 10px 24px rgba(26,60,52,0.2)' },
-  createBtnGradient: { width: '100%', minHeight: 70, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
-  createBtnIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  manageCopy: { flex: 1 },
-  manageEyebrow: { color: 'rgba(255,255,255,0.65)', fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.8 },
-  createBtnText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold, marginTop: 2 },
-  faresBtn: { flex: 1, minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: borderRadius.lg, paddingHorizontal: spacing.sm, borderCurve: 'continuous' },
-  faresIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
-  faresEyebrow: { fontSize: 8, fontWeight: typography.bold, letterSpacing: 0.8 },
-  faresText: { fontSize: typography.sm, fontWeight: typography.bold, marginTop: 2 },
+  toolsSection: { marginTop: spacing.xl },
+  toolsHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.md },
+  toolsEyebrow: { fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
+  toolsTitle: { fontSize: typography.xl, fontWeight: typography.bold, marginTop: 2 },
+  toolsHint: { maxWidth: 110, fontSize: 10, textAlign: 'right' },
+  toolsGrid: { flexDirection: 'row', gap: spacing.sm },
+  toolCard: { flex: 1, minHeight: 126, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.sm, borderCurve: 'continuous', boxShadow: '0 7px 20px rgba(15,42,36,0.06)' },
+  toolIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
+  toolLabel: { fontSize: 12, fontWeight: typography.bold },
+  toolCaption: { fontSize: 9, lineHeight: 13, marginTop: 3 },
   tabs: { flexDirection: 'row', borderWidth: 1, borderRadius: borderRadius.lg, padding: 4, marginVertical: spacing.lg },
   tab: { flex: 1, minHeight: 40, justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: 13, alignItems: 'center' },
   tabActive: { backgroundColor: colors.primary, boxShadow: '0 4px 10px rgba(26,60,52,0.16)' },

@@ -11,10 +11,12 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { TransportHomeScreen } from '../screens/transport/TransportHomeScreen';
 import { useTheme } from '../context/ThemeContext';
 import { spacing } from '../theme';
+import { useAuth } from '../context/AuthContext';
+import { useUnreadChatCount } from '../hooks/useUnreadChatCount';
 
 const Tab = createBottomTabNavigator();
 
-const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
+const FloatingTabBar = ({ state, descriptors, navigation, unreadChatCount = 0 }: any) => {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
 
@@ -63,7 +65,7 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
               <TouchableOpacity
                 key={route.key}
                 onPress={onPress}
-                style={[styles.tabButton, isFocused ? styles.tabButtonFocused : styles.tabButtonIdle]}
+                style={[styles.tabButton, isFocused && styles.tabButtonFocused]}
                 activeOpacity={0.7}
                 accessibilityRole="tab"
                 accessibilityLabel={route.name}
@@ -71,10 +73,16 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
               >
                 <Ionicons
                   name={getIcon(route.name, isFocused) as any}
-                  size={isFocused ? 20 : 22}
+                  size={23}
                   color={isFocused ? '#FFFFFF' : theme.textSecondary}
                 />
-                {isFocused && <Text style={styles.tabLabel} numberOfLines={1}>{route.name}</Text>}
+                {route.name === 'Chats' && unreadChatCount > 0 && (
+                  <View style={styles.chatBadge}>
+                    <Text style={styles.chatBadgeText}>
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </Text>
+                  </View>
+                )}
               </TouchableOpacity>
             );
           })}
@@ -86,10 +94,12 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
 
 export const StudentTabs = () => {
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const { unreadCount: unreadChatCount } = useUnreadChatCount(user?.id);
 
   return (
     <Tab.Navigator
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => <FloatingTabBar {...props} unreadChatCount={unreadChatCount} />}
       sceneContainerStyle={{ backgroundColor: theme.background }}
       screenOptions={{
         headerShown: false,
@@ -132,23 +142,36 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   tabButton: {
+    flex: 1,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 44,
     borderRadius: 18,
   },
-  tabButtonIdle: { flex: 0.82 },
   tabButtonFocused: {
-    flex: 1.55,
-    flexDirection: 'row',
-    gap: 6,
+    maxWidth: 48,
     backgroundColor: '#1A3C34',
     boxShadow: '0 6px 14px rgba(26,60,52,0.22)',
   },
-  tabLabel: {
+  chatBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 5,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E53935',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  chatBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '800',
   },
 });

@@ -12,7 +12,7 @@ export type TransportBookingStatus =
   | 'cancelled'
   | 'completed'
   | 'expired';
-export type TransportPaymentStatus = 'unpaid' | 'processing' | 'paid' | 'failed' | 'refunded';
+export type TransportPaymentStatus = 'unpaid' | 'processing' | 'paid' | 'failed' | 'refund_pending' | 'refunded';
 export type TransportPaymentMethod = 'airtel' | 'mtn' | 'zamtel';
 
 export interface TransportProvider {
@@ -114,6 +114,8 @@ export interface TransportBooking {
   pickup_note: string | null;
   status: TransportBookingStatus;
   payment_status: TransportPaymentStatus;
+  cancellation_reason?: string | null;
+  refunds?: { id: string; status: string; amount_ngwee: number; reference: string; settled_at: string | null }[];
   payment_method: TransportPaymentMethod | null;
   payment_reference: string | null;
   amount_ngwee: number | null;
@@ -184,6 +186,7 @@ const TRIP_SELECT = `
 
 const BOOKING_SELECT = `
   *,
+  refunds:transport_refunds(id,status,amount_ngwee,reference,settled_at),
   seats:transport_booking_seats(*),
   trip:transport_trips!transport_bookings_trip_id_fkey(
     *,
@@ -447,9 +450,24 @@ export const getProviderTransportTrips = async (providerId: string): Promise<Tra
 };
 
 export const cancelTransportTrip = async (tripId: string): Promise<void> => {
-  const { error } = await supabase.rpc('cancel_transport_trip', { p_trip_id: tripId });
-  if (error) throw error;
+  await invokeTransportPayment({ action: 'cancel_transport', trip_id: tripId });
 };
+
+export interface TransportPayoutSummary {
+  id: string; booking_id: string; amount_ngwee: number;
+  status: 'pending' | 'processing' | 'settled' | 'failed' | 'cancelled';
+  reference: string; failure_reason: string | null;
+}
+
+export const getTransportPayouts = async (providerId: string): Promise<TransportPayoutSummary[]> => {
+  const { data, error } = await supabase.from('transport_payouts')
+    .select('id,booking_id,amount_ngwee,status,reference,failure_reason').eq('provider_id', providerId);
+  if (error) throw error;
+  return data ?? [];
+};
+
+export const checkTransportSettlements = async (): Promise<{ message: string; paused?: boolean }> =>
+  invokeTransportPayment({ action: 'process_transport_settlements' });
 
 export const getTransportSeatMap = async (tripId: string): Promise<TransportBookingSeat[]> => {
   const { data, error } = await supabase.rpc('get_transport_seat_map', { p_trip_id: tripId });
@@ -588,8 +606,7 @@ export const getBookingsForProvider = async (providerId: string): Promise<Transp
 };
 
 export const cancelTransportBooking = async (bookingId: string): Promise<void> => {
-  const { error } = await supabase.rpc('cancel_transport_booking', { p_booking_id: bookingId });
-  if (error) throw error;
+  await invokeTransportPayment({ action: 'cancel_transport', booking_id: bookingId });
 };
 
 export const confirmTransportBoarding = async (bookingId: string): Promise<string> => {

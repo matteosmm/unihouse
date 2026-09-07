@@ -208,7 +208,7 @@ export const TransportTicketScreen = ({ navigation, route }: any) => {
 
             <Text style={[styles.receiptDescription, { color: theme.textSecondary }]}>
               Download a professional PDF showing the passenger, journey, payment reference,
-              and that the full fare was paid directly to the transport provider.
+              and the fare you paid. Provider wallet settlement is tracked separately.
             </Text>
 
             <View style={styles.receiptActions}>

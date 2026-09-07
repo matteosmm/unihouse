@@ -823,20 +823,14 @@ export const handleNotificationResponse = async (
  */
 export const updateBadgeCount = async (userId: string): Promise<void> => {
   try {
-    const { data, error } = await supabase.rpc('get_unread_notification_count', {
-      user_uuid: userId,
-    });
-
-    if (!error && typeof data === 'number') {
-      await Notifications.setBadgeCountAsync(data);
-      return;
-    }
-
-    // Fallback when RPC is missing or returns invalid data.
+    // Message unread state belongs on the Chats tab, not on the general app
+    // notification badge. Query directly because the legacy RPC counts every
+    // notification type, including message rows.
     const { count, error: countError } = await supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
+      .not('type', 'in', '(message,chat)')
       .eq('read', false);
 
     if (!countError) {

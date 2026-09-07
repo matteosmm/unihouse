@@ -19,6 +19,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 import {
   cancelTransportBooking,
+  checkTransportSettlements,
   formatTransportNgwee,
   getMyTransportBookings,
   TransportBooking,
@@ -34,6 +35,7 @@ export const TransportBookingsScreen = ({ navigation }: any) => {
   const [tab, setTab] = useState<BookingTab>('upcoming');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [checkingRefund, setCheckingRefund] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -68,7 +70,13 @@ export const TransportBookingsScreen = ({ navigation }: any) => {
   }, [bookings]);
 
   const cancel = (booking: TransportBooking) => {
-    Alert.alert('Cancel this booking?', 'Your seat will be released. Paid-ticket refunds may require provider support.', [
+    const beforeCutoff = booking.trip && new Date(booking.trip.departure_at).getTime() - Date.now() >= 24 * 60 * 60 * 1000;
+    const explanation = booking.payment_status === 'paid'
+      ? beforeCutoff
+        ? 'Your seat will be released and a full-fare refund requested to the original mobile money wallet. It remains pending until the transfer is confirmed. Payments already sent to the provider require support reconciliation.'
+        : 'This is less than 24 hours before departure. Cancelling releases your seat but does not qualify for an automatic refund. Contact support before cancelling if you need assistance.'
+      : 'Your seat will be released. If an in-progress payment completes after cancellation, a full-fare refund will be recorded.';
+    Alert.alert('Cancel this booking?', explanation, [
       { text: 'Keep booking', style: 'cancel' },
       {
         text: 'Cancel booking',
@@ -86,6 +94,7 @@ export const TransportBookingsScreen = ({ navigation }: any) => {
   };
 
   const openBooking = (booking: TransportBooking) => {
+    if (['cancelled', 'expired', 'declined'].includes(booking.status)) return;
     if (booking.ticket_number && booking.payment_status === 'paid') {
       navigation.navigate('TransportTicket', { bookingId: booking.id });
     } else if (booking.trip) {
@@ -121,7 +130,36 @@ export const TransportBookingsScreen = ({ navigation }: any) => {
           <Detail icon="cash-outline" text={formatTransportNgwee(item.amount_ngwee)} />
         </View>
 
-        {item.ticket_number && item.payment_status === 'paid' && (
+        {item.payment_status === 'refund_pending' || item.payment_status === 'refunded' ? (
+          <View style={[styles.ticketBox, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="wallet-outline" size={18} color={colors.primary} />
+            <View style={styles.ticketCopy}>
+              <Text style={styles.ticketTitle}>{item.payment_status === 'refunded' ? 'Refund sent' : 'Refund pending'}</Text>
+              <Text style={styles.ticketNumber}>{item.payment_status === 'refunded'
+                ? 'Returned to your original mobile money wallet.'
+                : item.refunds?.some((refund) => ['failed', 'manual_review'].includes(refund.status))
+                  ? 'Support review required. The refund has not been sent.'
+                  : 'Recorded and awaiting transfer confirmation.'}</Text>
+              {item.payment_status === 'refund_pending' && (
+                <TouchableOpacity disabled={checkingRefund} style={{ paddingVertical: spacing.sm }} onPress={async () => {
+                  setCheckingRefund(true);
+                  try {
+                    const result = await checkTransportSettlements();
+                    Alert.alert('Refund status', result.message);
+                    await load();
+                  } catch (error: any) { Alert.alert('Could not check refund', error?.message ?? 'Please try again.'); }
+                  finally { setCheckingRefund(false); }
+                }}>
+                  <Text style={styles.showTicket}>{checkingRefund ? 'Checking...' : 'Check refund'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        ) : null}
+        {item.cancellation_reason === 'student_cancelled_late' && (
+          <Text style={{ color: theme.textSecondary }}>Cancelled within 24 hours of departure. No automatic refund.</Text>
+        )}
+        {item.status === 'confirmed' && item.ticket_number && item.payment_status === 'paid' && (
           <View style={[styles.ticketBox, { backgroundColor: item.boarded_at ? '#ECFDF5' : colors.accentSoft }]}>
             <Ionicons name={item.boarded_at ? 'checkmark-circle' : 'ticket'} size={18} color={colors.primary} />
             <View style={styles.ticketCopy}>

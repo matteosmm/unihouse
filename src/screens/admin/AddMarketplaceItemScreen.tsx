@@ -26,7 +26,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [category, setCategory] = useState<'electronics' | 'books' | 'furniture' | 'clothing' | 'other'>('electronics');
+  const [category, setCategory] = useState<'electronics' | 'books' | 'furniture' | 'clothing' | 'food' | 'other'>('electronics');
   const [condition, setCondition] = useState<'new' | 'like-new' | 'good' | 'fair'>('good');
   const [images, setImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -144,6 +144,7 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
                 <Picker.Item label="Books" value="books" />
                 <Picker.Item label="Furniture" value="furniture" />
                 <Picker.Item label="Clothing" value="clothing" />
+                <Picker.Item label="Food" value="food" />
                 <Picker.Item label="Other" value="other" />
               </Picker>
             </View>
