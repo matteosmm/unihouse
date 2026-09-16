@@ -323,7 +323,7 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
               {selectedSeats.length ? `Seats ${selectedSeats.join(', ')}` : 'No seats selected'}
             </Text>
           </View>
-          <Text style={styles.total}>{formatTransportPrice(total)}</Text>
+          <Text style={[styles.total, { color: theme.linkColor }]}>{formatTransportPrice(total)}</Text>
         </View>
 
         {departed && <Text style={[styles.secureNote, { color: theme.text }]}>Booking closed: the scheduled departure time has passed. You can still check an existing payment below.</Text>}
@@ -350,18 +350,24 @@ export const TransportSeatSelectionScreen = ({ navigation, route }: any) => {
   );
 };
 
-const Legend = ({ color, label }: { color: string; label: string }) => (
-  <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: color }]} /><Text style={styles.legendText}>{label}</Text></View>
-);
+const Legend = ({ color, label }: { color: string; label: string }) => {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: color }]} /><Text style={[styles.legendText, { color: theme.textSecondary }]}>{label}</Text></View>
+  );
+};
 
-const Step = ({ icon, label, state }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; state: 'done' | 'active' | 'next' }) => (
-  <View style={styles.step}>
-    <View style={[styles.stepIcon, state !== 'next' && styles.stepIconActive, state === 'done' && styles.stepIconDone]}>
-      <Ionicons name={icon} size={14} color={state === 'next' ? colors.gray : colors.white} />
+const Step = ({ icon, label, state }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; state: 'done' | 'active' | 'next' }) => {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.step}>
+      <View style={[styles.stepIcon, state !== 'next' && styles.stepIconActive, state === 'done' && styles.stepIconDone]}>
+        <Ionicons name={icon} size={14} color={state === 'next' ? theme.textSecondary : colors.white} />
+      </View>
+      <Text style={[styles.stepLabel, { color: state === 'next' ? theme.textSecondary : theme.linkColor }]}>{label}</Text>
     </View>
-    <Text style={[styles.stepLabel, state !== 'next' && styles.stepLabelActive]}>{label}</Text>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

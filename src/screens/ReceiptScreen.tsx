@@ -86,7 +86,7 @@ export const ReceiptScreen = ({ route, navigation }: any) => {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
         {Header}
         <View style={styles.centred}>
@@ -98,7 +98,7 @@ export const ReceiptScreen = ({ route, navigation }: any) => {
 
   if (error || !receipt) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
         {Header}
         <View style={styles.centred}>
@@ -125,7 +125,7 @@ export const ReceiptScreen = ({ route, navigation }: any) => {
     ) : null;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       {Header}
 

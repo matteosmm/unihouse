@@ -271,7 +271,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
         />
 
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>University Proximity</Text>
+          <Text style={[styles.label, { color: theme.text }]}>University Proximity</Text>
           <View style={styles.pickerWrapper}>
             <Picker
               selectedValue={university}
@@ -302,10 +302,10 @@ export const EditListingScreen = ({ navigation, route }: any) => {
         />
 
         <View style={styles.imagesSection}>
-          <Text style={styles.label}>Images *</Text>
+          <Text style={[styles.label, { color: theme.text }]}>Images *</Text>
           <TouchableOpacity style={styles.addImageButton} onPress={pickImage} disabled={submitting}>
             <Ionicons name="camera" size={32} color={colors.primary} />
-            <Text style={styles.addImageText}>Add Photos</Text>
+              <Text style={[styles.addImageText, { color: theme.linkColor }]}>Add Photos</Text>
           </TouchableOpacity>
 
           {images.length > 0 && (
@@ -329,7 +329,7 @@ export const EditListingScreen = ({ navigation, route }: any) => {
         {uploadingImages && (
           <View style={styles.uploadingContainer}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.uploadingText}>Processing images...</Text>
+              <Text style={[styles.uploadingText, { color: theme.textSecondary }]}>Processing images...</Text>
           </View>
         )}
 

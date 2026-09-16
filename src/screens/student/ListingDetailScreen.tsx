@@ -441,7 +441,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
               <RemoteImage uri={images[0]} style={styles.previewImage} fallbackIcon="home-outline" />
               <View style={styles.previewInfo}>
                 <Text style={[styles.previewTitle, { color: theme.text }]}>{listing.title}</Text>
-                <Text style={styles.previewPrice}>K{listing.price}/month</Text>
+              <Text style={[styles.previewPrice, { color: theme.linkColor }]}>K{listing.price}/month</Text>
               </View>
             </View>
 
@@ -471,7 +471,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                       setStartDate(formatted);
                       setShowDatePicker(false);
                     }}>
-                      <Text style={styles.iosDatePickerDone}>Done</Text>
+              <Text style={[styles.iosDatePickerDone, { color: theme.linkColor }]}>Done</Text>
                     </TouchableOpacity>
                   </View>
                   <DateTimePicker
@@ -548,7 +548,16 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
     <View style={[styles.container, { backgroundColor: theme.background }]}
     >
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      
+
+      {/* One continuous page scroll: the gallery moves away with the content,
+          leaving the full viewport available for long property details. */}
+      <ScrollView
+        style={[styles.pageScroll, { backgroundColor: theme.background }]}
+        contentContainerStyle={styles.pageScrollContent}
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        nestedScrollEnabled
+      >
       {/* Image Carousel */}
       <View style={styles.imageSection}>
         <FlatList
@@ -648,7 +657,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
         </View>
       </View>
 
-      <ScrollView style={[styles.content, { backgroundColor: theme.background }]} showsVerticalScrollIndicator={false}>
+      <View style={[styles.content, { backgroundColor: theme.background }]}>
         {/* Property Type & Rating Row */}
         <View style={styles.typeRatingRow}>
           <View style={styles.propertyTypeTag}>
@@ -735,25 +744,47 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() =>
-                    navigation.navigate('RatingsAndReviews', {
-                      sellerId: agent.id,
-                      sellerName: agent.full_name,
+                    navigation.navigate('BHAssistantProfile', {
+                      assistantId: agent.id,
                     })
                   }
-                  style={styles.agentInfoCard}
+                  style={[
+                    styles.agentInfoCard,
+                    { backgroundColor: theme.card, borderColor: theme.border },
+                  ]}
                 >
-                  <Text style={[styles.description, { color: theme.textSecondary }]}>{agent.full_name}</Text>
-                  <Text style={[styles.description, { color: theme.textSecondary }]}>
-                    Rating: {(agent.average_rating ?? 0).toFixed(1)} ({agent.total_ratings ?? 0} review
-                    {(agent.total_ratings ?? 0) === 1 ? '' : 's'})
-                  </Text>
-                  <Text style={[styles.description, { color: theme.textSecondary }]}>
-                    Business since {new Date(agent.created_at).getFullYear()}
-                  </Text>
-                  <View style={styles.agentReviewsLinkRow}>
-                    <Ionicons name="chevron-forward" size={16} color={colors.primary} />
-                    <Text style={styles.agentReviewsLinkText}>View all reviews</Text>
+                  <RemoteImage
+                    uri={agent.avatar_url}
+                    bucket="avatars"
+                    style={styles.agentAvatar}
+                    fallbackIcon="person"
+                    showSpinner={false}
+                  />
+                  <View style={styles.agentInfoCopy}>
+                    <View style={styles.agentNameRow}>
+                      <Text style={[styles.agentName, { color: theme.text }]} numberOfLines={1}>{agent.full_name}</Text>
+                      <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                    </View>
+                    <Text style={[styles.agentMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {agent.university || 'BH Assistance'}
+                    </Text>
+                    <View style={styles.agentRatingRow}>
+                      <Ionicons name="star" size={14} color={colors.warning} />
+                      <Text style={[styles.agentMeta, { color: theme.textSecondary }]}>
+                        {(agent.average_rating ?? 0).toFixed(1)} · {agent.total_ratings ?? 0} reviews
+                      </Text>
+                    </View>
                   </View>
+                  <View style={[styles.agentOpenButton, { backgroundColor: theme.surface }]}>
+                    <Ionicons name="chevron-forward" size={19} color={colors.primary} />
+                  </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.agentReviewsLinkRow}
+                  onPress={() => navigation.navigate('RatingsAndReviews', { sellerId: agent.id, sellerName: agent.full_name })}
+                >
+                  <Ionicons name="star-outline" size={16} color={theme.linkColor} />
+                  <Text style={[styles.agentReviewsLinkText, { color: theme.linkColor }]}>View all reviews</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -864,7 +895,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
                   {agent.total_ratings ?? 0} review{(agent.total_ratings ?? 0) === 1 ? '' : 's'} from students
                 </Text>
                 <View style={styles.viewReviewsButton}>
-                  <Text style={styles.viewReviewsText}>View All Reviews</Text>
+                <Text style={[styles.viewReviewsText, { color: theme.linkColor }]}>View All Reviews</Text>
                   <Ionicons name="chevron-forward" size={18} color={colors.primary} />
                 </View>
               </TouchableOpacity>
@@ -881,6 +912,7 @@ export const ListingDetailScreen = ({ route, navigation }: any) => {
         </View>
 
         <View style={{ height: 120 }} />
+      </View>
       </ScrollView>
 
       {/* Footer with Price and Actions */}
@@ -981,6 +1013,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.white,
   },
+  pageScroll: { flex: 1 },
+  pageScrollContent: { flexGrow: 1 },
   adBannerContainer: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.lg,
@@ -1103,7 +1137,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.bold,
   },
   content: {
-    flex: 1,
+    width: '100%',
   },
   typeRatingRow: {
     flexDirection: 'row',
@@ -1210,7 +1244,19 @@ const styles = StyleSheet.create({
   },
   agentInfoCard: {
     marginTop: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.sm,
+    borderRadius: 18,
+    borderWidth: 1,
   },
+  agentAvatar: { width: 66, height: 66, borderRadius: 17 },
+  agentInfoCopy: { flex: 1, paddingHorizontal: spacing.sm },
+  agentNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  agentName: { flexShrink: 1, fontSize: typography.base, fontWeight: typography.bold },
+  agentMeta: { fontSize: typography.sm, lineHeight: 19 },
+  agentRatingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  agentOpenButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   agentReviewsLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',

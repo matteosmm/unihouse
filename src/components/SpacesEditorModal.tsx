@@ -89,7 +89,7 @@ export const SpacesEditorModal: React.FC<Props> = ({ visible, onClose, listing, 
             </TouchableOpacity>
 
             <View style={styles.valueBox}>
-              <Text style={styles.value}>{value}</Text>
+              <Text style={[styles.value, { color: theme.linkColor }]}>{value}</Text>
               <Text style={[styles.ofTotal, { color: theme.textSecondary }]}>of {total}</Text>
             </View>
 

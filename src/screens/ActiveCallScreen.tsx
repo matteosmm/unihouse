@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 18,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.86)',
   },
   statusConnected: {
     color: colors.success,
@@ -841,7 +841,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   localVideoText: {
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.82)',
     fontSize: 14,
   },
   flipCameraButton: {
@@ -907,7 +907,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '135deg' }],
   },
   waitingText: {
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.82)',
     fontSize: 14,
     marginTop: 20,
     textAlign: 'center',

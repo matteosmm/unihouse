@@ -429,12 +429,12 @@ export const AdvertisingDashboardScreen = ({ navigation }: any) => {
               <View style={styles.mediaButtonsRow}>
                 <TouchableOpacity style={styles.addMediaButton} onPress={pickImages}>
                   <Ionicons name="camera" size={28} color={colors.primary} />
-                  <Text style={styles.addImageText}>Add Photos</Text>
+                  <Text style={[styles.addImageText, { color: theme.linkColor }]}>Add Photos</Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity style={styles.addMediaButton} onPress={pickVideos}>
                   <Ionicons name="videocam" size={28} color={colors.secondary} />
-                  <Text style={[styles.addImageText, { color: colors.secondary }]}>Add Videos</Text>
+                  <Text style={[styles.addImageText, { color: theme.linkColor }]}>Add Videos</Text>
                 </TouchableOpacity>
               </View>
 

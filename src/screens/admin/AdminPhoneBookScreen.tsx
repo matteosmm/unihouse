@@ -217,7 +217,7 @@ export const AdminPhoneBookScreen = () => {
         <View style={styles.contactInfo}>
           <Text style={[styles.contactName, { color: theme.text }]}>{item.name}</Text>
           {item.location && (
-            <Text style={styles.contactLocation}>{item.location}</Text>
+            <Text style={[styles.contactLocation, { color: theme.textSecondary }]}>{item.location}</Text>
           )}
         </View>
         <View style={styles.contactActions}>
@@ -240,28 +240,28 @@ export const AdminPhoneBookScreen = () => {
         {item.phone_numbers.map((phone, index) => (
           <View key={index} style={styles.phoneRow}>
             <Ionicons name="call" size={16} color={colors.primary} />
-            <Text style={styles.phoneNumber}>{phone}</Text>
+            <Text style={[styles.phoneNumber, { color: theme.text }]}>{phone}</Text>
           </View>
         ))}
 
         {item.email && (
           <View style={styles.detailRow}>
             <Ionicons name="mail" size={16} color={colors.primary} />
-            <Text style={styles.detailText}>{item.email}</Text>
+            <Text style={[styles.detailText, { color: theme.textSecondary }]}>{item.email}</Text>
           </View>
         )}
 
         {item.property_count > 0 && (
           <View style={styles.detailRow}>
             <Ionicons name="home" size={16} color={colors.primary} />
-            <Text style={styles.detailText}>{item.property_count} properties</Text>
+            <Text style={[styles.detailText, { color: theme.textSecondary }]}>{item.property_count} properties</Text>
           </View>
         )}
 
         {item.notes && (
           <View style={styles.notesRow}>
             <Ionicons name="document-text" size={16} color={colors.primary} />
-            <Text style={styles.notesText} numberOfLines={2}>{item.notes}</Text>
+            <Text style={[styles.notesText, { color: theme.textSecondary }]} numberOfLines={2}>{item.notes}</Text>
           </View>
         )}
       </View>
@@ -337,7 +337,7 @@ export const AdminPhoneBookScreen = () => {
           disabled={saving}
         >
           <Ionicons name="add-circle" size={20} color={colors.primary} />
-          <Text style={styles.addPhoneText}>Add another phone number</Text>
+          <Text style={[styles.addPhoneText, { color: theme.linkColor }]}>Add another phone number</Text>
         </TouchableOpacity>
 
         <Text style={[styles.inputLabel, { color: theme.text }]}>Email (optional)</Text>

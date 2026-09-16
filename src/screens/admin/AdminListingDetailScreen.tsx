@@ -128,7 +128,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading listing...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading listing...</Text>
       </View>
     );
   }
@@ -203,7 +203,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
 
         {listing.phone_numbers?.length > 0 && (
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Contact Numbers</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact Numbers</Text>
             <View style={styles.chipGrid}>
               {listing.phone_numbers.map((phone) => (
                 <View key={phone} style={[styles.chip, styles.contactChip]}>
@@ -217,7 +217,7 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
 
         {listing.owner && (
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Owner Details</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Owner Details</Text>
             <View style={styles.ownerRow}>
               <View style={styles.ownerAvatar}>
                 <Text style={styles.ownerInitial}>
@@ -225,9 +225,9 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
                 </Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.ownerName}>{listing.owner.full_name || 'Unknown'}</Text>
-                <Text style={styles.ownerMeta}>{listing.owner.email}</Text>
-                {listing.owner.phone && <Text style={styles.ownerMeta}>{listing.owner.phone}</Text>}
+                  <Text style={[styles.ownerName, { color: theme.text }]}>{listing.owner.full_name || 'Unknown'}</Text>
+                  <Text style={[styles.ownerMeta, { color: theme.textSecondary }]}>{listing.owner.email}</Text>
+                  {listing.owner.phone && <Text style={[styles.ownerMeta, { color: theme.textSecondary }]}>{listing.owner.phone}</Text>}
               </View>
             </View>
           </View>
@@ -265,15 +265,18 @@ export const AdminListingDetailScreen = ({ navigation }: any) => {
   );
 };
 
-const InfoMetric = ({ icon, label, value }: { icon: any; label: string; value: string }) => (
-  <View style={styles.metricCard}>
-    <View style={styles.metricIconWrap}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
+const InfoMetric = ({ icon, label, value }: { icon: any; label: string; value: string }) => {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.metricCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View style={styles.metricIconWrap}>
+        <Ionicons name={icon} size={18} color={theme.linkColor} />
+      </View>
+      <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>{label}</Text>
+      <Text style={[styles.metricValue, { color: theme.text }]}>{value}</Text>
     </View>
-    <Text style={styles.metricLabel}>{label}</Text>
-    <Text style={styles.metricValue}>{value}</Text>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

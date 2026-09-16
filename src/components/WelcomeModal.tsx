@@ -210,7 +210,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
                 <Ionicons name="home" size={24} color={colors.primary} />
-                <Text style={styles.statNumber}>500+</Text>
+                <Text style={[styles.statNumber, { color: theme.linkColor }]}>500+</Text>
                 <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
                   Verified Listings
                 </Text>
@@ -218,7 +218,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Ionicons name="people" size={24} color={colors.secondary} />
-                <Text style={styles.statNumber}>1000+</Text>
+                <Text style={[styles.statNumber, { color: theme.linkColor }]}>1000+</Text>
                 <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
                   Active Students
                 </Text>
@@ -226,7 +226,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Ionicons name="flash" size={24} color={colors.success} />
-                <Text style={styles.statNumber}>24/7</Text>
+                <Text style={[styles.statNumber, { color: theme.linkColor }]}>24/7</Text>
                 <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
                   Live Support
                 </Text>

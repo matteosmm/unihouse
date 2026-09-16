@@ -136,7 +136,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
         )}
         {showPicker && Platform.OS === 'ios' && (
           <TouchableOpacity style={styles.doneBtn} onPress={() => setShowPicker(false)}>
-            <Text style={styles.doneText}>Done</Text>
+          <Text style={[styles.doneText, { color: theme.linkColor }]}>Done</Text>
           </TouchableOpacity>
         )}
 
@@ -144,7 +144,7 @@ export const ReserveListingScreen = ({ route, navigation }: any) => {
         <View style={[styles.feeCard, { backgroundColor: colors.primaryMuted }]}>
           <View style={styles.feeRow}>
             <Text style={[styles.feeLabel, { color: colors.primaryDark }]}>Reservation fee</Text>
-            <Text style={styles.feeValue}>{formatKwacha(feeNgwee)}</Text>
+            <Text style={[styles.feeValue, { color: theme.linkColor }]}>{formatKwacha(feeNgwee)}</Text>
           </View>
           <View style={[styles.divider, { backgroundColor: 'rgba(0,0,0,0.08)' }]} />
           {[

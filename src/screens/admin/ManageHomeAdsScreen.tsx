@@ -203,38 +203,38 @@ export const ManageHomeAdsScreen = ({ navigation }: any) => {
           </View>
         </View>
 
-        <Text style={styles.cardSubtitle} numberOfLines={2}>
+          <Text style={[styles.cardSubtitle, { color: theme.textSecondary }]} numberOfLines={2}>
           {item.description || 'No description provided.'}
         </Text>
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="person" size={16} color={colors.darkGray} />
-            <Text style={styles.metaText} numberOfLines={1}>
+            <Text style={[styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>
               {item.user?.full_name || 'Unknown user'}
             </Text>
           </View>
           <View style={styles.metaItem}>
             <Ionicons name="eye" size={16} color={colors.darkGray} />
-            <Text style={styles.metaText}>{item.views} views</Text>
+            <Text style={[styles.metaText, { color: theme.textSecondary }]}>{item.views} views</Text>
           </View>
           <View style={styles.metaItem}>
             <Ionicons name="hand-left" size={16} color={colors.darkGray} />
-            <Text style={styles.metaText}>{item.clicks} clicks</Text>
+            <Text style={[styles.metaText, { color: theme.textSecondary }]}>{item.clicks} clicks</Text>
           </View>
         </View>
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="time" size={16} color={colors.darkGray} />
-            <Text style={styles.metaText}>
+            <Text style={[styles.metaText, { color: theme.textSecondary }]}>
               Created {new Date(item.created_at).toLocaleDateString()}
             </Text>
           </View>
           {item.expires_at ? (
             <View style={styles.metaItem}>
               <Ionicons name="hourglass" size={16} color={colors.darkGray} />
-              <Text style={styles.metaText}>
+              <Text style={[styles.metaText, { color: theme.textSecondary }]}>
                 Expires {new Date(item.expires_at).toLocaleDateString()}
               </Text>
             </View>

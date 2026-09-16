@@ -119,9 +119,9 @@ const darkTheme: Theme = {
   searchBar: '#202327',      // Search bar
   
   // Text colors - High contrast
-  text: '#E7E9EA',           // Primary text
-  textSecondary: '#71767B',  // Secondary text
-  textTertiary: '#536471',   // Tertiary text
+  text: '#F8FAFC',           // slate-50 — primary copy stays crisp on black
+  textSecondary: '#CBD5E1',  // slate-300 — readable labels and supporting copy
+  textTertiary: '#94A3B8',   // slate-400 — accessible placeholders and metadata
   
   // Borders & Dividers - Subtle
   border: '#2F3336',         // Subtle borders
@@ -148,15 +148,15 @@ const darkTheme: Theme = {
   // Additional properties
   headerBackground: '#000000',      // Pure black header
   tabBarBackground: '#000000',      // Pure black tab bar
-  tabBarInactive: '#9CA3AF',        // Inactive tabs
-  placeholderText: '#536471',       // Placeholder text
-  iconColor: '#E7E9EA',             // Primary icons
-  iconColorSecondary: '#9CA3AF',    // Secondary icons
+  tabBarInactive: '#CBD5E1',        // Inactive tabs
+  placeholderText: '#94A3B8',       // Placeholder text
+  iconColor: '#F8FAFC',             // Primary icons
+  iconColorSecondary: '#CBD5E1',    // Secondary icons
   separatorColor: '#2F3336',        // Separators
   highlightColor: '#0F2A24',        // Dark teal highlight
   disabledBackground: '#202327',    // Disabled elements
-  disabledText: '#536471',          // Disabled text
-  linkColor: '#10B981',             // Links (emerald)
+  disabledText: '#94A3B8',          // Disabled text remains legible
+  linkColor: '#5EEAD4',             // Bright teal links on dark surfaces
   badgeBackground: '#F4212E',       // Badge background
   badgeText: '#FFFFFF',             // Badge text
   skeletonBase: '#202327',          // Skeleton loader base

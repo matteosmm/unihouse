@@ -73,7 +73,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
         email: cleanEmail,
         password,
         fullName: cleanName,
-        university,
+        university: isAdmin ? university : 'CBU',
         phone: phone.trim() || null,
         role: selectedRole,
       });
@@ -151,7 +151,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
             <TextInput
               style={inputStyle}
               placeholder="e.g. John Banda"
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
               value={fullName}
               onChangeText={setFullName}
             />
@@ -162,7 +162,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
             <TextInput
               style={inputStyle}
               placeholder="agent@example.com"
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -175,7 +175,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
             <TextInput
               style={inputStyle}
               placeholder="+260 ..."
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -184,17 +184,24 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
 
           <View style={styles.field}>
             <Text style={[styles.label, { color: theme.textSecondary }]}>University</Text>
-            <View style={[styles.pickerWrap, { backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA', borderColor: theme.border }]}>
-              <Picker
-                selectedValue={university}
-                onValueChange={(v) => setUniversity(v as string)}
-                style={{ color: theme.text }}
-              >
-                {UNIVERSITY_OPTIONS.map((o) => (
-                  <Picker.Item key={o.value} label={o.label} value={o.value} />
-                ))}
-              </Picker>
-            </View>
+            {isAdmin ? (
+              <View style={[styles.pickerWrap, { backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA', borderColor: theme.border }]}>
+                <Picker
+                  selectedValue={university}
+                  onValueChange={(v) => setUniversity(v as string)}
+                  style={{ color: theme.text }}
+                >
+                  {UNIVERSITY_OPTIONS.map((o) => (
+                    <Picker.Item key={o.value} label={o.label} value={o.value} />
+                  ))}
+                </Picker>
+              </View>
+            ) : (
+              <View style={[styles.input, styles.lockedField, { backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA', borderColor: theme.border }]}>
+                <Ionicons name="lock-closed" size={16} color={colors.primary} />
+                <Text style={[styles.lockedFieldText, { color: theme.text }]}>Copperbelt University (CBU)</Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.field}>
@@ -203,7 +210,7 @@ export const AddAgentScreen = ({ route, navigation }: any) => {
               <TextInput
                 style={[styles.passwordInput, { color: theme.text }]}
                 placeholder="At least 6 characters"
-                placeholderTextColor={colors.gray}
+                placeholderTextColor={theme.placeholderText}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
@@ -260,6 +267,8 @@ const styles = StyleSheet.create({
     fontSize: typography.base,
   },
   pickerWrap: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  lockedField: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  lockedFieldText: { fontSize: typography.base, fontWeight: typography.semibold },
   passwordRow: {
     flexDirection: 'row',
     alignItems: 'center',

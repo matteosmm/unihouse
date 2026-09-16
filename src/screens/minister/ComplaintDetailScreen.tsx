@@ -263,7 +263,7 @@ export const ComplaintDetailScreen = ({ route, navigation }: any) => {
           <TextInput
             style={[styles.replyInput, { color: theme.text, backgroundColor: isDarkMode ? theme.inputBackground : '#F5F7FA' }]}
             placeholder="Type a reply..."
-            placeholderTextColor={colors.gray}
+            placeholderTextColor={theme.placeholderText}
             value={reply}
             onChangeText={setReply}
             multiline

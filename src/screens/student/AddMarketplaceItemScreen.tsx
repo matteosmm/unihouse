@@ -271,12 +271,12 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
             <View style={styles.imageButtonsRow}>
               <TouchableOpacity style={styles.imageButton} onPress={pickImage}>
                 <Ionicons name="images" size={28} color={colors.primary} />
-                <Text style={styles.imageButtonText}>Gallery</Text>
+                <Text style={[styles.imageButtonText, { color: theme.linkColor }]}>Gallery</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.imageButton} onPress={takePhoto}>
                 <Ionicons name="camera" size={28} color={colors.primary} />
-                <Text style={styles.imageButtonText}>Camera</Text>
+                <Text style={[styles.imageButtonText, { color: theme.linkColor }]}>Camera</Text>
               </TouchableOpacity>
             </View>
 

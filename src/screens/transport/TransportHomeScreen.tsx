@@ -228,8 +228,8 @@ export const TransportHomeScreen = ({ navigation }: any) => {
                 onPress={() => setHasSelectedTravelDate(false)}
                 accessibilityLabel="Clear travel date"
               >
-                <Ionicons name="close-circle-outline" size={16} color={colors.primary} />
-                <Text style={styles.clearDateText}>Show any upcoming date</Text>
+                <Ionicons name="close-circle-outline" size={16} color={theme.linkColor} />
+                <Text style={[styles.clearDateText, { color: theme.linkColor }]}>Show any upcoming date</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity style={styles.searchButton} onPress={searchBuses} disabled={searching}>
@@ -289,7 +289,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
           <View style={styles.fareSection}>
             <View style={styles.providerSectionHeading}>
               <View>
-                <Text style={[styles.sectionEyebrow, { color: colors.secondary }]}>POPULAR ROUTES</Text>
+                <Text style={[styles.sectionEyebrow, { color: theme.linkColor }]}>POPULAR ROUTES</Text>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>Plan by price</Text>
                 <Text style={[styles.fareIntro, { color: theme.textSecondary }]}>Tap a route to see matching upcoming buses</Text>
               </View>
@@ -310,7 +310,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
                   <Text style={[styles.fareDestination, { color: theme.textSecondary }]} numberOfLines={1}>to {fare.destination}</Text>
                   <View style={styles.farePriceRow}>
                     <Text style={[styles.fareFrom, { color: theme.textSecondary }]}>From</Text>
-                    <Text style={styles.farePrice}>{formatTransportPrice(fare.price_per_seat)}</Text>
+                    <Text style={[styles.farePrice, { color: theme.linkColor }]}>{formatTransportPrice(fare.price_per_seat)}</Text>
                   </View>
                   <Text style={[styles.fareProvider, { color: theme.textSecondary }]} numberOfLines={1}>{fare.provider?.display_name ?? 'Verified operator'}</Text>
                 </TouchableOpacity>
@@ -327,7 +327,7 @@ export const TransportHomeScreen = ({ navigation }: any) => {
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>Verified providers</Text>
               </View>
               <View style={[styles.verifiedCount, { backgroundColor: theme.highlightColor }]}>
-                <Text style={styles.verifiedCountText}>{providers.length}</Text>
+                <Text style={[styles.verifiedCountText, { color: theme.linkColor }]}>{providers.length}</Text>
               </View>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.providerRow}>

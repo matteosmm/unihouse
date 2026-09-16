@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,10 +28,19 @@ import { captureCurrentLocation, hasValidCoords } from '../../services/locationS
 import { reverseGeocode } from '../../services/geocodingService';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { BlockingLoader } from '../../components/LoadingState';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  ListingFormHeader,
+  ListingInfoBanner,
+  ListingSectionCard,
+} from '../../components/listings/ListingFormChrome';
 
 export const AgentAddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
+  const { theme, isDarkMode } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const stackFields = width < 390;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -207,15 +217,9 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
   };
 
   return (
-    <AgentScreenLayout backgroundColor={colors.surface}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.black} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Add Listing</Text>
-        <View style={{ width: 24 }} />
-      </View>
+    <AgentScreenLayout backgroundColor={theme.background}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+      <ListingFormHeader onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.content}
@@ -225,10 +229,23 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Input label="Title *" placeholder="e.g., Modern Apartment" value={title} onChangeText={setTitle} />
+        <ListingInfoBanner />
+
+        <ListingSectionCard
+          icon="document-text"
+          title="Basic Information"
+          subtitle="Start with the essentials about your property."
+        >
+        <Input
+          label="Title *"
+          placeholder="e.g., Modern 2-Bedroom Apartment"
+          value={title}
+          onChangeText={setTitle}
+          icon="home"
+        />
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Description *</Text>
+            <Text style={[styles.label, { color: theme.text }]}>Description *</Text>
           <Input
             placeholder="Describe the property..."
             value={description}
@@ -236,31 +253,40 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
             multiline
             numberOfLines={4}
             style={styles.textArea}
+            icon="list"
           />
         </View>
 
-        <View style={styles.row}>
-          <View style={styles.halfInput}>
+        <View style={[styles.row, stackFields && styles.stackRow]}>
+          <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
             <Input
               label="Price (K/month) *"
               placeholder="2500"
               value={price}
               onChangeText={setPrice}
               keyboardType="numeric"
+              icon="cash"
             />
           </View>
-          <View style={styles.halfInput}>
+          <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
             <Input
               label="Location *"
               placeholder="e.g., Riverside"
               value={location}
               onChangeText={setLocation}
+              icon="location"
             />
           </View>
         </View>
+        </ListingSectionCard>
 
+        <ListingSectionCard
+          icon="business"
+          title="Property Details"
+          subtitle="Help students understand the available space."
+        >
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>Property Type</Text>
+            <Text style={[styles.label, { color: theme.text }]}>Property Type</Text>
           <View style={styles.pickerWrapper}>
             <Picker selectedValue={type} onValueChange={(value: any) => setType(value)} style={styles.picker} mode="dropdown">
               <Picker.Item label="Apartment" value="apartment" color={colors.primary} style={styles.pickerItem} />
@@ -272,23 +298,25 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           </View>
         </View>
 
-        <View style={styles.row}>
-          <View style={styles.halfInput}>
+        <View style={[styles.row, stackFields && styles.stackRow]}>
+          <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
             <Input
               label="Bedrooms"
               placeholder="1"
               value={bedrooms}
               onChangeText={setBedrooms}
               keyboardType="numeric"
+              icon="bed"
             />
           </View>
-          <View style={styles.halfInput}>
+          <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
             <Input
               label="Bathrooms"
               placeholder="1"
               value={bathrooms}
               onChangeText={setBathrooms}
               keyboardType="numeric"
+              icon="water"
             />
           </View>
         </View>
@@ -299,10 +327,17 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           value={totalRooms}
           onChangeText={setTotalRooms}
           keyboardType="numeric"
+          icon="grid"
         />
+        </ListingSectionCard>
 
+        <ListingSectionCard
+          icon="school"
+          title="University & Contact"
+          subtitle="Choose the campus and provide contact details."
+        >
         <View style={styles.pickerContainer}>
-          <Text style={styles.label}>University Proximity</Text>
+            <Text style={[styles.label, { color: theme.text }]}>University Proximity</Text>
           <View style={styles.pickerWrapper}>
             <Picker selectedValue={university} onValueChange={(value: any) => setUniversity(value)} style={styles.picker} mode="dropdown">
               <Picker.Item label="All Campuses" value="Both" color={colors.primary} style={styles.pickerItem} />
@@ -319,6 +354,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           placeholder="WiFi, Parking, Security"
           value={amenities}
           onChangeText={setAmenities}
+          icon="sparkles"
         />
 
         <Input
@@ -326,6 +362,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           placeholder="+260 XXX XXXXXX, +260 XXX XXXXXX"
           value={phoneNumbers}
           onChangeText={setPhoneNumbers}
+          icon="call"
         />
 
         <Input
@@ -334,12 +371,17 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           value={landlordPhone}
           onChangeText={setLandlordPhone}
           keyboardType="phone-pad"
+          icon="person"
         />
+        </ListingSectionCard>
 
         {/* Boarding house location */}
-        <View style={styles.locationSection}>
-          <Text style={styles.label}>Boarding House Location *</Text>
-          <Text style={styles.locationHint}>
+        <ListingSectionCard
+          icon="map"
+          title="Boarding House Location"
+          subtitle="Pin the exact location students will navigate to."
+        >
+              <Text style={[styles.locationHint, { color: theme.textSecondary }]}>
             Required. Capture the exact spot with GPS if you're there, or pin it on the map.
           </Text>
           <View style={styles.locationButtons}>
@@ -366,7 +408,7 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           {hasValidCoords(latitude, longitude) ? (
             <View style={styles.coordsRow}>
               <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-              <Text style={styles.coordsText} numberOfLines={2}>
+              <Text style={[styles.coordsText, { color: theme.textSecondary }]} numberOfLines={2}>
                 {pinnedAddress
                   ? pinnedAddress
                   : `Pinned: ${latitude?.toFixed(5)}, ${longitude?.toFixed(5)}`}
@@ -380,13 +422,18 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
               </Text>
             </View>
           )}
-        </View>
+        </ListingSectionCard>
 
-        <View style={styles.imagesSection}>
-          <Text style={styles.label}>Images *</Text>
+        <ListingSectionCard
+          icon="images"
+          title="Property Photos"
+          subtitle="Add clear, high-quality photos of the property."
+          badge={images.length > 0 ? `${images.length} selected` : 'Min. 1 photo'}
+        >
           <TouchableOpacity style={styles.addImageButton} onPress={pickImages}>
-            <Ionicons name="camera" size={32} color={colors.primary} />
-            <Text style={styles.addImageText}>Add Photos</Text>
+            <Ionicons name="images" size={34} color={colors.primary} />
+            <Text style={[styles.addImageText, { color: theme.linkColor }]}>Tap to upload photos</Text>
+            <Text style={[styles.addImageHint, { color: theme.textSecondary }]}>Add bright, clear room photos (JPG or PNG)</Text>
           </TouchableOpacity>
 
           {images.length > 0 && (
@@ -402,19 +449,12 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
             </ScrollView>
           )}
 
-          {images.length === 0 && (
-            <View style={styles.noImagesPlaceholder}>
-              <Ionicons name="image-outline" size={48} color={colors.lightGray} />
-              <Text style={styles.noImagesText}>No photos added yet</Text>
-              <Text style={styles.noImagesSubtext}>Add photos to showcase your listing</Text>
-            </View>
-          )}
-        </View>
+        </ListingSectionCard>
 
         {uploadingImages && (
           <View style={styles.uploadIndicator}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.uploadText}>Uploading images...</Text>
+              <Text style={[styles.uploadText, { color: theme.textSecondary }]}>Uploading images...</Text>
           </View>
         )}
 
@@ -424,6 +464,11 @@ export const AgentAddListingScreen = ({ navigation }: any) => {
           loading={loading}
           disabled={uploadingImages}
           style={styles.submitButton}
+          size="large"
+          fullWidth
+          gradientColors={['#0F5B46', '#167A59']}
+          icon={<Ionicons name="arrow-forward" size={22} color={colors.white} />}
+          iconPosition="right"
         />
       </ScrollView>
 
@@ -465,10 +510,11 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: spacing.lg,
   },
   contentContainer: {
+    padding: spacing.lg,
     paddingBottom: spacing['2xl'],
+    gap: spacing.md,
   },
   inputGroup: {
     marginBottom: spacing.md,
@@ -487,9 +533,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: -spacing.xs,
   },
+  stackRow: {
+    flexDirection: 'column',
+    marginHorizontal: 0,
+  },
   halfInput: {
     flex: 1,
     paddingHorizontal: spacing.xs,
+  },
+  stackedInput: {
+    paddingHorizontal: 0,
   },
   pickerContainer: {
     marginBottom: spacing.md,
@@ -514,9 +567,10 @@ const styles = StyleSheet.create({
   },
   addImageButton: {
     borderWidth: 2,
-    borderColor: colors.borderGray,
+    borderColor: colors.primary,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: 18,
+    minHeight: 142,
     padding: spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
@@ -527,6 +581,12 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: typography.semibold,
     marginTop: spacing.sm,
+  },
+  addImageHint: {
+    fontSize: typography.sm,
+    color: colors.gray,
+    marginTop: spacing.xs,
+    textAlign: 'center',
   },
   imagesScroll: {
     marginTop: spacing.sm,
@@ -580,6 +640,8 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   submitButton: {
+    minHeight: 62,
+    borderRadius: 20,
     marginTop: spacing.xl,
     marginBottom: 0,
   },

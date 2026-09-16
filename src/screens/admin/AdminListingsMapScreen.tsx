@@ -9,6 +9,8 @@ import { colors, spacing, typography } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { MapboxWebMap, MapMarker, RouteInfo, RouteProfile } from '../../components/MapboxWebMap';
 import { hasValidCoords, captureCurrentLocation, Coordinates } from '../../services/locationService';
+import { useAuth } from '../../context/AuthContext';
+import { listAgents } from '../../services/agentAdminService';
 
 /** Module-level so the reference is stable and never re-renders the map. */
 const MAP_LEGEND = [
@@ -41,7 +43,9 @@ const formatDuration = (seconds: number) => {
  * listings and with the owning agent shown in each popup.
  */
 export const AdminListingsMapScreen = ({ navigation }: any) => {
+  const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const isMinister = user?.role === 'minister';
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [center, setCenter] = useState<{ latitude: number; longitude: number } | undefined>();
   const [loading, setLoading] = useState(true);
@@ -54,11 +58,20 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
 
   const load = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      const allowedAgentIds = isMinister ? (await listAgents()).map((agent) => agent.id) : null;
+      if (isMinister && allowedAgentIds?.length === 0) {
+        setMarkers([]);
+        setUnpinned(0);
+        return;
+      }
+
+      let query = supabase
         .from('listings')
         .select(
-          'id, title, latitude, longitude, occupancy_status, available, price, location, type, available_rooms, total_rooms, occupied_until, owner_id'
+          'id, title, latitude, longitude, occupancy_status, available, price, location, pinned_address, type, available_rooms, total_rooms, occupied_until, owner_id'
         );
+      if (allowedAgentIds) query = query.in('owner_id', allowedAgentIds);
+      const { data, error } = await query;
       if (error) throw error;
 
       const rows = data ?? [];
@@ -117,7 +130,7 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isMinister]);
 
   useFocusEffect(
     useCallback(() => {
@@ -154,7 +167,9 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Boarding House Map</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          {isMinister ? 'CBU Boarding House Map' : 'Boarding House Map'}
+        </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -167,7 +182,9 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
           <Ionicons name="map-outline" size={64} color={colors.lightGray} />
           <Text style={[styles.emptyText, { color: theme.text }]}>No pinned listings</Text>
           <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-            Listings appear here once an agent pins their location.
+            {isMinister
+              ? 'CBU Assistant listings appear here once their location is pinned.'
+              : 'Listings appear here once an agent pins their location.'}
           </Text>
         </View>
       ) : (
@@ -225,8 +242,8 @@ export const AdminListingsMapScreen = ({ navigation }: any) => {
               </View>
             ) : !origin ? (
               <TouchableOpacity style={styles.footerRow} onPress={retryLocation}>
-                <Ionicons name="location-outline" size={18} color={colors.primary} />
-                <Text style={styles.footerLink}>Enable location to get directions</Text>
+                <Ionicons name="location-outline" size={18} color={theme.linkColor} />
+                <Text style={[styles.footerLink, { color: theme.linkColor }]}>Enable location to get directions</Text>
               </TouchableOpacity>
             ) : routeError ? (
               <View style={styles.footerRow}>

@@ -67,7 +67,7 @@ export const RemoteImage: React.FC<RemoteImageProps> = ({
   if (!resolved || failed) {
     return (
       <View style={[styles.placeholder, style]}>
-        <Ionicons name={fallbackIcon} size={26} color={colors.lightGray} />
+        <Ionicons name={fallbackIcon} size={26} color={colors.primary} />
       </View>
     );
   }

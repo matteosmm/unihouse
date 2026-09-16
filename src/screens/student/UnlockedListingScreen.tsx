@@ -300,7 +300,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
               <Text style={[styles.balanceLabel, { color: theme.textSecondary }]}>
                 Still owed to {details.agent_name?.split(' ')[0] ?? 'them'}
               </Text>
-              <Text style={styles.balanceAmount}>{formatKwacha(balanceFee)}</Text>
+          <Text style={[styles.balanceAmount, { color: theme.linkColor }]}>{formatKwacha(balanceFee)}</Text>
             </View>
 
             <View style={styles.balanceActions}>
@@ -339,7 +339,7 @@ export const UnlockedListingScreen = ({ route, navigation }: any) => {
         ) : (
           <TouchableOpacity style={styles.movedInBtn} onPress={confirmEntry} activeOpacity={0.85}>
             <Ionicons name="checkmark-circle-outline" size={15} color={colors.primary} />
-            <Text style={styles.movedInText}>I&rsquo;ve moved in</Text>
+            <Text style={[styles.movedInText, { color: theme.linkColor }]}>I&rsquo;ve moved in</Text>
           </TouchableOpacity>
         )}
 

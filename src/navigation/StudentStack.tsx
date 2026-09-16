@@ -40,6 +40,9 @@ import { TransportBookingsScreen } from '../screens/transport/TransportBookingsS
 import { TransportSeatSelectionScreen } from '../screens/transport/TransportSeatSelectionScreen';
 import { TransportTicketScreen } from '../screens/transport/TransportTicketScreen';
 import { UniHouseAssistantScreen } from '../screens/assistant/UniHouseAssistantScreen';
+import { StaffReceiptsScreen } from '../screens/staff/StaffReceiptsScreen';
+import { BHAssistantsScreen } from '../screens/student/BHAssistantsScreen';
+import { BHAssistantProfileScreen } from '../screens/student/BHAssistantProfileScreen';
 
 const Stack = createStackNavigator();
 
@@ -48,6 +51,8 @@ export const StudentStack = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="StudentTabs" component={StudentTabs} />
       <Stack.Screen name="ListingDetail" component={ListingDetailScreen} />
+      <Stack.Screen name="BHAssistants" component={BHAssistantsScreen} />
+      <Stack.Screen name="BHAssistantProfile" component={BHAssistantProfileScreen} />
       <Stack.Screen name="MarketplaceDetail" component={MarketplaceDetailScreen} />
       <Stack.Screen name="Search" component={SearchScreen} />
       <Stack.Screen name="Chat" component={ChatScreen} />
@@ -66,6 +71,7 @@ export const StudentStack = () => {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Notifications" component={NotificationScreen} />
       <Stack.Screen name="Receipt" component={ReceiptScreen} />
+      <Stack.Screen name="StaffReceipts" component={StaffReceiptsScreen} />
       <Stack.Screen name="MyBookings" component={MyBookingsScreen} />
       <Stack.Screen name="ApplyAdvertising" component={ApplyAdvertisingScreen} />
       <Stack.Screen name="AdvertisingDashboard" component={AdvertisingDashboardScreen} />

@@ -229,7 +229,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
           </View>
           <View style={styles.amountContainer}>
             <Text style={[styles.amountLabel, { color: theme.textSecondary }]}>Amount:</Text>
-            <Text style={[styles.amount, { color: colors.primary }]}>K{amount}</Text>
+            <Text style={[styles.amount, { color: theme.linkColor }]}>K{amount}</Text>
           </View>
         </View>
 
@@ -237,7 +237,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
         <View style={[styles.paymentNumberCard, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}>
           <View style={styles.paymentNumberHeader}>
             <Ionicons name="call" size={24} color={colors.primary} />
-            <Text style={[styles.paymentNumberTitle, { color: colors.primary }]}> 
+            <Text style={[styles.paymentNumberTitle, { color: theme.linkColor }]}>
               Send Money To:
             </Text>
           </View>
@@ -246,7 +246,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
             onPress={handleCopyPhone}
             onLongPress={() => Alert.alert('Phone Number', paymentPhone)}
           >
-            <Text style={styles.phoneNumber}>{paymentPhone}</Text>
+            <Text style={[styles.phoneNumber, { color: theme.linkColor }]}>{paymentPhone}</Text>
             <Ionicons name="copy-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
           <Text style={[styles.paymentNumberHint, { color: theme.textSecondary }]}> 
@@ -264,7 +264,7 @@ export const PaymentScreenshotScreen = ({ route, navigation }: any) => {
                 <Text style={styles.stepNumberTextSmall}>1</Text>
               </View>
               <Text style={[styles.instructionText, { color: theme.textSecondary }]}> 
-                Send K{amount} to <Text style={{ fontWeight: typography.bold, color: colors.primary }}>{paymentPhone}</Text> via {acceptedMethodsDisplay}
+                Send K{amount} to <Text style={{ fontWeight: typography.bold, color: theme.linkColor }}>{paymentPhone}</Text> via {acceptedMethodsDisplay}
               </Text>
             </View>
             <View style={styles.instructionItem}>

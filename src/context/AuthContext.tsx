@@ -277,12 +277,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     type: string = 'new_user'
   ) => {
     try {
-      // Ministers (union leaders) verify BH Assistances too, so they must
-      // receive registration and verification notifications alongside admins.
-      const { data: admins } = await supabase
+      // Admins receive every registration. CBU Ministers are notified only
+      // when the new account is a CBU BH Assistance within their remit.
+      const { data: staff } = await supabase
         .from('users')
-        .select('id')
+        .select('id, role, university')
         .in('role', ['admin', 'minister']);
+
+      const normalizedUniversity = university.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const isCbuAssistance =
+        role === 'agent' &&
+        ['cbu', 'copperbeltuniversity', 'thecopperbeltuniversity'].includes(normalizedUniversity);
+      const admins = (staff ?? []).filter(
+        (recipient) =>
+          recipient.role === 'admin' ||
+          (isCbuAssistance &&
+            recipient.role === 'minister' &&
+            ['cbu', 'copperbeltuniversity', 'thecopperbeltuniversity'].includes(
+              (recipient.university ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+            ))
+      );
 
       if (!admins || admins.length === 0) {
         return;

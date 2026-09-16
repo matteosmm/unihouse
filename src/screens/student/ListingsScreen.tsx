@@ -162,10 +162,25 @@ export const ListingsScreen = ({ navigation, route }: any) => {
             <Ionicons name="chevron-back" size={24} color={theme.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text }]}>Listings</Text>
-          <TouchableOpacity onPress={() => setShowFilters(true)} style={[styles.filterIconButton, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.sm]}>
+          <TouchableOpacity onPress={() => setShowFilters(true)} style={[styles.filterIconButton, { backgroundColor: isDarkMode ? theme.card : colors.white }, shadows.sm]} accessibilityLabel="Filter listings">
             <Ionicons name="options-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={[styles.assistantShortcut, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted, borderColor: theme.border }]}
+          onPress={() => navigation.navigate('BHAssistants')}
+          activeOpacity={0.82}
+        >
+          <View style={styles.assistantShortcutIcon}>
+            <Ionicons name="person-circle-outline" size={23} color={colors.white} />
+          </View>
+          <View style={styles.assistantShortcutCopy}>
+            <Text style={[styles.assistantShortcutTitle, { color: theme.text }]}>Find a BH Assistant</Text>
+            <Text style={[styles.assistantShortcutSubtitle, { color: theme.textSecondary }]}>Search profiles and view their available properties</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+        </TouchableOpacity>
 
         {/* University Filter Pills */}
         <View style={styles.universityFilterSection}>
@@ -315,6 +330,11 @@ const styles = StyleSheet.create({
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: typography.xl, fontWeight: typography.bold },
   filterIconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  assistantShortcut: { marginHorizontal: spacing.lg, marginBottom: spacing.md, minHeight: 66, borderRadius: borderRadius.lg, borderWidth: 1, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' },
+  assistantShortcutIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  assistantShortcutCopy: { flex: 1, paddingHorizontal: spacing.sm },
+  assistantShortcutTitle: { fontSize: typography.sm, fontWeight: typography.bold },
+  assistantShortcutSubtitle: { fontSize: typography.xs, lineHeight: 17, marginTop: 2 },
   universityFilterSection: { marginBottom: spacing.sm, paddingHorizontal: spacing.lg },
   filterSectionLabel: { fontSize: typography.xs, fontWeight: typography.semibold, marginBottom: spacing.xs, textTransform: 'uppercase', letterSpacing: 0.5 },
   universityPillsContainer: { gap: spacing.sm },

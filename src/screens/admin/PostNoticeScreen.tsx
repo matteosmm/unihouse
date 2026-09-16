@@ -191,7 +191,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
         />
 
         <View style={styles.imageSection}>
-          <Text style={styles.label}>Image (optional)</Text>
+            <Text style={[styles.label, { color: theme.text }]}>Image (optional)</Text>
 
           {imageUri ? (
             <View style={styles.imagePreview}>
@@ -206,8 +206,8 @@ export const PostNoticeScreen = ({ navigation }: any) => {
           ) : (
             <TouchableOpacity style={styles.uploadButton} onPress={pickImage}>
               <Ionicons name="cloud-upload" size={48} color={colors.primary} />
-              <Text style={styles.uploadText}>Select Image</Text>
-              <Text style={styles.uploadHint}>PNG, JPG, or WebP</Text>
+              <Text style={[styles.uploadText, { color: theme.linkColor }]}>Select Image</Text>
+              <Text style={[styles.uploadHint, { color: theme.textSecondary }]}>PNG, JPG, or WebP</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -215,7 +215,7 @@ export const PostNoticeScreen = ({ navigation }: any) => {
         {uploading && (
           <View style={styles.uploadingIndicator}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.uploadingText}>Uploading notice...</Text>
+              <Text style={[styles.uploadingText, { color: theme.textSecondary }]}>Uploading notice...</Text>
           </View>
         )}
 

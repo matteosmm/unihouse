@@ -33,6 +33,7 @@ import { uploadImage } from '../../services/imageUploadService';
 import { handleChatCall, showCallOptions } from '../../services/callService';
 import { Chat, ChatMessage } from '../../types';
 import { supabase } from '../../config/supabase';
+import { RemoteImage } from '../../components/RemoteImage';
 import { colors, typography, spacing } from '../../theme';
 import { sendInstantNotification } from '../../services/realtimeNotificationService';
 
@@ -66,6 +67,7 @@ export const ChatScreen = ({ route, navigation }: any) => {
   const currentlyPlayingSoundRef = useRef<Audio.Sound | null>(null);
   const currentlyPlayingUriRef = useRef<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedImageBucket, setSelectedImageBucket] = useState('chat-images');
 
   useEffect(() => {
     if (isRecording && !isPaused) {
@@ -614,7 +616,12 @@ export const ChatScreen = ({ route, navigation }: any) => {
           ]}
         >
           {item.image_url && isImage && (
-            <TouchableOpacity onPress={() => setSelectedImage(item.image_url || null)}>
+            <TouchableOpacity
+              onPress={() => {
+                setSelectedImageBucket('chat-images');
+                setSelectedImage(item.image_url || null);
+              }}
+            >
               <Image source={{ uri: item.image_url }} style={styles.messageImage} />
             </TouchableOpacity>
           )}
@@ -703,8 +710,9 @@ export const ChatScreen = ({ route, navigation }: any) => {
             <Ionicons name="close" size={28} color={colors.white} />
           </TouchableOpacity>
           {selectedImage && (
-            <Image 
-              source={{ uri: selectedImage }} 
+            <RemoteImage
+              uri={selectedImage}
+              bucket={selectedImageBucket}
               style={styles.fullScreenImage}
               resizeMode="contain"
             />
@@ -729,7 +737,22 @@ export const ChatScreen = ({ route, navigation }: any) => {
         {(() => {
           const otherUser = chat?.buyer_id === user?.id ? chat?.seller : chat?.buyer;
           return otherUser?.avatar_url ? (
-            <Image source={{ uri: otherUser.avatar_url }} style={styles.headerAvatar} />
+            <TouchableOpacity
+              onPress={() => {
+                setSelectedImageBucket('avatars');
+                setSelectedImage(otherUser.avatar_url || null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${otherUser.full_name}'s profile photo`}
+            >
+              <RemoteImage
+                uri={otherUser.avatar_url}
+                bucket="avatars"
+                style={styles.headerAvatar}
+                fallbackIcon="person"
+                showSpinner={false}
+              />
+            </TouchableOpacity>
           ) : (
             <View style={[styles.headerAvatarPlaceholder, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="person" size={20} color={colors.primary} />

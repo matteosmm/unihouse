@@ -265,14 +265,14 @@ export const AgentEarningsScreen = ({ navigation }: any) => {
 
               <View style={styles.btnRow}>
                 <TouchableOpacity
-                  style={[styles.ghostBtn, { borderColor: colors.primary }]}
+                  style={[styles.ghostBtn, { borderColor: theme.linkColor }]}
                   onPress={verify}
                   disabled={checking}
                 >
                   {checking ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
+                    <ActivityIndicator size="small" color={theme.linkColor} />
                   ) : (
-                    <Text style={styles.ghostText}>Check name</Text>
+                    <Text style={[styles.ghostText, { color: theme.linkColor }]}>Check name</Text>
                   )}
                 </TouchableOpacity>
 

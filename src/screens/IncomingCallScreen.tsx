@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   },
   callingText: {
     fontSize: 18,
-    color: 'rgba(255,255,255,0.7)',
+    color: 'rgba(255,255,255,0.86)',
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   swipeHint: {
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.82)',
     fontSize: 14,
   },
 });

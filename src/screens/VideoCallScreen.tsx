@@ -493,7 +493,7 @@ export const VideoCallScreen = ({ route, navigation }: VideoCallScreenProps) => 
           <Ionicons
             name={isVideoCall ? 'videocam' : 'call'}
             size={16}
-            color="rgba(255,255,255,0.6)"
+            color="rgba(255,255,255,0.82)"
           />
           <Text style={styles.callType}>
             {isVideoCall ? 'Video Call' : 'Voice Call'}
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   },
   callType: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(255,255,255,0.82)',
   },
   localVideoContainer: {
     position: 'absolute',
@@ -739,7 +739,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '135deg' }],
   },
   ringingHint: {
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.82)',
     fontSize: 14,
     marginTop: 20,
     textAlign: 'center',

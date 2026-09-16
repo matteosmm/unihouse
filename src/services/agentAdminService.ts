@@ -17,6 +17,24 @@ export interface CreateAgentResult {
   needsEmailConfirmation: boolean;
 }
 
+const isCbuUniversity = (value?: string | null): boolean => {
+  const normalized = (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return ['cbu', 'copperbeltuniversity', 'thecopperbeltuniversity'].includes(normalized);
+};
+
+const getCallerProfile = async (): Promise<Pick<User, 'id' | 'role' | 'university'> | null> => {
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData.user) return null;
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('id, role, university')
+    .eq('id', authData.user.id)
+    .single();
+  if (error) throw error;
+  return data as Pick<User, 'id' | 'role' | 'university'>;
+};
+
 /**
  * Create a pre-verified agent (or minister) account directly from an
  * admin/minister dashboard.
@@ -36,7 +54,14 @@ export interface CreateAgentResult {
 export const createVerifiedAgent = async (
   input: CreateAgentInput
 ): Promise<CreateAgentResult> => {
-  const role = input.role ?? 'agent';
+  const caller = await getCallerProfile();
+  const ministerCaller = caller?.role === 'minister';
+  const role = ministerCaller ? 'agent' : input.role ?? 'agent';
+  const university = ministerCaller ? 'CBU' : input.university;
+
+  if (ministerCaller && !isCbuUniversity(caller?.university)) {
+    throw new Error('Only a CBU Minister can add CBU BH Assistance accounts.');
+  }
 
   // 1. Remember the caller's session so we can restore it after signUp.
   const {
@@ -50,7 +75,7 @@ export const createVerifiedAgent = async (
     options: {
       data: {
         full_name: input.fullName.trim(),
-        university: input.university,
+        university,
         role,
         can_upload_marketplace: true,
         marketplace_permission_requested: false,
@@ -106,11 +131,17 @@ export const createVerifiedAgent = async (
  * List every agent account.
  */
 export const listAgents = async (): Promise<User[]> => {
-  const { data, error } = await supabase
+  const caller = await getCallerProfile();
+  let query = supabase
     .from('users')
     .select('*')
-    .eq('role', 'agent')
-    .order('created_at', { ascending: false });
+    .eq('role', 'agent');
+
+  if (caller?.role === 'minister') {
+    query = query.eq('university', 'CBU');
+  }
+
+  const { data, error } = await query.order('created_at', { ascending: false });
 
   if (error) throw error;
   return (data ?? []) as User[];
@@ -200,6 +231,7 @@ export interface AgentDetails {
  * Full agent detail: profile + their listings + their uploaded home ads.
  */
 export const getAgentDetails = async (agentId: string): Promise<AgentDetails> => {
+  const caller = await getCallerProfile();
   const [{ data: agent, error: agentError }, { data: listings }, verification] =
     await Promise.all([
       supabase.from('users').select('*').eq('id', agentId).single(),
@@ -216,6 +248,12 @@ export const getAgentDetails = async (agentId: string): Promise<AgentDetails> =>
     ]);
 
   if (agentError) throw agentError;
+  if (
+    caller?.role === 'minister' &&
+    ((agent as User).role !== 'agent' || !isCbuUniversity((agent as User).university))
+  ) {
+    throw new Error('This BH Assistance is outside your CBU scope.');
+  }
 
   // home_ads may not exist on every deployment — fail soft.
   let homeAds: any[] = [];

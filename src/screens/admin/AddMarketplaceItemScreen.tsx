@@ -172,15 +172,15 @@ export const AddMarketplaceItemScreen = ({ navigation }: any) => {
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Photos</Text>
             {images.length > 0 && (
               <View style={styles.imageCountBadge}>
-                <Text style={styles.imageCountText}>{images.length}</Text>
+              <Text style={[styles.imageCountText, { color: theme.linkColor }]}>{images.length}</Text>
               </View>
             )}
           </View>
 
           <TouchableOpacity style={[styles.addImageButton, { borderColor: theme.border }]} onPress={pickImage}>
             <Ionicons name="camera" size={32} color={colors.primary} />
-            <Text style={styles.addImageText}>Add Photos</Text>
-            <Text style={styles.addImageHint}>Highlight product condition clearly</Text>
+            <Text style={[styles.addImageText, { color: theme.linkColor }]}>Add Photos</Text>
+            <Text style={[styles.addImageHint, { color: theme.textSecondary }]}>Highlight product condition clearly</Text>
           </TouchableOpacity>
 
           {images.length > 0 ? (

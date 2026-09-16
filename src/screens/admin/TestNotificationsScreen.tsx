@@ -291,8 +291,8 @@ export const TestNotificationsScreen = () => {
         </View>
 
         <View style={styles.note}>
-          <Text style={styles.noteTitle}>Note:</Text>
-          <Text style={styles.noteText}>
+          <Text style={[styles.noteTitle, { color: theme.text }]}>Note:</Text>
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
             • Notifications appear instantly in-app{'\n'}
             • Push notifications work on physical devices only{'\n'}
             • Check your notification center/badge for push notifications{'\n'}

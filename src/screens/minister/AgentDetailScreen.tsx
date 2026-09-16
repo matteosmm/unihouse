@@ -14,6 +14,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../../context/ThemeContext';
 import { colors, typography, spacing } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
+import { useAuth } from '../../context/AuthContext';
+import { shareAssistanceRosterPdf } from '../../services/assistanceReportService';
 import {
   AgentDetails,
   getAgentDetails,
@@ -24,6 +26,7 @@ import {
 
 export const AgentDetailScreen = ({ route, navigation }: any) => {
   const { agentId } = route.params;
+  const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [details, setDetails] = useState<AgentDetails | null>(null);
   const [loading, setLoading] = useState(true);
@@ -113,6 +116,22 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
 
   const { agent, listings, homeAds, verificationStatus } = details;
   const suspended = agent.is_active === false;
+  const isMinister = user?.role === 'minister';
+
+  const exportAgent = async () => {
+    setWorking(true);
+    try {
+      await shareAssistanceRosterPdf([agent], isMinister ? 'CBU' : agent.university || 'UniHouse');
+    } catch (error: any) {
+      console.error('Could not create BH Assistance profile PDF:', error);
+      Alert.alert(
+        'Could not create PDF',
+        'The Assistant report could not be generated right now. Please close other apps and try again.'
+      );
+    } finally {
+      setWorking(false);
+    }
+  };
 
   return (
     <AdminScreenLayout backgroundColor={theme.background}>
@@ -172,6 +191,16 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
           </View>
         </View>
 
+        <TouchableOpacity
+          style={[styles.pdfButton, working && { opacity: 0.6 }]}
+          onPress={() => void exportAgent()}
+          disabled={working}
+        >
+          <Ionicons name="document-text" size={18} color={colors.white} />
+          <Text style={styles.pdfButtonText}>Generate Assistance PDF</Text>
+          <Ionicons name="download-outline" size={18} color={colors.white} />
+        </TouchableOpacity>
+
         {/* Stat cards */}
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: theme.card }]}>
@@ -193,7 +222,9 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
             <TouchableOpacity
               key={l.id}
               style={[styles.rowItem, { backgroundColor: theme.card }]}
+              disabled={isMinister}
               onPress={() => navigation.navigate('EditListing', { listing: l })}
+              activeOpacity={isMinister ? 1 : 0.8}
             >
               <Ionicons name="home" size={18} color={colors.primary} />
               <View style={{ flex: 1 }}>
@@ -204,7 +235,7 @@ export const AgentDetailScreen = ({ route, navigation }: any) => {
                   K{l.price} · {l.available ? 'Available' : 'Unavailable'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />
+              {!isMinister && <Ionicons name="chevron-forward" size={18} color={theme.textTertiary} />}
             </TouchableOpacity>
           ))
         )}
@@ -378,6 +409,17 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     marginTop: spacing.xl,
   },
+  pdfButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  pdfButtonText: { flex: 1, color: colors.white, fontWeight: typography.bold, textAlign: 'center' },
   actionText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
   subCard: { borderRadius: 16, padding: spacing.md },
   subStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },

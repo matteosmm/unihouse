@@ -110,7 +110,7 @@ export const ManageMarketplaceScreen = ({ navigation }: any) => {
       <View style={styles.itemInfo}>
         <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[styles.itemCategory, { color: theme.textSecondary }]}>{item.category}</Text>
-        <Text style={[styles.itemPrice, { color: colors.primary }]}>K{item.price}</Text>
+        <Text style={[styles.itemPrice, { color: theme.linkColor }]}>K{item.price}</Text>
         <View style={styles.statusRow}>
           {item.pending_approval && (
             <View style={[styles.badge, styles.pendingBadge]}>

@@ -96,7 +96,7 @@ export const ManageListingsScreen = ({ navigation }: any) => {
       <View style={styles.listingInfo}>
         <Text style={[styles.listingTitle, { color: theme.text }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[styles.listingLocation, { color: theme.textSecondary }]}>{item.location}</Text>
-        <Text style={styles.listingPrice}>K{item.price}/month</Text>
+        <Text style={[styles.listingPrice, { color: theme.linkColor }]}>K{item.price}/month</Text>
         <View style={styles.statusBadge}>
           <View style={[styles.statusDot, { backgroundColor: item.available ? colors.success : colors.error }]} />
           <Text style={[styles.statusText, { color: theme.textSecondary }]}>

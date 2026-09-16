@@ -317,7 +317,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
             {item.description}
           </Text>
           <View style={styles.marketBottomRow}>
-            <Text style={styles.marketPrice}>K{item.price.toLocaleString()}</Text>
+            <Text style={[styles.marketPrice, { color: theme.linkColor }]}>K{item.price.toLocaleString()}</Text>
             <View style={[styles.conditionBadge, { backgroundColor: colors.primaryMuted }]}>
               <Text style={[styles.conditionText, { color: colors.primary }]}>{item.condition}</Text>
             </View>
@@ -350,7 +350,7 @@ export const MarketplaceCard: React.FC<MarketplaceCardProps> = ({ item, onPress,
         <Text style={[styles.marketTitle, { color: theme.text }]} numberOfLines={2}>
           {item.title}
         </Text>
-        <Text style={styles.marketPrice}>K{item.price.toLocaleString()}</Text>
+        <Text style={[styles.marketPrice, { color: theme.linkColor }]}>K{item.price.toLocaleString()}</Text>
         <View style={[styles.conditionBadge, { backgroundColor: colors.primaryMuted }]}>
           <Text style={[styles.conditionText, { color: colors.primary }]}>{item.condition}</Text>
         </View>

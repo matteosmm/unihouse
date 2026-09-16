@@ -79,10 +79,18 @@ export const LoginScreen = ({ navigation }: any) => {
     }
 
     // Sanitize and validate email
-    const sanitizedEmail = sanitizeEmail(email);
+    const sanitizedEmail = sanitizeEmail(email).replace(/^www\.(?=[^@]+@)/i, '');
     if (!isValidEmail(sanitizedEmail)) {
       Alert.alert('Error', 'Please enter a valid email address');
       return;
+    }
+
+    // A common mobile-keyboard mistake is entering "www." before the email
+    // address. It is never part of an email login, so correct it before asking
+    // Supabase to authenticate. Reflect the correction in the input as well so
+    // Remember Me does not preserve the typo.
+    if (sanitizedEmail !== email.trim().toLowerCase()) {
+      setEmail(sanitizedEmail);
     }
 
     // Password length check (basic DoS prevention)

@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import {
   formatDateTime,
   kwacha,
@@ -23,6 +24,7 @@ import {
 import { borderRadius, colors, gradients, spacing, typography } from '../../theme';
 
 export const StaffReceiptsScreen = ({ navigation }: any) => {
+  const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
   const [receipts, setReceipts] = useState<ReceiptSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +75,7 @@ export const StaffReceiptsScreen = ({ navigation }: any) => {
             {receiptNumber(item.reference)}
           </Text>
         </View>
-        <Text style={styles.amount}>{kwacha(item.amount_ngwee)}</Text>
+          <Text style={[styles.amount, { color: theme.linkColor }]}>{kwacha(item.amount_ngwee)}</Text>
       </View>
 
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -90,7 +92,7 @@ export const StaffReceiptsScreen = ({ navigation }: any) => {
         </View>
         <View style={styles.pdfAction}>
           <Ionicons name="document-text-outline" size={17} color={colors.primary} />
-          <Text style={styles.pdfActionText}>View / PDF</Text>
+          <Text style={[styles.pdfActionText, { color: theme.linkColor }]}>View / PDF</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.primary} />
         </View>
       </View>
@@ -110,8 +112,14 @@ export const StaffReceiptsScreen = ({ navigation }: any) => {
           <Ionicons name="arrow-back" size={22} color={colors.white} />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>Payment Receipts</Text>
-          <Text style={styles.headerSubtitle}>Open, save or print completed payments</Text>
+          <Text style={styles.headerTitle}>
+            {user?.role === 'minister' ? 'CBU Payment Receipts' : user?.role === 'student' ? 'My Payment Receipts' : 'Payment Receipts'}
+          </Text>
+          <Text style={styles.headerSubtitle}>
+            {user?.role === 'minister'
+              ? 'Reservation payments linked to CBU BH Assistants'
+              : 'Open, save or print completed payments'}
+          </Text>
         </View>
         <View style={styles.headerButton} />
       </LinearGradient>
@@ -159,7 +167,9 @@ export const StaffReceiptsScreen = ({ navigation }: any) => {
               </View>
               <Text style={[styles.emptyTitle, { color: theme.text }]}>No receipts yet</Text>
               <Text style={[styles.centeredText, { color: theme.textSecondary }]}>
-                Completed reservation and marketplace payments will appear here.
+                {user?.role === 'minister'
+                  ? 'Completed reservation payments linked to CBU BH Assistants will appear here.'
+                  : 'Completed reservation and marketplace payments will appear here.'}
               </Text>
             </View>
           }

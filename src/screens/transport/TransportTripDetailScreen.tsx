@@ -123,7 +123,7 @@ export const TransportTripDetailScreen = ({ navigation, route }: any) => {
           <View style={styles.priceIcon}><Ionicons name="ticket-outline" size={22} color={colors.primary} /></View>
           <View style={styles.priceCopy}>
             <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Ticket price</Text>
-            <Text style={styles.price}>{formatTransportPrice(trip.price_per_seat)}</Text>
+            <Text style={[styles.price, { color: theme.linkColor }]}>{formatTransportPrice(trip.price_per_seat)}</Text>
           </View>
           <Text style={[styles.perSeat, { color: theme.textSecondary }]}>per seat</Text>
         </View>
@@ -156,7 +156,7 @@ const Info = ({ icon, label, value }: { icon: any; label: string; value: string 
   const { theme } = useTheme();
   return (
     <View style={[styles.infoCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <View style={styles.infoIcon}><Ionicons name={icon} size={18} color={colors.primary} /></View>
+      <View style={styles.infoIcon}><Ionicons name={icon} size={18} color={theme.linkColor} /></View>
       <Text style={[styles.infoLabel, { color: theme.textSecondary }]}>{label}</Text>
       <Text style={[styles.infoValue, { color: theme.text }]}>{value}</Text>
     </View>

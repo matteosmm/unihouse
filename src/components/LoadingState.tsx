@@ -110,16 +110,20 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 export const BlockingLoader: React.FC<{ visible: boolean; message?: string }> = ({
   visible,
   message,
-}) => (
-  <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
-    <View style={styles.blocking}>
-      <View style={styles.blockingCard}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        {message ? <Text style={styles.blockingText}>{message}</Text> : null}
+}) => {
+  const { theme } = useTheme();
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
+      <View style={styles.blocking}>
+        <View style={[styles.blockingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <ActivityIndicator size="large" color={theme.linkColor} />
+          {message ? <Text style={[styles.blockingText, { color: theme.text }]}>{message}</Text> : null}
+        </View>
       </View>
-    </View>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 /** Footer for a list that is fetching its next page. */
 export const LoadingMore: React.FC<{ visible: boolean }> = ({ visible }) =>
@@ -160,6 +164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     backgroundColor: colors.white,
+    borderWidth: 1,
     borderRadius: 18,
     paddingVertical: spacing.xl,
     paddingHorizontal: spacing.xl,

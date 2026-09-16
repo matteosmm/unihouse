@@ -3,11 +3,13 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  ImageBackground,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +21,7 @@ import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AssistantFloatingButton } from '../../components/AssistantFloatingButton';
+import { useFabOffset, useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { borderRadius, colors, spacing, typography } from '../../theme';
 import {
   cancelTransportTrip,
@@ -44,9 +47,32 @@ import { TransportEmpty, TransportField, TransportHeader, TransportStatusBadge, 
 
 type ProviderTab = 'schedules' | 'manifest';
 
+const PROVIDER_IMAGES = {
+  hero: require('../../../assets/admin-dashboard/control-center-hero.jpg'),
+  trips: require('../../../assets/admin-dashboard/bookings.jpg'),
+  passengers: require('../../../assets/admin-dashboard/students.jpg'),
+  boarded: require('../../../assets/admin-dashboard/listings.jpg'),
+  settlements: require('../../../assets/admin-dashboard/marketplace.jpg'),
+  fares: require('../../../assets/admin-dashboard/messages.jpg'),
+  bus: require('../../../assets/transport-provider-bus.png'),
+} as const;
+
 export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   const { user, signOut } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const { width } = useWindowDimensions();
+  const assistantBottom = useFabOffset(1);
+  const tabBarClearance = useTabBarClearance();
+  const isCompact = width < 380;
+  const horizontalPadding = isCompact ? spacing.md : spacing.lg;
+  const gridPadding = isCompact ? spacing.sm : spacing.md;
+  const gridGap = isCompact ? spacing.xs : spacing.sm;
+  const metricCardWidth = (width - gridPadding * 2 - gridGap) / 2;
+  const actionCardWidth = isCompact ? 208 : 236;
+  const dashboardBackground = isDarkMode ? theme.background : '#061712';
+  const dashboardSurface = isDarkMode ? theme.card : '#0D2822';
+  const dashboardText = '#F8FAFC';
+  const dashboardMuted = '#A9BDB6';
   const [provider, setProvider] = useState<TransportProvider | null>(null);
   const [trips, setTrips] = useState<TransportTrip[]>([]);
   const [bookings, setBookings] = useState<TransportBooking[]>([]);
@@ -126,6 +152,16 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
   );
   const hasPayoutAccount = Boolean(
     provider?.payment_phone && provider?.payout_operator && provider?.payout_name && provider?.payout_verified_at
+  );
+  const settledAmount = useMemo(
+    () => payouts.filter((payout) => payout.status === 'settled').reduce((sum, payout) => sum + payout.amount_ngwee, 0),
+    [payouts]
+  );
+  const awaitingAmount = useMemo(
+    () => payouts
+      .filter((payout) => ['pending', 'processing', 'failed'].includes(payout.status))
+      .reduce((sum, payout) => sum + payout.amount_ngwee, 0),
+    [payouts]
   );
 
   const openCreateTrip = () => {
@@ -240,89 +276,111 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             <Text style={styles.primaryBtnText}>{provider ? 'View application' : 'Register provider account'}</Text>
           </TouchableOpacity>
         </View>
-        <AssistantFloatingButton onPress={() => navigation.navigate('UniHouseAssistant')} />
+        <AssistantFloatingButton bottom={assistantBottom} onPress={() => navigation.navigate('UniHouseAssistant')} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <TransportHeader
-        title="Provider dashboard"
-        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
-        right={
-          <View style={styles.headerActions}>
-            <TouchableOpacity onPress={openCreateTrip}><Ionicons name="add-circle" size={28} color={colors.primary} /></TouchableOpacity>
-            {user?.role === 'transport_provider' && <TouchableOpacity onPress={signOut}><Ionicons name="log-out-outline" size={24} color={colors.error} /></TouchableOpacity>}
-          </View>
-        }
-      />
+    <SafeAreaView style={[styles.container, { backgroundColor: dashboardBackground }]} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance + 72 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}
       >
-        <LinearGradient colors={['#071C17', '#123A30', '#1A3C34']} style={styles.hero}>
-          <Image
-            source={require('../../../assets/transport-provider-bus.png')}
-            style={styles.heroBusArtwork}
-            resizeMode="cover"
-            accessibilityLabel="Green UniHouse shuttle bus"
-          />
+        <ImageBackground
+          source={PROVIDER_IMAGES.hero}
+          style={[styles.hero, { marginHorizontal: isCompact ? spacing.sm : spacing.md, borderRadius: isCompact ? 22 : 28 }]}
+          imageStyle={[styles.heroImage, { borderRadius: isCompact ? 22 : 28 }]}
+        >
           <LinearGradient
-            colors={['rgba(7,28,23,0.98)', 'rgba(7,28,23,0.76)', 'rgba(7,28,23,0.08)']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.heroShade}
-          />
-          <View style={styles.heroCopy}>
-            <View style={styles.verifiedProviderLabel}>
-              <Ionicons name="shield-checkmark" size={13} color="#A7F3D0" />
-              <Text style={styles.heroEyebrow}>VERIFIED PROVIDER</Text>
+            colors={['rgba(3,28,23,0.70)', 'rgba(7,71,57,0.78)', 'rgba(5,42,35,0.95)']}
+            style={[styles.heroOverlay, { paddingHorizontal: horizontalPadding }]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          >
+            <View style={styles.heroHeaderRow}>
+              <View style={styles.brandRow}>
+                <Image source={require('../../../assets/icon.png')} style={styles.brandLogo} />
+                <View>
+                  <Text style={styles.brandName}>UNIHOUSE</Text>
+                  <Text style={styles.brandTagline}>Transport workspace</Text>
+                </View>
+              </View>
+              <View style={styles.headerActions}>
+                <TouchableOpacity style={styles.heroCircleButton} onPress={() => navigation.navigate('Notifications')} accessibilityLabel="Open notifications">
+                  <Ionicons name="notifications-outline" size={20} color={colors.white} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.heroCircleButton} onPress={() => navigation.navigate('Profile')} accessibilityLabel="Open profile">
+                  <Ionicons name="person" size={20} color={colors.white} />
+                </TouchableOpacity>
+              </View>
             </View>
-            <Text style={styles.heroTitle} numberOfLines={2}>{provider.display_name}</Text>
-            <Text style={styles.heroMeta}>{provider.vehicles?.length ?? 0} registered vehicle(s) · ready for bookings</Text>
-            <TouchableOpacity style={styles.heroPrimaryAction} onPress={openCreateTrip} activeOpacity={0.88}>
-              <Ionicons name="add" size={17} color={colors.primary} />
-              <Text style={styles.heroPrimaryActionText}>New trip</Text>
-            </TouchableOpacity>
-          </View>
-        </LinearGradient>
 
-        <View style={styles.stats}>
-          <Stat icon="calendar-clear-outline" label="Upcoming" value={upcomingTrips.length} tint="#E0F2FE" iconColor="#0369A1" />
-          <Stat icon="people-outline" label="Passengers" value={paidBookings.length} tint="#FEF3C7" iconColor="#B45309" />
-          <Stat icon="checkmark-done-outline" label="Boarded" value={boardedCount} tint="#DCFCE7" iconColor="#15803D" />
+            <View style={styles.heroTitleBlock}>
+              <View style={styles.verifiedProviderLabel}>
+                <Ionicons name="shield-checkmark" size={13} color="#A7F3D0" />
+                <Text style={styles.heroEyebrow}>VERIFIED PROVIDER</Text>
+              </View>
+              <Text style={[styles.heroTitle, isCompact && styles.heroTitleCompact]} numberOfLines={2}>{provider.display_name}</Text>
+              <Text style={styles.heroMeta}>Manage routes, fares, passengers and driver settlements.</Text>
+            </View>
+
+            <View style={styles.heroMetaRow}>
+              <View style={styles.metaPill}>
+                <Ionicons name="bus" size={14} color={colors.white} />
+                <Text style={styles.metaPillText}>{provider.vehicles?.length ?? 0} vehicles</Text>
+              </View>
+              <View style={styles.metaPill}>
+                <Ionicons name="people" size={14} color={colors.white} />
+                <Text style={styles.metaPillText}>{paidBookings.length} paid passengers</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity style={styles.heroPrimaryAction} onPress={openCreateTrip} activeOpacity={0.88}>
+              <View style={styles.heroActionIcon}>
+                <Ionicons name="add" size={19} color={colors.primary} />
+              </View>
+              <View style={styles.heroActionCopy}>
+                <Text style={styles.heroPrimaryActionText}>Publish a new trip</Text>
+                <Text style={styles.heroPrimaryActionSubtext}>Add a route, time, vehicle and seats</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.white} />
+            </TouchableOpacity>
+          </LinearGradient>
+        </ImageBackground>
+
+        <SectionHeader title="Performance Snapshot" caption="Live totals" color={dashboardText} muted={dashboardMuted} padding={horizontalPadding} />
+        <View style={[styles.statsGrid, { paddingHorizontal: gridPadding, gap: gridGap }]}>
+          <MetricCard width={metricCardWidth} icon="calendar-clear" label="Upcoming Trips" value={upcomingTrips.length} image={PROVIDER_IMAGES.trips} color="#0EA5E9" />
+          <MetricCard width={metricCardWidth} icon="people" label="Paid Passengers" value={paidBookings.length} image={PROVIDER_IMAGES.passengers} color="#22C55E" />
+          <MetricCard width={metricCardWidth} icon="checkmark-done" label="Boarded" value={boardedCount} image={PROVIDER_IMAGES.boarded} color="#10B981" />
+          <MetricCard width={metricCardWidth} icon="wallet" label="Received" value={formatTransportNgwee(settledAmount)} image={PROVIDER_IMAGES.settlements} color="#14B8A6" />
         </View>
 
-        <TouchableOpacity
-          style={styles.scannerAction}
-          activeOpacity={0.9}
-          onPress={() => navigation.navigate('TransportTicketScanner')}
-        >
-          <LinearGradient colors={['#0F2A24', '#1A3C34', '#2D5A4E']} style={styles.scannerGradient}>
-            <View style={styles.scannerIcon}>
-              <Ionicons name="scan" size={25} color={colors.primary} />
-            </View>
-            <View style={styles.scannerCopy}>
-              <View style={styles.liveCheckRow}>
-                <View style={styles.liveDot} />
-                <Text style={styles.scannerEyebrow}>LIVE PAYMENT CHECK</Text>
-              </View>
-              <Text style={styles.scannerTitle}>Scan passenger ticket</Text>
-              <Text style={styles.scannerBody}>Verify payment and check in a student at boarding.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={22} color="#A7F3D0" />
-          </LinearGradient>
-        </TouchableOpacity>
+        <SectionHeader title="Primary Actions" caption="Provider tools" color={dashboardText} muted={dashboardMuted} padding={horizontalPadding} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.actionRail, { paddingHorizontal: horizontalPadding }]}>
+          <ActionCard width={actionCardWidth} icon="scan" title="Scan Ticket" subtitle="Verify payment and check in a passenger" image={PROVIDER_IMAGES.bus} onPress={() => navigation.navigate('TransportTicketScanner')} />
+          <ActionCard width={actionCardWidth} icon="pricetags" title="Set Fares" subtitle="Price every route students can book" image={PROVIDER_IMAGES.fares} onPress={() => navigation.navigate('TransportFareList')} />
+          <ActionCard width={actionCardWidth} icon="image" title="Upload Flyer" subtitle="Promote routes on the student advert page" image={PROVIDER_IMAGES.settlements} onPress={() => navigation.navigate('TransportFareFlyer')} />
+        </ScrollView>
 
-        <View style={[styles.payoutCard, { backgroundColor: theme.card, borderColor: hasPayoutAccount ? '#86EFAC' : '#FCD34D' }]}>
-          <Text style={[styles.payoutTitle, { color: theme.text }]}>Wallet settlement</Text>
-          <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>Received: {formatTransportNgwee(payouts.filter(p => p.status === 'settled').reduce((sum, p) => sum + p.amount_ngwee, 0))}</Text>
-          <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>Awaiting transfer: {formatTransportNgwee(payouts.filter(p => ['pending', 'processing', 'failed'].includes(p.status)).reduce((sum, p) => sum + p.amount_ngwee, 0))}</Text>
+        <SectionHeader title="Driver Wallet" caption="Direct settlement" color={dashboardText} muted={dashboardMuted} padding={horizontalPadding} />
+        <View style={[styles.payoutCard, { backgroundColor: dashboardSurface, borderColor: hasPayoutAccount ? 'rgba(52,211,153,0.45)' : 'rgba(251,191,36,0.55)', marginHorizontal: gridPadding }]}>
+          <View style={styles.walletSummaryRow}>
+            <View>
+              <Text style={[styles.payoutBody, { color: dashboardMuted }]}>Received</Text>
+              <Text style={styles.walletAmount}>{formatTransportNgwee(settledAmount)}</Text>
+            </View>
+            <View style={styles.walletDivider} />
+            <View>
+              <Text style={[styles.payoutBody, { color: dashboardMuted }]}>Awaiting transfer</Text>
+              <Text style={styles.walletPending}>{formatTransportNgwee(awaitingAmount)}</Text>
+            </View>
+          </View>
           {payouts.filter(p => p.status === 'failed').map(p => (
-            <Text key={p.id} selectable style={[styles.payoutBody, { color: theme.textSecondary }]}>{p.reference}: {p.failure_reason || 'Transfer requires support.'}</Text>
+            <Text key={p.id} selectable style={[styles.payoutBody, { color: '#FCA5A5' }]}>{p.reference}: {p.failure_reason || 'Transfer requires support.'}</Text>
           ))}
           <TouchableOpacity disabled={checkingSettlement} onPress={async () => {
             setCheckingSettlement(true);
@@ -333,15 +391,15 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             } catch (error: any) { Alert.alert('Could not check settlement', error?.message ?? 'Please try again.'); }
             finally { setCheckingSettlement(false); }
           }} style={{ paddingVertical: spacing.md }}>
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>{checkingSettlement ? 'Checking...' : 'Check pending transfers'}</Text>
+            <Text style={{ color: '#6EE7B7', fontWeight: '700' }}>{checkingSettlement ? 'Checking...' : 'Check pending transfers'}</Text>
           </TouchableOpacity>
           <View style={styles.payoutHeading}>
             <View style={[styles.payoutIcon, { backgroundColor: hasPayoutAccount ? '#DCFCE7' : '#FEF3C7' }]}>
               <Ionicons name={hasPayoutAccount ? 'wallet' : 'warning-outline'} size={21} color={hasPayoutAccount ? '#15803D' : '#B45309'} />
             </View>
             <View style={styles.payoutCopy}>
-              <Text style={[styles.payoutTitle, { color: theme.text }]}>{hasPayoutAccount ? 'Direct driver payments' : 'Set up driver payments'}</Text>
-              <Text style={[styles.payoutBody, { color: theme.textSecondary }]}>
+              <Text style={[styles.payoutTitle, { color: dashboardText }]}>{hasPayoutAccount ? 'Direct driver payments' : 'Set up driver payments'}</Text>
+              <Text style={[styles.payoutBody, { color: dashboardMuted }]}>
                 {hasPayoutAccount
                   ? `The full transport fare goes to ${provider.payout_name} on ${provider.payout_operator?.toUpperCase()} ${provider.payment_phone}. UniHouse takes no transport share.`
                   : 'Verify a mobile money account. Students cannot pay for your trips until this is complete.'}
@@ -349,7 +407,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
             </View>
           </View>
           {!hasPayoutAccount ? (
-            <>
+            <View style={[styles.payoutSetup, { backgroundColor: theme.card }]}>
               <TransportField
                 label="Driver mobile money number"
                 value={payoutPhone}
@@ -363,7 +421,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
                     key={operator}
                     style={[
                       styles.operatorChip,
-                      { borderColor: payoutOperator === operator ? colors.primary : theme.border },
+                      { borderColor: payoutOperator === operator ? colors.primary : 'rgba(148,163,184,0.28)' },
                       payoutOperator === operator && styles.operatorChipActive,
                     ]}
                     onPress={() => setPayoutOperator(operator)}
@@ -380,68 +438,22 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
                   </>
                 )}
               </TouchableOpacity>
-            </>
+            </View>
           ) : null}
         </View>
 
-        <View style={styles.toolsSection}>
-          <View style={styles.toolsHeading}>
-            <View>
-              <Text style={[styles.toolsEyebrow, { color: colors.success }]}>RUN YOUR SERVICE</Text>
-              <Text style={[styles.toolsTitle, { color: theme.text }]}>Provider tools</Text>
-            </View>
-            <Text style={[styles.toolsHint, { color: theme.textSecondary }]}>Prices appear to students</Text>
-          </View>
-          <View style={styles.toolsGrid}>
-            <ProviderTool
-              icon="calendar-outline"
-              label="Publish trip"
-              caption="Add a schedule"
-              tint="#E0F2FE"
-              iconColor="#0369A1"
-              background={theme.card}
-              borderColor={theme.border}
-              textColor={theme.text}
-              subTextColor={theme.textSecondary}
-              onPress={openCreateTrip}
-            />
-            <ProviderTool
-              icon="pricetags-outline"
-              label="Set fares"
-              caption="Price each route"
-              tint="#DCFCE7"
-              iconColor="#15803D"
-              background={theme.card}
-              borderColor={theme.border}
-              textColor={theme.text}
-              subTextColor={theme.textSecondary}
-              onPress={() => navigation.navigate('TransportFareList')}
-            />
-            <ProviderTool
-              icon="image-outline"
-              label="Upload flyer"
-              caption="Promote your fares"
-              tint="#FEF3C7"
-              iconColor="#B45309"
-              background={theme.card}
-              borderColor={theme.border}
-              textColor={theme.text}
-              subTextColor={theme.textSecondary}
-              onPress={() => navigation.navigate('TransportFareFlyer')}
-            />
-          </View>
-        </View>
-
-        <View style={[styles.tabs, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <SectionHeader title="Service Operations" caption="Trips & boarding" color={dashboardText} muted={dashboardMuted} padding={horizontalPadding} />
+        <View style={[styles.tabs, { backgroundColor: dashboardSurface, borderColor: 'rgba(148,163,184,0.16)', marginHorizontal: gridPadding }]}>
           {(['schedules', 'manifest'] as ProviderTab[]).map((value) => (
             <TouchableOpacity key={value} style={[styles.tab, tab === value && styles.tabActive]} onPress={() => setTab(value)}>
-              <Text style={[styles.tabText, { color: tab === value ? colors.white : theme.textSecondary }]}>
+              <Text style={[styles.tabText, { color: tab === value ? colors.white : dashboardMuted }]}>
                 {value === 'schedules' ? 'Bus schedules' : `Passenger list (${paidBookings.length})`}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
+        <View style={[styles.operationsContent, { paddingHorizontal: gridPadding }]}>
         {tab === 'schedules' ? (
           trips.length ? trips.map((trip) => (
             <View key={trip.id}>
@@ -452,7 +464,7 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
                 </TouchableOpacity>
               )}
             </View>
-          )) : <TransportEmpty icon="map-outline" title="No bus schedules" body="Publish a route, travel date, departure and arrival time for students to discover." />
+          )) : <DarkEmpty icon="map-outline" title="No bus schedules" body="Publish a route, travel date, departure and arrival time for students to discover." />
         ) : (
           manifestTrips.length
             ? manifestTrips.map(({ trip, bookings: tripBookings }) => {
@@ -501,59 +513,68 @@ export const TransportProviderDashboardScreen = ({ navigation }: any) => {
                   </View>
                 );
               })
-            : <TransportEmpty icon="people-outline" title="No paid passengers" body="Paid students appear here automatically with their ticket and seat number." />
+            : <DarkEmpty icon="people-outline" title="No paid passengers" body="Paid students appear here automatically with their ticket and seat number." />
         )}
+        </View>
       </ScrollView>
-      <AssistantFloatingButton onPress={() => navigation.navigate('UniHouseAssistant')} />
+      <AssistantFloatingButton bottom={assistantBottom} onPress={() => navigation.navigate('UniHouseAssistant')} />
     </SafeAreaView>
   );
 };
 
-const Stat = ({ icon, label, value, tint, iconColor }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: number; tint: string; iconColor: string }) => {
-  const { theme } = useTheme();
-  return (
-    <View style={[styles.stat, { backgroundColor: theme.card, borderColor: theme.border }]}>
-      <View style={[styles.statIcon, { backgroundColor: tint }]}><Ionicons name={icon} size={17} color={iconColor} /></View>
-      <Text style={[styles.statValue, { color: theme.text }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{label}</Text>
-    </View>
-  );
-};
+const SectionHeader = ({ title, caption, color, muted, padding }: { title: string; caption: string; color: string; muted: string; padding: number }) => (
+  <View style={[styles.sectionHeaderRow, { paddingHorizontal: padding }]}>
+    <Text style={[styles.sectionTitle, { color }]}>{title}</Text>
+    <Text style={[styles.sectionCaption, { color: muted }]}>{caption}</Text>
+  </View>
+);
 
-const ProviderTool = ({
-  icon,
-  label,
-  caption,
-  tint,
-  iconColor,
-  background,
-  borderColor,
-  textColor,
-  subTextColor,
-  onPress,
-}: {
+const MetricCard = ({ width, icon, label, value, image, color }: {
+  width: number;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
-  caption: string;
-  tint: string;
-  iconColor: string;
-  background: string;
-  borderColor: string;
-  textColor: string;
-  subTextColor: string;
+  value: string | number;
+  image: any;
+  color: string;
+}) => (
+  <View style={[styles.statCard, { width }]}>
+    <ImageBackground source={image} style={styles.statImage} imageStyle={styles.statImageRadius}>
+      <LinearGradient colors={['rgba(3,28,23,0.18)', 'rgba(3,28,23,0.93)']} style={styles.statGradient}>
+        <View style={[styles.statIcon, { backgroundColor: color }]}>
+          <Ionicons name={icon} size={18} color={colors.white} />
+        </View>
+        <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text style={styles.statLabel}>{label}</Text>
+      </LinearGradient>
+    </ImageBackground>
+  </View>
+);
+
+const ActionCard = ({ width, icon, title, subtitle, image, onPress }: {
+  width: number;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  title: string;
+  subtitle: string;
+  image: any;
   onPress: () => void;
 }) => (
-  <TouchableOpacity
-    style={[styles.toolCard, { backgroundColor: background, borderColor }]}
-    onPress={onPress}
-    activeOpacity={0.82}
-  >
-    <View style={[styles.toolIcon, { backgroundColor: tint }]}>
-      <Ionicons name={icon} size={21} color={iconColor} />
-    </View>
-    <Text style={[styles.toolLabel, { color: textColor }]} numberOfLines={1}>{label}</Text>
-    <Text style={[styles.toolCaption, { color: subTextColor }]} numberOfLines={2}>{caption}</Text>
+  <TouchableOpacity style={[styles.actionCard, { width }]} onPress={onPress} activeOpacity={0.9}>
+    <ImageBackground source={image} style={styles.actionImage} imageStyle={styles.actionImageRadius}>
+      <LinearGradient colors={['rgba(3,28,23,0.24)', 'rgba(3,28,23,0.95)']} style={styles.actionGradient}>
+        <View style={styles.actionIcon}><Ionicons name={icon} size={22} color={colors.white} /></View>
+        <Text style={styles.actionTitle}>{title}</Text>
+        <Text style={styles.actionSubtitle}>{subtitle}</Text>
+      </LinearGradient>
+    </ImageBackground>
   </TouchableOpacity>
+);
+
+const DarkEmpty = ({ icon, title, body }: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; body: string }) => (
+  <View style={styles.darkEmpty}>
+    <View style={styles.darkEmptyIcon}><Ionicons name={icon} size={28} color="#6EE7B7" /></View>
+    <Text style={styles.darkEmptyTitle}>{title}</Text>
+    <Text style={styles.darkEmptyBody}>{body}</Text>
+  </View>
 );
 
 const ManifestRow = ({ booking, confirming, onConfirm }: { booking: TransportBooking; confirming: boolean; onConfirm: (booking: TransportBooking) => void }) => {
@@ -597,33 +618,56 @@ const ManifestRow = ({ booking, confirming, onConfirm }: { booking: TransportBoo
 const styles = StyleSheet.create({
   container: { flex: 1 },
   loader: { marginTop: spacing['3xl'] },
-  content: { padding: spacing.lg, paddingBottom: 120 },
+  content: { paddingTop: spacing.sm, paddingBottom: 120 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  hero: { minHeight: 198, overflow: 'hidden', borderRadius: borderRadius['2xl'], padding: spacing.lg, justifyContent: 'center', borderCurve: 'continuous', boxShadow: '0 16px 36px rgba(15,42,36,0.18)' },
-  heroBusArtwork: { position: 'absolute', right: -36, top: 0, width: 286, height: 198, opacity: 0.92 },
-  heroShade: { ...StyleSheet.absoluteFillObject },
-  heroCopy: { width: '59%', zIndex: 2 },
+  hero: { marginTop: spacing.sm, overflow: 'hidden', boxShadow: '0 16px 36px rgba(1,18,14,0.28)' },
+  heroImage: { resizeMode: 'cover' },
+  heroOverlay: { minHeight: 320, paddingTop: spacing.md, paddingBottom: spacing.lg },
+  heroHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brandLogo: { width: 42, height: 42, borderRadius: 12 },
+  brandName: { color: colors.white, fontSize: typography.lg, fontWeight: typography.bold, letterSpacing: 0.4 },
+  brandTagline: { color: 'rgba(255,255,255,0.76)', fontSize: 10, marginTop: 1 },
+  heroCircleButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
+  heroTitleBlock: { marginTop: spacing.lg },
   verifiedProviderLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   heroEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
-  heroTitle: { color: colors.white, fontSize: 23, lineHeight: 27, fontWeight: typography.bold, marginTop: spacing.xs },
-  heroMeta: { color: 'rgba(255,255,255,0.76)', fontSize: 10, lineHeight: 15, marginTop: 5 },
-  heroPrimaryAction: { alignSelf: 'flex-start', minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: borderRadius.full, backgroundColor: colors.white },
-  heroPrimaryActionText: { color: colors.primary, fontSize: typography.xs, fontWeight: typography.bold },
-  stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  scannerAction: { borderRadius: borderRadius.xl, overflow: 'hidden', marginTop: spacing.md, boxShadow: '0 14px 32px rgba(15,42,36,0.2)' },
-  scannerGradient: { minHeight: 104, flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
-  scannerIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D1FAE5' },
-  scannerCopy: { flex: 1 },
-  liveCheckRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#34D399' },
-  scannerEyebrow: { color: '#A7F3D0', fontSize: 9, fontWeight: typography.bold, letterSpacing: 0.8 },
-  scannerTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: 4 },
-  scannerBody: { color: '#D1FAE5', fontSize: typography.xs, lineHeight: 17, marginTop: 3 },
-  stat: { flex: 1, minHeight: 116, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.sm, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
-  statIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
-  statValue: { fontSize: typography.xl, fontWeight: typography.bold, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: 10, textAlign: 'center', marginTop: 2 },
-  payoutCard: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, marginTop: spacing.md, borderCurve: 'continuous' },
+  heroTitle: { color: colors.white, fontSize: typography['2xl'], lineHeight: 30, fontWeight: typography.bold, marginTop: spacing.xs },
+  heroTitleCompact: { fontSize: typography.xl, lineHeight: 26 },
+  heroMeta: { color: 'rgba(255,255,255,0.82)', fontSize: typography.xs, lineHeight: 17, marginTop: 5 },
+  heroMetaRow: { marginTop: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  metaPill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.23)' },
+  metaPillText: { color: colors.white, fontSize: typography.xs, fontWeight: typography.semibold },
+  heroPrimaryAction: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, paddingHorizontal: spacing.sm, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  heroActionIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  heroActionCopy: { flex: 1 },
+  heroPrimaryActionText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
+  heroPrimaryActionSubtext: { color: 'rgba(255,255,255,0.74)', fontSize: 10, marginTop: 2 },
+  sectionHeaderRow: { marginTop: spacing.lg, marginBottom: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionTitle: { fontSize: typography.lg, fontWeight: typography.bold },
+  sectionCaption: { fontSize: typography.xs, fontWeight: typography.medium, textTransform: 'uppercase', letterSpacing: 0.8 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  statCard: { minHeight: 148, borderRadius: 20, overflow: 'hidden' },
+  statImage: { flex: 1, minHeight: 148 },
+  statImageRadius: { borderRadius: 20 },
+  statGradient: { minHeight: 148, borderRadius: 20, paddingHorizontal: spacing.md, paddingVertical: spacing.md, justifyContent: 'space-between' },
+  statIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  statValue: { color: colors.white, fontSize: typography['2xl'], fontWeight: typography.bold, fontVariant: ['tabular-nums'], marginTop: spacing.md },
+  statLabel: { color: 'rgba(255,255,255,0.9)', fontSize: typography.xs, fontWeight: typography.medium, marginTop: spacing.xs },
+  actionRail: { gap: spacing.md },
+  actionCard: { minHeight: 164, borderRadius: 22, overflow: 'hidden' },
+  actionImage: { flex: 1, minHeight: 164 },
+  actionImageRadius: { borderRadius: 22 },
+  actionGradient: { minHeight: 164, borderRadius: 22, padding: spacing.lg, justifyContent: 'space-between' },
+  actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  actionTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: spacing.lg },
+  actionSubtitle: { color: 'rgba(255,255,255,0.86)', fontSize: typography.sm, marginTop: spacing.xs },
+  payoutCard: { borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.md, borderCurve: 'continuous' },
+  walletSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.md, marginBottom: spacing.md, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.16)' },
+  walletDivider: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(148,163,184,0.16)' },
+  walletAmount: { color: colors.white, fontSize: typography.xl, fontWeight: typography.bold, marginTop: 2 },
+  walletPending: { color: '#FCD34D', fontSize: typography.lg, fontWeight: typography.bold, marginTop: 2 },
+  payoutSetup: { marginTop: spacing.md, padding: spacing.md, borderRadius: borderRadius.lg },
   payoutHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   payoutIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   payoutCopy: { flex: 1 },
@@ -635,17 +679,12 @@ const styles = StyleSheet.create({
   operatorText: { fontSize: typography.xs, fontWeight: typography.bold },
   verifyPayoutBtn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: borderRadius.lg, backgroundColor: colors.primary },
   verifyPayoutText: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
-  toolsSection: { marginTop: spacing.xl },
-  toolsHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: spacing.md },
-  toolsEyebrow: { fontSize: 9, fontWeight: typography.bold, letterSpacing: 1 },
-  toolsTitle: { fontSize: typography.xl, fontWeight: typography.bold, marginTop: 2 },
-  toolsHint: { maxWidth: 110, fontSize: 10, textAlign: 'right' },
-  toolsGrid: { flexDirection: 'row', gap: spacing.sm },
-  toolCard: { flex: 1, minHeight: 126, borderWidth: 1, borderRadius: borderRadius.xl, padding: spacing.sm, borderCurve: 'continuous', boxShadow: '0 7px 20px rgba(15,42,36,0.06)' },
-  toolIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  toolLabel: { fontSize: 12, fontWeight: typography.bold },
-  toolCaption: { fontSize: 9, lineHeight: 13, marginTop: 3 },
   tabs: { flexDirection: 'row', borderWidth: 1, borderRadius: borderRadius.lg, padding: 4, marginVertical: spacing.lg },
+  operationsContent: { paddingBottom: spacing.sm },
+  darkEmpty: { minHeight: 190, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, borderRadius: borderRadius.xl, backgroundColor: '#0D2822', borderWidth: 1, borderColor: 'rgba(148,163,184,0.16)' },
+  darkEmptyIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16,185,129,0.16)' },
+  darkEmptyTitle: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold, marginTop: spacing.md },
+  darkEmptyBody: { color: '#A9BDB6', fontSize: typography.sm, lineHeight: 20, textAlign: 'center', marginTop: spacing.xs },
   tab: { flex: 1, minHeight: 40, justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: 13, alignItems: 'center' },
   tabActive: { backgroundColor: colors.primary, boxShadow: '0 4px 10px rgba(26,60,52,0.16)' },
   tabText: { fontSize: typography.sm, fontWeight: typography.semibold },

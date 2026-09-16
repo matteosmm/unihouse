@@ -448,7 +448,7 @@ export const HomeScreen = ({ navigation }: any) => {
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Homes for you</Text>
             </View>
             <TouchableOpacity onPress={() => navigation.navigate('Listings')}>
-              <Text style={styles.viewAll}>View All</Text>
+              <Text style={[styles.viewAll, { color: theme.linkColor }]}>View All</Text>
             </TouchableOpacity>
           </View>
           

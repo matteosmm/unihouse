@@ -341,7 +341,7 @@ export const PaymentScreen = ({ route, navigation }: any) => {
           <View style={[styles.divider, { backgroundColor: theme.divider }]} />
           <View style={styles.priceRow}>
             <Text style={[styles.priceLabel, { color: theme.text }]}>Reservation Fee:</Text>
-            <Text style={styles.priceValue}>K{reservationFee}</Text>
+          <Text style={[styles.priceValue, { color: theme.linkColor }]}>K{reservationFee}</Text>
           </View>
           <Text style={[styles.noteText, { color: theme.textSecondary }]}>
             This fee secures your booking. Pay within 3 days or your reservation will be cancelled.
@@ -353,7 +353,7 @@ export const PaymentScreen = ({ route, navigation }: any) => {
           <Ionicons name="call" size={20} color={colors.primary} />
           <View style={styles.supportText}>
             <Text style={[styles.supportLabel, { color: theme.textSecondary }]}>Need help?</Text>
-            <Text style={styles.supportPhone}>{paymentPhone || SUPPORT_PHONE_FALLBACK}</Text>
+          <Text style={[styles.supportPhone, { color: theme.linkColor }]}>{paymentPhone || SUPPORT_PHONE_FALLBACK}</Text>
           </View>
         </View>
 
@@ -484,7 +484,7 @@ export const PaymentScreen = ({ route, navigation }: any) => {
               ) : (
                 <>
                   <Ionicons name="checkmark-done" size={20} color={colors.primary} />
-                  <Text style={styles.verifyButtonText}>Verify Payment</Text>
+                  <Text style={[styles.verifyButtonText, { color: theme.linkColor }]}>Verify Payment</Text>
                 </>
               )}
             </TouchableOpacity>

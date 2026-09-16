@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   Alert,
   Switch,
-  Image,
   TextInput,
   Modal,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -20,6 +20,8 @@ import { colors, typography, spacing } from '../theme';
 import { AdBanner } from '../components/AdBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarClearance } from '../hooks/useTabBarClearance';
+import { navigateToAvailableRoute } from '../utils/stackNavigation';
+import { RemoteImage } from '../components/RemoteImage';
 
 export const ProfileScreen = ({ navigation }: any) => {
   const tabBarClearance = useTabBarClearance();
@@ -29,6 +31,10 @@ export const ProfileScreen = ({ navigation }: any) => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  const openRoute = (routeName: string, params?: Record<string, unknown>) => {
+    navigateToAvailableRoute(navigation, routeName, params);
+  };
   
   const avatarInitial =
     user?.full_name?.charAt(0)?.toUpperCase() ||
@@ -98,7 +104,9 @@ export const ProfileScreen = ({ navigation }: any) => {
   const MenuItem = ({ icon, title, onPress, color }: any) => (
     <TouchableOpacity style={[styles.menuItem, { backgroundColor: theme.card, borderBottomColor: theme.border }]} onPress={onPress}>
       <View style={styles.menuItemLeft}>
-        <Ionicons name={icon} size={24} color={color || theme.text} />
+        <View style={[styles.menuIcon, { backgroundColor: color ? `${color}18` : theme.highlightColor }]}>
+          <Ionicons name={icon} size={20} color={color || theme.linkColor} />
+        </View>
         <Text style={[styles.menuItemText, { color: color || theme.text }]}>{title}</Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
@@ -108,7 +116,9 @@ export const ProfileScreen = ({ navigation }: any) => {
   const ToggleMenuItem = ({ icon, title, value, onToggle }: any) => (
     <View style={[styles.menuItem, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
       <View style={styles.menuItemLeft}>
-        <Ionicons name={icon} size={24} color={theme.text} />
+        <View style={[styles.menuIcon, { backgroundColor: theme.highlightColor }]}>
+          <Ionicons name={icon} size={20} color={theme.linkColor} />
+        </View>
         <Text style={[styles.menuItemText, { color: theme.text }]}>{title}</Text>
       </View>
       <Switch
@@ -135,82 +145,128 @@ export const ProfileScreen = ({ navigation }: any) => {
     <View style={[styles.container, { backgroundColor: theme.background }]}> 
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <TouchableOpacity 
-          style={[styles.headerButton, { backgroundColor: theme.card }]} 
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="chevron-back" size={22} color={theme.text} />
-        </TouchableOpacity>
-        
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Profile</Text>
-        
-        <View style={{ width: 40 }} />
-      </View>
-
       <ScrollView 
         style={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: tabBarClearance }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: tabBarClearance }}
       >
-        {/* Profile Card */}
-        <View style={[styles.profileCard, { backgroundColor: theme.card }]}>
-          {/* Avatar Section */}
-          <View style={styles.avatarSection}>
-            <View style={styles.avatarContainer}>
-              <View style={[styles.avatarRing, { backgroundColor: theme.background }]}>
-                {user?.avatar_url ? (
-                  <Image source={{ uri: user.avatar_url }} style={styles.avatarImage} />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarInitial}>{avatarInitial}</Text>
-                  </View>
-                )}
+        <View style={styles.heroCard}>
+          <LinearGradient colors={['#0F766E', '#164E45']} style={StyleSheet.absoluteFillObject} />
+          {user?.avatar_url ? (
+            <RemoteImage
+              uri={user.avatar_url}
+              bucket="avatars"
+              style={styles.heroPhoto}
+              resizeMode="cover"
+              fallbackIcon="person"
+            />
+          ) : null}
+          <LinearGradient
+            colors={['rgba(4,47,46,0.15)', 'rgba(4,47,46,0.36)', 'rgba(2,20,18,0.94)']}
+            locations={[0, 0.5, 1]}
+            style={StyleSheet.absoluteFillObject}
+          />
+
+          <View style={styles.heroTopRow}>
+            <TouchableOpacity style={styles.heroCircleButton} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+              <Ionicons name="chevron-back" size={22} color={colors.white} />
+            </TouchableOpacity>
+            <View style={styles.heroBrand}>
+              <Ionicons name="home" size={22} color={colors.white} />
+              <View>
+                <Text style={styles.heroBrandName}>UNIHOUSE</Text>
+                <Text style={styles.heroBrandTagline}>Find · Book · Belong</Text>
               </View>
-              <TouchableOpacity 
-                style={[styles.editAvatarButton, { backgroundColor: theme.card }]}
-                onPress={() => navigation.navigate('EditProfile')}
-              >
-                <Ionicons name="pencil" size={16} color={colors.primary} />
-              </TouchableOpacity>
             </View>
+            <TouchableOpacity style={styles.heroCircleButton} onPress={() => navigation.navigate('EditProfile')} accessibilityLabel="Edit profile">
+              <Ionicons name="pencil" size={18} color={colors.white} />
+            </TouchableOpacity>
           </View>
 
-          {/* Name & Role */}
-          <Text style={[styles.userName, { color: theme.text }]}>
-            {user?.full_name || 'Your Name'}
-          </Text>
-          {roleBadge && (
-            <View style={[styles.roleBadge, { backgroundColor: roleBadge.color + '20' }]}>
-              <Text style={[styles.roleBadgeText, { color: roleBadge.color }]}>{roleBadge.label}</Text>
+          {roleBadge ? (
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="shield-checkmark" size={14} color={colors.white} />
+              <Text style={styles.verifiedBadgeText}>Verified {roleBadge.label}</Text>
             </View>
-          )}
+          ) : null}
 
-          {/* University */}
-          {user?.university && (
-            <View style={styles.universityRow}>
-              <Ionicons name="school-outline" size={16} color={theme.textSecondary} />
-              <Text style={[styles.universityText, { color: theme.textSecondary }]}>
-                {user.university}
+          {!user?.avatar_url ? (
+            <View style={styles.heroInitialWrap}>
+              <Text style={styles.heroInitial}>{avatarInitial}</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.heroBottomRow}>
+            <View style={styles.heroIdentity}>
+              <Text style={styles.heroName} numberOfLines={1}>{user?.full_name || 'Your Name'}</Text>
+              <Text style={styles.heroMeta} numberOfLines={1}>
+                {user?.university || 'University not added'} · {roleBadge?.label || 'UniHouse member'}
               </Text>
             </View>
-          )}
+            <TouchableOpacity style={styles.heroActionButton} onPress={() => navigation.navigate('EditProfile')} accessibilityLabel="Edit profile details">
+              <Ionicons name="person-outline" size={19} color={colors.primaryDark} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.heroActionButton} onPress={toggleTheme} accessibilityLabel="Toggle dark mode">
+              <Ionicons name={isDarkMode ? 'sunny-outline' : 'moon-outline'} size={19} color={colors.primaryDark} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
-          {/* Quick Stats */}
-          <View style={[styles.statsRow, { borderTopColor: theme.border }]}>
-            <View style={styles.statItem}>
-              <Ionicons name="star" size={18} color={colors.warning} />
-              <Text style={[styles.statValue, { color: theme.text }]}>{averageRating.toFixed(1)}</Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{totalRatings} Reviews</Text>
+        <View style={[styles.statsCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={styles.statItem}>
+            <View style={[styles.statIcon, { backgroundColor: theme.highlightColor }]}><Ionicons name="star" size={18} color={colors.warning} /></View>
+            <Text style={[styles.statValue, { color: theme.text }]}>{averageRating.toFixed(1)}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Rating</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.statItem}>
+            <View style={[styles.statIcon, { backgroundColor: theme.highlightColor }]}><Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.linkColor} /></View>
+            <Text style={[styles.statValue, { color: theme.text }]}>{totalRatings}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Reviews</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.statItem}>
+            <View style={[styles.statIcon, { backgroundColor: theme.highlightColor }]}><Ionicons name="calendar-outline" size={18} color={theme.linkColor} /></View>
+            <Text style={[styles.statValue, { color: theme.text }]}>{new Date(user?.created_at || new Date()).getFullYear()}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Joined</Text>
+          </View>
+        </View>
+
+        <View style={[styles.aboutCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={styles.aboutHeading}>
+            <View style={[styles.aboutIcon, { backgroundColor: theme.highlightColor }]}>
+              <Ionicons name="person-outline" size={19} color={theme.linkColor} />
             </View>
-            <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
-            <View style={styles.statItem}>
-              <Ionicons name="calendar" size={18} color={colors.primary} />
-              <Text style={[styles.statValue, { color: theme.text }]}>
-                {new Date(user?.created_at || new Date()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Joined</Text>
+            <View style={styles.aboutHeadingCopy}>
+              <Text style={[styles.aboutTitle, { color: theme.text }]}>About</Text>
+              <Text style={[styles.aboutSubtitle, { color: theme.textSecondary }]}>Your UniHouse identity and contact details</Text>
+            </View>
+            <TouchableOpacity onPress={() => navigation.navigate('EditProfile')} accessibilityLabel="Edit profile information">
+              <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.detailsGrid}>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="school-outline" size={18} color={theme.linkColor} />
+              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>University</Text>
+              <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>{user?.university || 'Not added'}</Text>
+            </View>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={theme.linkColor} />
+              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Account</Text>
+              <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>{roleBadge?.label || 'Member'}</Text>
+            </View>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="mail-outline" size={18} color={theme.linkColor} />
+              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Email</Text>
+              <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>{user?.email || 'Not added'}</Text>
+            </View>
+            <View style={[styles.detailTile, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Ionicons name="call-outline" size={18} color={theme.linkColor} />
+              <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Phone</Text>
+              <Text style={[styles.detailValue, { color: theme.text }]} numberOfLines={1}>{user?.phone || 'Not added'}</Text>
             </View>
           </View>
         </View>
@@ -246,11 +302,20 @@ export const ProfileScreen = ({ navigation }: any) => {
               title="Change Password"
               onPress={() => navigation.navigate('ChangePassword')}
             />
-            <MenuItem
-              icon="notifications-outline"
-              title="Notifications"
-              onPress={() => navigation.navigate('Notifications')}
-            />
+            {user?.role !== 'minister' && (
+              <MenuItem
+                icon="notifications-outline"
+                title="Notifications"
+                onPress={() => openRoute('Notifications')}
+              />
+            )}
+            {(user?.role === 'student' || user?.role === 'admin' || user?.role === 'minister') && (
+              <MenuItem
+                icon="document-text-outline"
+                title={user?.role === 'minister' ? 'CBU Receipts & PDFs' : 'Receipts & PDFs'}
+                onPress={() => openRoute('StaffReceipts')}
+              />
+            )}
           </View>
         </View>
 
@@ -308,9 +373,9 @@ export const ProfileScreen = ({ navigation }: any) => {
               />
             ) : user?.role === 'minister' ? (
               <MenuItem
-                icon="chatbox-ellipses-outline"
-                title="Student Complaints"
-                onPress={() => navigation.navigate('ManageComplaints')}
+                icon="people-outline"
+                title="CBU BH Assistants"
+                onPress={() => openRoute('ManageAgents')}
               />
             ) : (
               <>
@@ -427,139 +492,152 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8F0EE',
   },
   adBannerContainer: {
-    marginHorizontal: spacing.lg,
     marginTop: spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  headerTitle: {
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
   },
   scrollContent: {
     flex: 1,
     paddingHorizontal: spacing.lg,
   },
-  profileCard: {
-    borderRadius: 24,
-    padding: spacing.xl,
-    alignItems: 'center',
-    marginTop: spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
-  },
-  avatarSection: {
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  avatarContainer: {
-    position: 'relative',
-  },
-  avatarRing: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 4,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  heroCard: {
+    minHeight: 390,
+    borderRadius: 30,
     overflow: 'hidden',
+    position: 'relative',
+    padding: spacing.md,
+    borderCurve: 'continuous',
+    boxShadow: '0 14px 32px rgba(15, 42, 36, 0.22)',
   },
-  avatarImage: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
+  heroPhoto: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+    backgroundColor: 'transparent',
   },
-  avatarPlaceholder: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: colors.primary,
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroCircleButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(3, 24, 22, 0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
   },
-  avatarInitial: {
-    fontSize: 42,
-    fontWeight: typography.bold,
-    color: colors.white,
-  },
-  editAvatarButton: {
-    position: 'absolute',
-    bottom: 4,
-    right: 4,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  userName: {
-    fontSize: typography['2xl'],
-    fontWeight: typography.bold,
-    marginBottom: spacing.xs,
-    textAlign: 'center',
-  },
-  roleBadge: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 12,
-    marginBottom: spacing.sm,
-  },
-  roleBadgeText: {
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-  },
-  universityRow: {
+  heroBrand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginBottom: spacing.lg,
   },
-  universityText: {
+  heroBrandName: {
+    color: colors.white,
     fontSize: typography.sm,
-    fontWeight: typography.medium,
+    fontWeight: typography.bold,
+    letterSpacing: 0.5,
   },
-  statsRow: {
+  heroBrandTagline: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 8,
+    marginTop: 1,
+  },
+  verifiedBadge: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
+    gap: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(5, 150, 105, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.24)',
+  },
+  verifiedBadgeText: {
+    color: colors.white,
+    fontSize: 10,
+    fontWeight: typography.bold,
+  },
+  heroInitialWrap: {
+    position: 'absolute',
+    top: '35%',
+    alignSelf: 'center',
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.42)',
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
+  },
+  heroInitial: {
+    color: colors.white,
+    fontSize: 44,
+    fontWeight: typography.bold,
+  },
+  heroBottomRow: {
+    marginTop: 'auto',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  heroIdentity: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroName: {
+    color: colors.white,
+    fontSize: typography['2xl'],
+    fontWeight: typography.bold,
+    letterSpacing: -0.4,
+  },
+  heroMeta: {
+    color: 'rgba(255,255,255,0.84)',
+    fontSize: typography.sm,
+    fontWeight: typography.medium,
+    marginTop: 3,
+  },
+  heroActionButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderCurve: 'continuous',
+    boxShadow: '0 8px 20px rgba(15,42,36,0.08)',
   },
   statItem: {
     flex: 1,
     alignItems: 'center',
     gap: 4,
   },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
   statValue: {
     fontSize: typography.lg,
     fontWeight: typography.bold,
+    fontVariant: ['tabular-nums'],
   },
   statLabel: {
     fontSize: typography.xs,
@@ -567,8 +645,63 @@ const styles = StyleSheet.create({
   },
   statDivider: {
     width: 1,
+    height: 52,
+  },
+  aboutCard: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderCurve: 'continuous',
+    boxShadow: '0 8px 20px rgba(15,42,36,0.07)',
+  },
+  aboutHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  aboutIcon: {
+    width: 40,
     height: 40,
-    marginHorizontal: spacing.md,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aboutHeadingCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  aboutTitle: {
+    fontSize: typography.base,
+    fontWeight: typography.bold,
+  },
+  aboutSubtitle: {
+    fontSize: typography.xs,
+    marginTop: 2,
+  },
+  detailsGrid: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  detailTile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minHeight: 94,
+    padding: spacing.sm,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderCurve: 'continuous',
+  },
+  detailLabel: {
+    fontSize: 10,
+    marginTop: spacing.xs,
+  },
+  detailValue: {
+    fontSize: typography.xs,
+    fontWeight: typography.semibold,
+    marginTop: 2,
   },
   section: {
     marginTop: spacing.lg,
@@ -597,11 +730,21 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderGray,
   },
   menuItemLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
+  menuIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   menuItemText: {
+    flexShrink: 1,
     fontSize: typography.base,
     fontWeight: typography.medium,
   },

@@ -94,7 +94,7 @@ export const MinisterWelcomeModal: React.FC<{ navigation?: any }> = ({ navigatio
           <Text style={[styles.title, { color: theme.text }]}>
             Special assistance from the Off-Campus Minister
           </Text>
-          <Text style={[styles.name, { color: colors.primary }]}>{minister.full_name}</Text>
+          <Text style={[styles.name, { color: theme.linkColor }]}>{minister.full_name}</Text>
           <Text style={[styles.body, { color: theme.textSecondary }]}>
             As a Copperbelt University student, you have direct support from the off-campus
             minister. Raise any accommodation issue as a complaint and it will be handled personally.

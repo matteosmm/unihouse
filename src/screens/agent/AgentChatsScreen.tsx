@@ -6,7 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +14,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getAgentChats } from '../../services/chatService';
 import { Chat } from '../../types';
-import { RemoteImage, firstImage } from '../../components/RemoteImage';
+import { RemoteImage } from '../../components/RemoteImage';
 import { colors, spacing, typography } from '../../theme';
 import { LoadingState } from '../../components/LoadingState';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
@@ -155,7 +154,7 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
 
   const renderChatItem = ({ item }: { item: Chat }) => {
     const buyer = item.buyer;
-    const listingTitle = item.marketplace_item?.title || 'Marketplace item';
+    const listingTitle = item.listing?.title || item.marketplace_item?.title || 'Conversation';
     const previewText = item.last_message || 'No messages yet';
     const unreadCount = unreadCounts[item.id] || 0;
     const msgStatus = lastMessageStatus[item.id];
@@ -199,9 +198,10 @@ export const AgentChatsScreen: React.FC<AgentChatsScreenProps> = ({ navigation }
       >
         <View style={styles.chatAvatar}>
           <RemoteImage
-            uri={firstImage(item.marketplace_item?.images, 'marketplace')}
+            uri={buyer?.avatar_url}
+            bucket="avatars"
             style={styles.avatarImage}
-            fallbackIcon="cube-outline"
+            fallbackIcon="person"
             showSpinner={false}
           />
         </View>

@@ -184,7 +184,7 @@ export const TransportTripCard = ({
         <View style={styles.tripFooterInfo}>
           <View style={styles.seatPill}>
             <Ionicons name="people-outline" size={14} color={colors.primary} />
-            <Text style={styles.seatPillText}>{trip.seats_available} seats left</Text>
+            <Text style={[styles.seatPillText, { color: theme.linkColor }]}>{trip.seats_available} seats left</Text>
           </View>
           <Text style={[styles.vehicle, { color: theme.textSecondary }]} numberOfLines={1}>
             {trip.vehicle ? `${trip.vehicle.make} ${trip.vehicle.model}` : trip.pickup_area}
@@ -192,7 +192,7 @@ export const TransportTripCard = ({
         </View>
         <View style={styles.priceBlock}>
           <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>per seat</Text>
-          <Text style={styles.price}>{formatTransportPrice(trip.price_per_seat)}</Text>
+          <Text style={[styles.price, { color: theme.linkColor }]}>{formatTransportPrice(trip.price_per_seat)}</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -204,7 +204,7 @@ export const TransportEmpty = ({ icon, title, body }: { icon: any; title: string
   return (
     <View style={styles.empty}>
       <View style={[styles.emptyIcon, { backgroundColor: theme.highlightColor }]}>
-        <Ionicons name={icon} size={34} color={colors.primary} />
+        <Ionicons name={icon} size={34} color={theme.linkColor} />
       </View>
       <Text style={[styles.emptyTitle, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.emptyBody, { color: theme.textSecondary }]}>{body}</Text>

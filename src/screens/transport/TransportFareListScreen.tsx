@@ -237,7 +237,7 @@ export const TransportFareListScreen = ({ navigation }: any) => {
                 </View>
                 <View style={styles.priceWrap}>
                   <Text style={[styles.fromText, { color: theme.textSecondary }]}>per seat</Text>
-                  <Text style={styles.priceText}>{formatTransportPrice(fare.price_per_seat)}</Text>
+                  <Text style={[styles.priceText, { color: theme.linkColor }]}>{formatTransportPrice(fare.price_per_seat)}</Text>
                 </View>
               </View>
               <View style={styles.routeLine}>
@@ -260,8 +260,8 @@ export const TransportFareListScreen = ({ navigation }: any) => {
                 </View>
                 {fare.estimated_duration_minutes ? <View style={styles.metaPill}><Ionicons name="time-outline" size={15} color={theme.textSecondary} /><Text style={[styles.metaText, { color: theme.textSecondary }]}>{fare.estimated_duration_minutes} min</Text></View> : null}
                 <View style={styles.actions}>
-                  <TouchableOpacity style={[styles.iconBtn, { backgroundColor: theme.highlightColor }]} onPress={() => toggleActive(fare)}><Ionicons name={fare.is_active ? 'pause-outline' : 'play-outline'} size={18} color={colors.primary} /></TouchableOpacity>
-                  <TouchableOpacity style={[styles.iconBtn, { backgroundColor: theme.highlightColor }]} onPress={() => startEdit(fare)}><Ionicons name="create-outline" size={18} color={colors.primary} /></TouchableOpacity>
+                  <TouchableOpacity style={[styles.iconBtn, { backgroundColor: theme.highlightColor }]} onPress={() => toggleActive(fare)}><Ionicons name={fare.is_active ? 'pause-outline' : 'play-outline'} size={18} color={theme.linkColor} /></TouchableOpacity>
+                  <TouchableOpacity style={[styles.iconBtn, { backgroundColor: theme.highlightColor }]} onPress={() => startEdit(fare)}><Ionicons name="create-outline" size={18} color={theme.linkColor} /></TouchableOpacity>
                   <TouchableOpacity style={[styles.iconBtn, styles.deleteBtn]} onPress={() => remove(fare)}><Ionicons name="trash-outline" size={18} color={colors.error} /></TouchableOpacity>
                 </View>
               </View>

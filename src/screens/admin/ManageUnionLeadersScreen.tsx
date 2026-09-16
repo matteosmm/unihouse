@@ -236,7 +236,7 @@ export const ManageUnionLeadersScreen = ({ navigation }: any) => {
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
             placeholder="Search union leaders"
-            placeholderTextColor={colors.gray}
+            placeholderTextColor={theme.placeholderText}
             value={search}
             onChangeText={setSearch}
           />
@@ -295,7 +295,7 @@ export const ManageUnionLeadersScreen = ({ navigation }: any) => {
                 value={fullName}
                 onChangeText={setFullName}
                 placeholder="Full name"
-                placeholderTextColor={colors.gray}
+                placeholderTextColor={theme.placeholderText}
               />
 
               <Text style={[styles.label, { color: theme.textSecondary }]}>Phone</Text>
@@ -304,7 +304,7 @@ export const ManageUnionLeadersScreen = ({ navigation }: any) => {
                 value={phone}
                 onChangeText={setPhone}
                 placeholder="09xx xxx xxx"
-                placeholderTextColor={colors.gray}
+                placeholderTextColor={theme.placeholderText}
                 keyboardType="phone-pad"
               />
 
@@ -314,7 +314,7 @@ export const ManageUnionLeadersScreen = ({ navigation }: any) => {
                 value={university}
                 onChangeText={setUniversity}
                 placeholder="University"
-                placeholderTextColor={colors.gray}
+                placeholderTextColor={theme.placeholderText}
               />
 
               <View style={[styles.switchRow, { borderColor: theme.border }]}>
@@ -389,7 +389,7 @@ export const ManageUnionLeadersScreen = ({ navigation }: any) => {
               autoCapitalize="characters"
               autoCorrect={false}
               placeholder="DELETE"
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
             />
 
             <View style={styles.sheetActions}>

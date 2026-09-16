@@ -505,7 +505,7 @@ export const MarketplaceScreen = ({ navigation }: any) => {
                     setSearchQuery('');
                   }}
                 >
-                  <Text style={styles.resetButtonText}>Show all items</Text>
+          <Text style={[styles.resetButtonText, { color: theme.linkColor }]}>Show all items</Text>
                 </TouchableOpacity>
               )}
             </View>

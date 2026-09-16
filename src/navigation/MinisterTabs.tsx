@@ -5,9 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MinisterDashboardScreen } from '../screens/minister/MinisterDashboardScreen';
 import { ManageAgentsScreen } from '../screens/minister/ManageAgentsScreen';
-import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
-import { NotificationScreen } from '../screens/NotificationScreen';
+import { ManageComplaintsScreen } from '../screens/minister/ManageComplaintsScreen';
 import { useTheme } from '../context/ThemeContext';
 import { colors, spacing, borderRadius, shadows } from '../theme';
 
@@ -41,7 +40,6 @@ const FloatingTabBar = ({ state, descriptors, navigation }: any) => {
             Dashboard: 'grid',
             Agents: 'people',
             Complaints: 'chatbox-ellipses',
-            Notifications: 'notifications',
             Profile: 'person',
           };
 
@@ -76,7 +74,6 @@ export const MinisterTabs = () => {
       <Tab.Screen name="Dashboard" component={MinisterDashboardScreen} />
       <Tab.Screen name="Agents" component={ManageAgentsScreen} />
       <Tab.Screen name="Complaints" component={ManageComplaintsScreen} />
-      <Tab.Screen name="Notifications" component={NotificationScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

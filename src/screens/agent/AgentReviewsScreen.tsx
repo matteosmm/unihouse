@@ -18,6 +18,7 @@ import { AdBanner } from '../../components/AdBanner';
 import { colors, spacing, typography } from '../../theme';
 import { AgentScreenLayout } from '../../components/agent/AgentScreenLayout';
 import { Skeleton } from '../../components/Skeleton';
+import { RemoteImage } from '../../components/RemoteImage';
 import { getAgentReviews, respondToReview } from '../../services/reservationService';
 
 export const AgentReviewsScreen = ({ navigation }: any) => {
@@ -77,6 +78,13 @@ export const AgentReviewsScreen = ({ navigation }: any) => {
     return (
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.topRow}>
+          <RemoteImage
+            uri={item.student?.avatar_url}
+            bucket="avatars"
+            style={styles.studentAvatar}
+            fallbackIcon="person"
+            showSpinner={false}
+          />
           <View style={{ flex: 1 }}>
             <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
               {item.student?.full_name ?? 'Student'}
@@ -110,7 +118,7 @@ export const AgentReviewsScreen = ({ navigation }: any) => {
 
         {item.agent_response ? (
           <View style={[styles.reply, { backgroundColor: colors.primaryMuted }]}>
-            <Text style={styles.replyLabel}>Your reply</Text>
+            <Text style={[styles.replyLabel, { color: theme.linkColor }]}>Your reply</Text>
             <Text style={[styles.replyText, { color: colors.primaryDark }]}>
               {item.agent_response}
             </Text>
@@ -158,7 +166,7 @@ export const AgentReviewsScreen = ({ navigation }: any) => {
             }}
           >
             <Ionicons name="return-down-forward" size={15} color={colors.primary} />
-            <Text style={styles.replyPromptText}>Reply</Text>
+            <Text style={[styles.replyPromptText, { color: theme.linkColor }]}>Reply</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -199,7 +207,7 @@ export const AgentReviewsScreen = ({ navigation }: any) => {
           contentContainerStyle={{ padding: spacing.lg }}
           ListHeaderComponent={
             <View style={[styles.summary, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={styles.avg}>{average.toFixed(1)}</Text>
+            <Text style={[styles.avg, { color: theme.linkColor }]}>{average.toFixed(1)}</Text>
               <View>
                 <View style={{ flexDirection: 'row' }}>
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -261,6 +269,7 @@ const styles = StyleSheet.create({
   avgSub: { fontSize: typography.xs, marginTop: 2 },
   card: { borderRadius: 18, borderWidth: 1, padding: spacing.md, marginBottom: spacing.md },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  studentAvatar: { width: 42, height: 42, borderRadius: 21 },
   name: { fontSize: typography.sm, fontWeight: typography.bold },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
   date: { fontSize: typography.xs, marginLeft: 6 },

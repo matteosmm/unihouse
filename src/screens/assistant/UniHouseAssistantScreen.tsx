@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useChatKeyboard } from '../../hooks/useChatKeyboard';
+import { FormattedAssistantText } from '../../components/assistant/FormattedAssistantText';
 import {
   askUniHouseAssistant,
   AssistantHistoryItem,
@@ -192,9 +193,15 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
                 },
           ]}
         >
-          <Text selectable style={[styles.messageText, { color: isUser ? colors.white : theme.text }]}>
-            {item.text}
-          </Text>
+          {isUser ? (
+            <Text selectable style={[styles.messageText, { color: colors.white }]}>
+              {item.text}
+            </Text>
+          ) : (
+            <FormattedAssistantText style={[styles.messageText, { color: theme.text }]}>
+              {item.text}
+            </FormattedAssistantText>
+          )}
           {item.isError && item.retryQuestion ? (
             <TouchableOpacity
               accessibilityRole="button"
@@ -204,7 +211,7 @@ export const UniHouseAssistantScreen = ({ navigation }: any) => {
               disabled={sending}
             >
               <Ionicons name="refresh" size={15} color={colors.primary} />
-              <Text style={styles.retryInlineText}>Try again</Text>
+              <Text style={[styles.retryInlineText, { color: theme.linkColor }]}>Try again</Text>
             </TouchableOpacity>
           ) : null}
         </View>

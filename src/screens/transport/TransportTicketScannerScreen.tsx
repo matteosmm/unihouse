@@ -157,7 +157,7 @@ export const TransportTicketScannerScreen = ({ navigation }: any) => {
             </View>
 
             <View style={[styles.securityNote, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
+              <Ionicons name="shield-checkmark-outline" size={22} color={theme.linkColor} />
               <Text style={[styles.securityText, { color: theme.textSecondary }]}>
                 A screenshot alone is not accepted. Every scan is verified against the provider's own trip records.
               </Text>
@@ -224,8 +224,8 @@ export const TransportTicketScannerScreen = ({ navigation }: any) => {
             )}
 
             <TouchableOpacity style={[styles.secondaryButton, { borderColor: theme.border }]} onPress={resetScanner}>
-              <Ionicons name="scan-outline" size={19} color={colors.primary} />
-              <Text style={styles.secondaryButtonText}>Scan another ticket</Text>
+              <Ionicons name="scan-outline" size={19} color={theme.linkColor} />
+              <Text style={[styles.secondaryButtonText, { color: theme.linkColor }]}>Scan another ticket</Text>
             </TouchableOpacity>
           </View>
         ) : null}

@@ -3,6 +3,7 @@ import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography, spacing, borderRadius, shadows } from '../theme';
 import { AnimatedLoader } from './AnimatedLoader';
+import { useTheme } from '../context/ThemeContext';
 
 interface ButtonProps {
   title: string;
@@ -39,10 +40,24 @@ export const Button: React.FC<ButtonProps> = ({
   gradientStart = { x: 0, y: 0 },
   gradientEnd = { x: 1, y: 1 },
 }) => {
+  const { theme, isDarkMode } = useTheme();
+  const themedSecondary = isDarkMode
+    ? { backgroundColor: theme.highlightColor }
+    : undefined;
+  const themedOutline = isDarkMode
+    ? { borderColor: theme.linkColor }
+    : undefined;
+  const themedText =
+    isDarkMode && ['secondary', 'outline', 'ghost'].includes(variant)
+      ? { color: theme.linkColor }
+      : undefined;
+
   const buttonStyles = [
     styles.button,
     styles[size],
     gradientColors ? styles.gradientButtonBase : styles[variant],
+    variant === 'secondary' && themedSecondary,
+    variant === 'outline' && themedOutline,
     disabled && styles.disabled,
     fullWidth && styles.fullWidth,
     rounded && styles.rounded,
@@ -54,6 +69,7 @@ export const Button: React.FC<ButtonProps> = ({
     styles.text,
     styles[`${size}Text`],
     gradientColors ? styles.gradientText : styles[`${variant}Text`],
+    themedText,
     textStyle,
   ];
 

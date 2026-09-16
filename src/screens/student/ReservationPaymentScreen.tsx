@@ -19,6 +19,7 @@ import {
   waitForPayment,
   waitForBalancePayment,
   verifyPayment,
+  getLatestPayment,
   formatKwacha,
   MobileNetwork,
 } from '../../services/reservationService';
@@ -46,6 +47,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
   const [note, setNote] = useState<string | null>(null);
   const [sandbox, setSandbox] = useState(false);
   const [checkingAgain, setCheckingAgain] = useState(false);
+  const [paymentReference, setPaymentReference] = useState<string | null>(null);
 
   // Lets the polling loop stop if the screen goes away mid-wait.
   const cancelRef = useRef({ cancelled: false });
@@ -70,6 +72,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
         network,
         kind,
       });
+      setPaymentReference(res.reference);
 
       setSandbox(Boolean(res.sandbox));
 
@@ -120,6 +123,8 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
     try {
       const result = await verifyPayment(reservation.id);
       if (result?.status === 'successful') {
+        const latest = await getLatestPayment(reservation.id);
+        setPaymentReference(latest?.reference ?? null);
         setPhase('done');
         return;
       }
@@ -152,6 +157,21 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
               ? 'The BH Assistance has been paid in full. It is on its way to their mobile money.'
               : 'The location and the contact details are now unlocked. The rest is paid to the BH Assistance directly - in person or through the app.'}
           </Text>
+
+          <TouchableOpacity
+            style={styles.receiptCta}
+            onPress={() =>
+              paymentReference
+                ? navigation.navigate('Receipt', { reference: paymentReference })
+                : navigation.navigate('StaffReceipts')
+            }
+            activeOpacity={0.9}
+          >
+            <Ionicons name="document-text" size={18} color={colors.primary} />
+              <Text style={[styles.receiptCtaText, { color: theme.linkColor }]}>
+              {paymentReference ? 'View and save receipt PDF' : 'Open my payment receipts'}
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.cta}
@@ -237,7 +257,7 @@ export const ReservationPaymentScreen = ({ route, navigation }: any) => {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={[styles.amountCard, { backgroundColor: colors.primaryMuted }]}>
           <Text style={[styles.amountLabel, { color: colors.primaryDark }]}>Amount due</Text>
-          <Text style={styles.amountValue}>{formatKwacha(reservation.fee_ngwee)}</Text>
+          <Text style={[styles.amountValue, { color: theme.linkColor }]}>{formatKwacha(reservation.fee_ngwee)}</Text>
           <Text style={[styles.amountSub, { color: colors.primaryDark }]} numberOfLines={1}>
             {listing.title}
           </Text>
@@ -375,6 +395,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ctaText: { color: colors.white, fontSize: typography.base, fontWeight: typography.bold },
+  receiptCta: {
+    width: '100%',
+    maxWidth: 420,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    borderRadius: 999,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  receiptCtaText: { color: colors.primary, fontSize: typography.sm, fontWeight: typography.bold },
   secondaryCta: { paddingVertical: spacing.md, marginTop: spacing.sm },
   secondaryCtaText: { fontSize: typography.sm, fontWeight: typography.semibold },
   centred: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },

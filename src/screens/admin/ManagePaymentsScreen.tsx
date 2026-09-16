@@ -487,11 +487,11 @@ export const ManagePaymentsScreen = ({ navigation }: any) => {
               setShowImageModal(true);
             }}
           >
-            <Text style={styles.proofLabel}>Payment Proof:</Text>
+              <Text style={[styles.proofLabel, { color: theme.text }]}>Payment Proof:</Text>
             <Image source={{ uri: payment.proofUrl }} style={styles.proofImage} />
             <View style={styles.viewFullImageBadge}>
               <Ionicons name="expand" size={16} color={colors.primary} />
-              <Text style={styles.viewFullImageText}>Tap to view full image</Text>
+              <Text style={[styles.viewFullImageText, { color: theme.linkColor }]}>Tap to view full image</Text>
             </View>
           </TouchableOpacity>
         )}

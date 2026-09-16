@@ -19,6 +19,7 @@ import { colors, spacing, typography, gradients } from '../theme';
 import { StarRating } from '../components/StarRating';
 import { Input } from '../components/Input';
 import { Button } from '../components/Button';
+import { RemoteImage } from '../components/RemoteImage';
 
 interface SellerRating {
   id: string;
@@ -225,11 +226,13 @@ export const RatingsAndReviewsScreen = ({ navigation, route }: any) => {
   const renderReview = ({ item }: { item: SellerRating }) => (
     <View style={styles.reviewCard}>
       <View style={styles.reviewHeader}>
-        <View style={styles.avatarFallback}>
-          <Text style={styles.avatarInitial}>
-            {item.buyer?.full_name?.[0]?.toUpperCase?.() || '?'}
-          </Text>
-        </View>
+        <RemoteImage
+          uri={item.buyer?.avatar_url}
+          bucket="avatars"
+          style={styles.avatarFallback}
+          fallbackIcon="person"
+          showSpinner={false}
+        />
         <View style={styles.reviewMeta}>
           <Text style={styles.buyerName}>{item.buyer?.full_name || 'Anonymous buyer'}</Text>
           <Text style={styles.reviewDate}>{new Date(item.created_at).toLocaleDateString()}</Text>
@@ -595,11 +598,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryMuted,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarInitial: {
-    color: colors.primaryDark,
-    fontSize: typography.lg,
-    fontWeight: typography.semibold,
   },
   reviewMeta: {
     flex: 1,

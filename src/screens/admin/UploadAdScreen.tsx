@@ -307,12 +307,12 @@ export const UploadAdScreen = ({ navigation }: any) => {
           ) : (
             <TouchableOpacity style={styles.uploadButton} onPress={pickMedia}>
               <Ionicons name="cloud-upload" size={48} color={colors.primary} />
-              <Text style={styles.uploadText}>
+              <Text style={[styles.uploadText, { color: theme.linkColor }]}>
                 {isTransportProvider ? 'Select fare flyer' : 'Select Image or Video'}
               </Text>
-              <Text style={styles.uploadHint}>Images: PNG/JPG (Max 15MB)</Text>
+              <Text style={[styles.uploadHint, { color: theme.textSecondary }]}>Images: PNG/JPG (Max 15MB)</Text>
               {!isTransportProvider && (
-                <Text style={styles.uploadHint}>Videos: MP4/MOV (Max 7 minutes, 500MB)</Text>
+              <Text style={[styles.uploadHint, { color: theme.textSecondary }]}>Videos: MP4/MOV (Max 7 minutes, 500MB)</Text>
               )}
             </TouchableOpacity>
           )}
@@ -321,7 +321,7 @@ export const UploadAdScreen = ({ navigation }: any) => {
         {uploading && (
           <View style={styles.uploadingIndicator}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.uploadingText}>Uploading advertisement...</Text>
+              <Text style={[styles.uploadingText, { color: theme.textSecondary }]}>Uploading advertisement...</Text>
           </View>
         )}
 

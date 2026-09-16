@@ -112,7 +112,7 @@ export const SubmitComplaintScreen = ({ navigation }: any) => {
             <TextInput
               style={inputStyle}
               placeholder="Brief summary"
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
               value={subject}
               onChangeText={setSubject}
             />
@@ -138,7 +138,7 @@ export const SubmitComplaintScreen = ({ navigation }: any) => {
             <TextInput
               style={[inputStyle, styles.textArea]}
               placeholder="Describe what happened..."
-              placeholderTextColor={colors.gray}
+              placeholderTextColor={theme.placeholderText}
               value={description}
               onChangeText={setDescription}
               multiline

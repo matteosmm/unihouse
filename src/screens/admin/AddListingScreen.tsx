@@ -8,6 +8,7 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -23,9 +24,14 @@ import { reverseGeocode } from '../../services/geocodingService';
 import { LocationPickerModal } from '../../components/LocationPickerModal';
 import { BlockingLoader } from '../../components/LoadingState';
 import { uploadMultipleImages } from '../../services/imageUploadService';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, borderRadius } from '../../theme';
 import { AdminScreenLayout } from '../../components/admin/AdminScreenLayout';
 import { notifyStudentsOfNewListing } from '../../services/socialFeaturesService';
+import {
+  ListingFormHeader,
+  ListingInfoBanner,
+  ListingSectionCard,
+} from '../../components/listings/ListingFormChrome';
 
 // Helper function to get full university name from code
 const getUniversityLabel = (code: string): string => {
@@ -60,6 +66,8 @@ const getUniversityLabel = (code: string): string => {
 export const AddListingScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const { width } = useWindowDimensions();
+  const stackFields = width < 390;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -221,31 +229,26 @@ export const AddListingScreen = ({ navigation }: any) => {
   return (
     <AdminScreenLayout backgroundColor={theme.background}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Add Listing</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ListingFormHeader onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.infoCard, { backgroundColor: isDarkMode ? theme.card : colors.primaryMuted, borderColor: theme.border }]}> 
-          <Ionicons name="information-circle" size={20} color={colors.primary} />
-          <Text style={[styles.infoText, { color: theme.text }]}>Create a complete listing with clear details and quality photos to improve student trust.</Text>
-        </View>
+        <ListingInfoBanner />
 
-        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Basic Information</Text>
+        <ListingSectionCard
+          icon="document-text"
+          title="Basic Information"
+          subtitle="Start with the essentials about your property."
+        >
           <Input
             label="Title *"
             placeholder="e.g., Modern 2-Bedroom Apartment"
             value={title}
             onChangeText={setTitle}
+            icon="home"
           />
 
           <View style={styles.inputGroup}>
@@ -257,32 +260,38 @@ export const AddListingScreen = ({ navigation }: any) => {
               multiline
               numberOfLines={4}
               style={styles.textArea}
+              icon="list"
             />
           </View>
 
-          <View style={styles.row}>
-            <View style={styles.halfInput}>
+          <View style={[styles.row, stackFields && styles.stackRow]}>
+            <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
               <Input
                 label="Price (K/month) *"
                 placeholder="2000"
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="numeric"
+                icon="cash"
               />
             </View>
-            <View style={styles.halfInput}>
+            <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
               <Input
                 label="Location *"
                 placeholder="e.g., Riverside"
                 value={location}
                 onChangeText={setLocation}
+                icon="location"
               />
             </View>
           </View>
-        </View>
+        </ListingSectionCard>
 
-        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Property Details</Text>
+        <ListingSectionCard
+          icon="business"
+          title="Property Details"
+          subtitle="Help students understand the available space."
+        >
           <View style={styles.pickerContainer}>
             <Text style={[styles.label, { color: theme.text }]}>Property Type</Text>
             <View style={[styles.pickerWrapper, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}> 
@@ -300,23 +309,25 @@ export const AddListingScreen = ({ navigation }: any) => {
             </View>
           </View>
 
-          <View style={styles.row}>
-            <View style={styles.halfInput}>
+          <View style={[styles.row, stackFields && styles.stackRow]}>
+            <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
               <Input
                 label="Bedspaces"
                 placeholder="1"
                 value={bedrooms}
                 onChangeText={setBedrooms}
                 keyboardType="numeric"
+                icon="bed"
               />
             </View>
-            <View style={styles.halfInput}>
+            <View style={[styles.halfInput, stackFields && styles.stackedInput]}>
               <Input
                 label="Bathrooms"
                 placeholder="1"
                 value={bathrooms}
                 onChangeText={setBathrooms}
                 keyboardType="numeric"
+                icon="water"
               />
             </View>
           </View>
@@ -327,11 +338,15 @@ export const AddListingScreen = ({ navigation }: any) => {
             value={totalRooms}
             onChangeText={setTotalRooms}
             keyboardType="numeric"
+            icon="grid"
           />
-        </View>
+        </ListingSectionCard>
 
-        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>University and Contact</Text>
+        <ListingSectionCard
+          icon="school"
+          title="University & Contact"
+          subtitle="Choose the campus and provide contact details."
+        >
           <View style={styles.pickerContainer}>
             <Text style={[styles.label, { color: theme.text }]}>University Proximity</Text>
             {isAdmin ? (
@@ -373,7 +388,7 @@ export const AddListingScreen = ({ navigation }: any) => {
                     {getUniversityLabel(agentUniversity)}
                   </Text>
                 </View>
-                <Text style={styles.lockedHint}>
+                  <Text style={[styles.lockedHint, { color: theme.textSecondary }]}>
                   Agents can only list properties near their registered university
                 </Text>
               </View>
@@ -385,6 +400,7 @@ export const AddListingScreen = ({ navigation }: any) => {
             placeholder="WiFi, Parking, Security, etc."
             value={amenities}
             onChangeText={setAmenities}
+            icon="sparkles"
           />
 
           <Input
@@ -392,12 +408,16 @@ export const AddListingScreen = ({ navigation }: any) => {
             placeholder="+260 XXX XXXXXX, +260 XXX XXXXXX"
             value={phoneNumbers}
             onChangeText={setPhoneNumbers}
+            icon="call"
           />
-        </View>
+        </ListingSectionCard>
 
         {/* Boarding house location */}
-        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Boarding House Location *</Text>
+        <ListingSectionCard
+          icon="map"
+          title="Boarding House Location"
+          subtitle="Pin the exact location students will navigate to."
+        >
           <Text style={[styles.locationHint, { color: theme.textSecondary }]}>
             Required. Capture the exact spot with GPS if you are there, or pin it on the map.
             Students unlock this after paying the reservation fee.
@@ -443,21 +463,18 @@ export const AddListingScreen = ({ navigation }: any) => {
               </Text>
             </View>
           )}
-        </View>
-        <View style={[styles.sectionCard, shadows.card, { backgroundColor: theme.card, borderColor: theme.border }]}> 
-          <View style={styles.mediaHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Photos</Text>
-            {images.length > 0 && (
-              <View style={styles.imageCountBadge}>
-                <Text style={styles.imageCountText}>{images.length}</Text>
-              </View>
-            )}
-          </View>
+        </ListingSectionCard>
+        <ListingSectionCard
+          icon="images"
+          title="Property Photos"
+          subtitle="Add clear, high-quality photos of the property."
+          badge={images.length > 0 ? `${images.length} selected` : 'Min. 1 photo'}
+        >
 
           <TouchableOpacity style={[styles.addImageButton, { borderColor: theme.border }]} onPress={pickImage}>
-            <Ionicons name="camera" size={32} color={colors.primary} />
-            <Text style={styles.addImageText}>Add Photos</Text>
-            <Text style={styles.addImageHint}>Use bright and clear room photos</Text>
+            <Ionicons name="images" size={34} color={colors.primary} />
+            <Text style={[styles.addImageText, { color: theme.linkColor }]}>Tap to upload photos</Text>
+            <Text style={[styles.addImageHint, { color: theme.textSecondary }]}>Add bright, clear room photos (JPG or PNG)</Text>
           </TouchableOpacity>
 
           {images.length > 0 ? (
@@ -477,12 +494,12 @@ export const AddListingScreen = ({ navigation }: any) => {
           ) : (
             <Text style={[styles.emptyMediaText, { color: theme.textSecondary }]}>No photos selected yet.</Text>
           )}
-        </View>
+        </ListingSectionCard>
 
         {uploadingImages && (
           <View style={styles.uploadingContainer}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.uploadingText}>Uploading images...</Text>
+              <Text style={[styles.uploadingText, { color: theme.textSecondary }]}>Uploading images...</Text>
           </View>
         )}
 
@@ -492,6 +509,11 @@ export const AddListingScreen = ({ navigation }: any) => {
           loading={loading}
           disabled={uploadingImages}
           style={styles.submitButton}
+          size="large"
+          fullWidth
+          gradientColors={['#0F5B46', '#167A59']}
+          icon={<Ionicons name="arrow-forward" size={22} color={colors.white} />}
+          iconPosition="right"
         />
       </ScrollView>
 
@@ -553,6 +575,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: spacing.lg,
     paddingBottom: spacing['3xl'],
+    gap: spacing.md,
   },
   infoCard: {
     flexDirection: 'row',
@@ -597,9 +620,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: -spacing.xs,
   },
+  stackRow: {
+    flexDirection: 'column',
+    marginHorizontal: 0,
+  },
   halfInput: {
     flex: 1,
     paddingHorizontal: spacing.xs,
+  },
+  stackedInput: {
+    paddingHorizontal: 0,
   },
   pickerContainer: {
     marginBottom: spacing.md,
@@ -657,9 +687,10 @@ const styles = StyleSheet.create({
   },
   addImageButton: {
     borderWidth: 2,
-    borderColor: colors.borderGray,
+    borderColor: colors.primary,
     borderStyle: 'dashed',
     borderRadius: borderRadius.lg,
+    minHeight: 142,
     paddingVertical: spacing.xl,
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
@@ -714,6 +745,8 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   submitButton: {
+    minHeight: 62,
+    borderRadius: 20,
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
   },

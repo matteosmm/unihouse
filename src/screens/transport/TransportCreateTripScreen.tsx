@@ -197,8 +197,8 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Choose a published fare</Text>
               <Text style={[styles.help, { color: theme.textSecondary }]}>Reuse a route and price, then add this trip's time and seats.</Text>
             </View>
-            <TouchableOpacity onPress={() => navigation.navigate('TransportFareList')}>
-              <Text style={styles.manageFaresText}>Manage fares</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('TransportProviderDashboard', { screen: 'TransportFareList' })}>
+              <Text style={[styles.manageFaresText, { color: theme.linkColor }]}>Manage fares</Text>
             </TouchableOpacity>
           </View>
           {fares.length ? (
@@ -222,7 +222,7 @@ export const TransportCreateTripScreen = ({ navigation }: any) => {
               })}
             </ScrollView>
           ) : (
-            <TouchableOpacity style={[styles.emptyFare, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => navigation.navigate('TransportFareList')}>
+            <TouchableOpacity style={[styles.emptyFare, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={() => navigation.navigate('TransportProviderDashboard', { screen: 'TransportFareList' })}>
               <View style={styles.emptyFareIcon}><Ionicons name="pricetags-outline" size={21} color={colors.primary} /></View>
               <View style={styles.emptyFareCopy}>
                 <Text style={[styles.emptyFareTitle, { color: theme.text }]}>Create your route price list</Text>

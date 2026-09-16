@@ -52,7 +52,7 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
         .from('agent_verification_requests')
         .select(
           `*,
-           users:user_id (
+           users:user_id!inner (
              full_name,
              email,
              university,
@@ -60,6 +60,10 @@ export const ManageAgentVerificationsScreen = ({ navigation }: any) => {
            )`
         )
         .order('created_at', { ascending: false });
+
+      if (currentUser?.role === 'minister') {
+        query = query.eq('users.university', 'CBU');
+      }
 
       if (filter !== 'all') {
         query = query.eq('status', filter);

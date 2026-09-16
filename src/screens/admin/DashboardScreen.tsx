@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
   Animated,
   Easing,
   useWindowDimensions,
+  ImageBackground,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,8 +23,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../config/supabase';
 import { Analytics } from '../../types';
-import { colors, typography, spacing, gradients } from '../../theme';
+import { colors, typography, spacing } from '../../theme';
 import { useFabOffset, useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { navigateToAvailableRoute } from '../../utils/stackNavigation';
 
 interface Activity {
   id: string;
@@ -31,9 +34,35 @@ interface Activity {
   created_at: string;
 }
 
+const ADMIN_IMAGES = {
+  hero: require('../../../assets/admin-dashboard/control-center-hero.jpg'),
+  listings: require('../../../assets/admin-dashboard/listings.jpg'),
+  bookings: require('../../../assets/admin-dashboard/bookings.jpg'),
+  students: require('../../../assets/admin-dashboard/students.jpg'),
+  marketplace: require('../../../assets/admin-dashboard/marketplace.jpg'),
+  messages: require('../../../assets/admin-dashboard/messages.jpg'),
+} as const;
+
+// Purpose-made portrait crops for the compact Performance Snapshot cards.
+// These are kept separate from the wider Primary Action imagery so each
+// metric has a scene that communicates its meaning at a glance.
+const PERFORMANCE_IMAGES = {
+  listings: require('../../../assets/admin-dashboard/performance-listings-v2.jpg'),
+  bookings: require('../../../assets/admin-dashboard/performance-bookings-v2.jpg'),
+  revenue: require('../../../assets/admin-dashboard/performance-revenue-v2.jpg'),
+  students: require('../../../assets/admin-dashboard/performance-students-v2.jpg'),
+  marketplace: require('../../../assets/admin-dashboard/performance-marketplace-v2.jpg'),
+  messages: require('../../../assets/admin-dashboard/performance-messages-v2.jpg'),
+} as const;
+
 export const DashboardScreen = ({ navigation }: any) => {
   const { user } = useAuth();
   const { theme, isDarkMode } = useTheme();
+  const dashboardBackground = isDarkMode ? theme.background : '#061712';
+  const dashboardSurface = isDarkMode ? theme.card : '#0D2822';
+  const dashboardText = '#F8FAFC';
+  const dashboardMuted = '#A9BDB6';
+  const dashboardTertiary = '#789088';
   const { width } = useWindowDimensions();
   const assistantBottom = useFabOffset(0);
   const tabBarClearance = useTabBarClearance();
@@ -58,6 +87,10 @@ export const DashboardScreen = ({ navigation }: any) => {
   const [recentActivity, setRecentActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const openReceipts = useCallback(() => {
+    navigateToAvailableRoute(navigation, 'StaffReceipts');
+  }, [navigation]);
 
   useEffect(() => {
     void fetchAnalytics();
@@ -225,7 +258,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Total Listings',
         value: analytics?.total_listings || 0,
         icon: 'home' as const,
-        gradient: gradients.primary as [string, string],
+        image: PERFORMANCE_IMAGES.listings,
+        iconColor: '#0EA5E9',
         onPress: () => navigation.navigate('ManageListings'),
       },
       {
@@ -233,7 +267,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Total Bookings',
         value: analytics?.total_bookings || 0,
         icon: 'calendar' as const,
-        gradient: gradients.secondary as [string, string],
+        image: PERFORMANCE_IMAGES.bookings,
+        iconColor: '#22C55E',
         onPress: () => navigation.navigate('ManageBookings'),
       },
       {
@@ -241,7 +276,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Revenue',
         value: `K${analytics?.total_revenue || 0}`,
         icon: 'cash' as const,
-        gradient: gradients.dark as [string, string],
+        image: PERFORMANCE_IMAGES.revenue,
+        iconColor: '#10B981',
         onPress: () => {},
       },
       {
@@ -249,7 +285,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Students',
         value: analytics?.active_students || 0,
         icon: 'people' as const,
-        gradient: ['#0EA5E9', '#22D3EE'] as [string, string],
+        image: PERFORMANCE_IMAGES.students,
+        iconColor: '#14B8A6',
         onPress: () => {},
       },
       {
@@ -257,7 +294,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Marketplace',
         value: analytics?.marketplace_items || 0,
         icon: 'cart' as const,
-        gradient: ['#14B8A6', '#2DD4BF'] as [string, string],
+        image: PERFORMANCE_IMAGES.marketplace,
+        iconColor: '#10B981',
         onPress: () => navigation.navigate('ManageMarketplace'),
       },
       {
@@ -265,7 +303,8 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Unread Messages',
         value: analytics?.unread_messages || 0,
         icon: 'chatbubbles' as const,
-        gradient: ['#6366F1', '#8B5CF6'] as [string, string],
+        image: PERFORMANCE_IMAGES.messages,
+        iconColor: '#6D5DFB',
         onPress: () => navigation.navigate('AdminSupportDashboard'),
       },
     ],
@@ -279,7 +318,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Add Listing',
         subtitle: 'Create a new property post',
         icon: 'add-circle' as const,
-        gradient: ['#0F766E', '#0EA5E9'] as [string, string],
+        image: ADMIN_IMAGES.listings,
         onPress: () => navigation.navigate('AddListing'),
       },
       {
@@ -287,7 +326,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'View Bookings',
         subtitle: 'Approve or decline requests',
         icon: 'calendar' as const,
-        gradient: ['#EA580C', '#F97316'] as [string, string],
+        image: ADMIN_IMAGES.bookings,
         onPress: () => navigation.navigate('ManageBookings'),
       },
       {
@@ -295,7 +334,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Support Inbox',
         subtitle: 'Reply to incoming tickets',
         icon: 'chatbubbles' as const,
-        gradient: ['#4F46E5', '#7C3AED'] as [string, string],
+        image: ADMIN_IMAGES.messages,
         onPress: () => navigation.navigate('AdminSupportDashboard'),
       },
       {
@@ -303,7 +342,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'BH Verifications',
         subtitle: 'Review onboarding requests',
         icon: 'shield-checkmark' as const,
-        gradient: ['#059669', '#22C55E'] as [string, string],
+        image: ADMIN_IMAGES.students,
         onPress: () => navigation.navigate('ManageAgentVerifications'),
       },
     ],
@@ -401,7 +440,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         title: 'Payment Receipts',
         icon: 'receipt' as const,
         color: '#059669',
-        onPress: () => navigation.navigate('StaffReceipts'),
+        onPress: openReceipts,
       },
       {
         key: 'upload-ad',
@@ -432,14 +471,14 @@ export const DashboardScreen = ({ navigation }: any) => {
         onPress: () => navigation.navigate('TestNotifications'),
       },
     ],
-    [navigation]
+    [navigation, openReceipts]
   );
 
   const pendingRequests = analytics?.pending_requests || 0;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+    <SafeAreaView style={[styles.container, { backgroundColor: dashboardBackground }]} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
       <ScrollView
         style={styles.content}
         showsVerticalScrollIndicator={false}
@@ -452,34 +491,46 @@ export const DashboardScreen = ({ navigation }: any) => {
             transform: [{ translateY: heroTranslateY }],
           }}
         >
-          <LinearGradient
-            colors={isDarkMode ? ['#030712', '#111827', '#1f2937'] : ['#0B3B35', '#1A3C34', '#2D5A4E']}
+          <ImageBackground
+            source={ADMIN_IMAGES.hero}
             style={[
               styles.hero,
               {
                 marginHorizontal: isCompact ? spacing.sm : spacing.md,
                 borderRadius: isCompact ? 22 : 28,
-                paddingHorizontal: horizontalSectionPadding,
               },
             ]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            imageStyle={[styles.heroImage, { borderRadius: isCompact ? 22 : 28 }]}
           >
-            <View style={styles.heroGlowOne} />
-            <View style={styles.heroGlowTwo} />
+            <LinearGradient
+              colors={['rgba(3, 28, 23, 0.70)', 'rgba(7, 71, 57, 0.78)', 'rgba(5, 42, 35, 0.94)']}
+              style={[styles.heroOverlay, { paddingHorizontal: horizontalSectionPadding }]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
 
             <View style={styles.heroHeaderRow}>
-              <View>
-                <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>Control Center</Text>
-                <Text style={[styles.subGreeting, isCompact && styles.subGreetingCompact]}>
-                  Welcome back, {user?.full_name}
-                </Text>
+              <View style={styles.brandRow}>
+                <Image source={require('../../../assets/icon.png')} style={styles.brandLogo} />
+                <View>
+                  <Text style={styles.brandName}>UNIHOUSE</Text>
+                  <Text style={styles.brandTagline}>Admin workspace</Text>
+                </View>
               </View>
               <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
                 <View style={[styles.avatarPlaceholder, isCompact && styles.avatarCompact]}>
                   <Ionicons name="person" size={isCompact ? 20 : 22} color={colors.white} />
                 </View>
               </TouchableOpacity>
+            </View>
+
+            <View style={styles.heroTitleBlock}>
+              <View>
+                <Text style={[styles.greeting, isCompact && styles.greetingCompact]}>Control Center</Text>
+                <Text style={[styles.subGreeting, isCompact && styles.subGreetingCompact]}>
+                  Welcome back, {user?.full_name}
+                </Text>
+              </View>
             </View>
 
             <View style={styles.heroMetaRow}>
@@ -492,7 +543,25 @@ export const DashboardScreen = ({ navigation }: any) => {
                 <Text style={styles.metaPillText}>{pendingRequests} pending approvals</Text>
               </View>
             </View>
-          </LinearGradient>
+
+            <TouchableOpacity
+              style={styles.heroReceiptButton}
+              onPress={openReceipts}
+              activeOpacity={0.84}
+              accessibilityRole="button"
+              accessibilityLabel="Open payment receipts and PDF tools"
+            >
+              <View style={styles.heroReceiptIcon}>
+                <Ionicons name="document-text" size={19} color={colors.primary} />
+              </View>
+              <View style={styles.heroReceiptCopy}>
+                <Text style={styles.heroReceiptTitle}>Receipts & PDFs</Text>
+                <Text style={styles.heroReceiptSubtitle}>View, save or print payment receipts</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.white} />
+            </TouchableOpacity>
+            </LinearGradient>
+          </ImageBackground>
         </Animated.View>
 
         <Animated.View
@@ -502,8 +571,8 @@ export const DashboardScreen = ({ navigation }: any) => {
           }}
         >
           <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalSectionPadding }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Performance Snapshot</Text>
-          <Text style={[styles.sectionCaption, { color: theme.textSecondary }]}>Live totals</Text>
+          <Text style={[styles.sectionTitle, { color: dashboardText }]}>Performance Snapshot</Text>
+          <Text style={[styles.sectionCaption, { color: dashboardMuted }]}>Live totals</Text>
           </View>
 
           <View style={[styles.statsGrid, { paddingHorizontal: gridHorizontalPadding, gap: gridGap }]}>
@@ -514,13 +583,18 @@ export const DashboardScreen = ({ navigation }: any) => {
                 onPress={item.onPress}
                 activeOpacity={0.9}
               >
-                <LinearGradient colors={item.gradient} style={styles.statGradient}>
-                  <View style={styles.statIcon}>
+                <ImageBackground source={item.image} style={styles.statImage} imageStyle={styles.statImageRadius}>
+                <LinearGradient
+                  colors={['rgba(3, 28, 23, 0.18)', 'rgba(3, 28, 23, 0.92)']}
+                  style={styles.statGradient}
+                >
+                  <View style={[styles.statIcon, { backgroundColor: item.iconColor }]}>
                     <Ionicons name={item.icon} size={18} color={colors.white} />
                   </View>
                   <Text style={styles.statValue}>{item.value}</Text>
                   <Text style={styles.statTitle}>{item.title}</Text>
                 </LinearGradient>
+                </ImageBackground>
               </TouchableOpacity>
             ))}
           </View>
@@ -533,8 +607,8 @@ export const DashboardScreen = ({ navigation }: any) => {
           }}
         >
           <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalSectionPadding }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Primary Actions</Text>
-            <Text style={[styles.sectionCaption, { color: theme.textSecondary }]}>Most used tools</Text>
+            <Text style={[styles.sectionTitle, { color: dashboardText }]}>Primary Actions</Text>
+            <Text style={[styles.sectionCaption, { color: dashboardMuted }]}>Most used tools</Text>
           </View>
 
           <ScrollView
@@ -549,8 +623,9 @@ export const DashboardScreen = ({ navigation }: any) => {
                 onPress={action.onPress}
                 activeOpacity={0.9}
               >
+                <ImageBackground source={action.image} style={styles.primaryActionImage} imageStyle={styles.primaryActionImageRadius}>
                 <LinearGradient
-                  colors={action.gradient}
+                  colors={['rgba(3, 28, 23, 0.22)', 'rgba(3, 28, 23, 0.94)']}
                   style={styles.primaryActionGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
@@ -561,27 +636,28 @@ export const DashboardScreen = ({ navigation }: any) => {
                   <Text style={styles.primaryActionTitle}>{action.title}</Text>
                   <Text style={styles.primaryActionSubtitle}>{action.subtitle}</Text>
                 </LinearGradient>
+                </ImageBackground>
               </TouchableOpacity>
             ))}
           </ScrollView>
 
           <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalSectionPadding }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Operations Tools</Text>
-            <Text style={[styles.sectionCaption, { color: theme.textSecondary }]}>Everything else</Text>
+            <Text style={[styles.sectionTitle, { color: dashboardText }]}>Operations Tools</Text>
+            <Text style={[styles.sectionCaption, { color: dashboardMuted }]}>Everything else</Text>
           </View>
 
           <View style={[styles.toolsGrid, { paddingHorizontal: gridHorizontalPadding, gap: gridGap }]}>
             {toolsActions.map((action) => (
               <TouchableOpacity
                 key={action.key}
-                style={[styles.toolCard, { backgroundColor: theme.card, width: cardWidth }]}
+                style={[styles.toolCard, { backgroundColor: dashboardSurface, width: cardWidth }]}
                 onPress={action.onPress}
                 activeOpacity={0.85}
               >
                 <View style={[styles.toolIconWrap, { backgroundColor: action.color }]}>
                   <Ionicons name={action.icon} size={18} color={colors.white} />
                 </View>
-                <Text style={[styles.toolText, { color: theme.text }]}>{action.title}</Text>
+                <Text style={[styles.toolText, { color: dashboardText }]}>{action.title}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -594,34 +670,34 @@ export const DashboardScreen = ({ navigation }: any) => {
           }}
         >
           <View style={[styles.sectionHeaderRow, { paddingHorizontal: horizontalSectionPadding }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Recent Activity</Text>
-            <Text style={[styles.sectionCaption, { color: theme.textSecondary }]}>Latest booking events</Text>
+            <Text style={[styles.sectionTitle, { color: dashboardText }]}>Recent Activity</Text>
+            <Text style={[styles.sectionCaption, { color: dashboardMuted }]}>Latest booking events</Text>
           </View>
 
           <View style={[styles.activitySection, { paddingHorizontal: horizontalSectionPadding }]}>
           {loading ? (
-            <View style={[styles.loadingCard, { backgroundColor: theme.card }]}>
+            <View style={[styles.loadingCard, { backgroundColor: dashboardSurface }]}>
               <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Refreshing dashboard data...</Text>
+              <Text style={[styles.loadingText, { color: dashboardMuted }]}>Refreshing dashboard data...</Text>
             </View>
           ) : recentActivity.length > 0 ? (
             recentActivity.map((activity, index) => (
-              <View key={activity.id} style={[styles.activityItem, { backgroundColor: theme.card }]}>
+              <View key={activity.id} style={[styles.activityItem, { backgroundColor: dashboardSurface }]}>
                 <View style={styles.activityTimeline}>
                   <View style={[styles.activityDot, { backgroundColor: colors.primary }]} />
                   {index < recentActivity.length - 1 ? (
                     <View
                       style={[
                         styles.activityLine,
-                        { backgroundColor: isDarkMode ? 'rgba(148, 163, 184, 0.4)' : '#CBD5E1' },
+                        { backgroundColor: 'rgba(148, 163, 184, 0.28)' },
                       ]}
                     />
                   ) : null}
                 </View>
                 <View style={styles.activityContent}>
-                  <Text style={[styles.activityAction, { color: theme.text }]}>{activity.action}</Text>
-                  <Text style={[styles.activityUser, { color: theme.textSecondary }]}>by {activity.user_name}</Text>
-                  <Text style={[styles.activityTime, { color: theme.textTertiary }]}> 
+                  <Text style={[styles.activityAction, { color: dashboardText }]}>{activity.action}</Text>
+                  <Text style={[styles.activityUser, { color: dashboardMuted }]}>by {activity.user_name}</Text>
+                  <Text style={[styles.activityTime, { color: dashboardTertiary }]}>
                     {new Date(activity.created_at).toLocaleDateString()} at{' '}
                     {new Date(activity.created_at).toLocaleTimeString()}
                   </Text>
@@ -629,10 +705,10 @@ export const DashboardScreen = ({ navigation }: any) => {
               </View>
             ))
           ) : (
-            <View style={[styles.emptyCard, { backgroundColor: theme.card }]}>
-              <Ionicons name="time-outline" size={46} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>No recent activity</Text>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>New booking events will appear here automatically.</Text>
+            <View style={[styles.emptyCard, { backgroundColor: dashboardSurface }]}>
+              <Ionicons name="time-outline" size={46} color={dashboardTertiary} />
+              <Text style={[styles.emptyTitle, { color: dashboardText }]}>No recent activity</Text>
+              <Text style={[styles.emptyText, { color: dashboardMuted }]}>New booking events will appear here automatically.</Text>
             </View>
           )}
           </View>
@@ -668,28 +744,13 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.md,
     marginTop: spacing.sm,
     borderRadius: 28,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
     overflow: 'hidden',
   },
-  heroGlowOne: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    top: -70,
-    right: -45,
-  },
-  heroGlowTwo: {
-    position: 'absolute',
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    bottom: -48,
-    left: -25,
+  heroImage: { resizeMode: 'cover' },
+  heroOverlay: {
+    minHeight: 292,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
   },
   heroHeaderRow: {
     flexDirection: 'row',
@@ -733,6 +794,34 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brandLogo: { width: 42, height: 42, borderRadius: 12 },
+  brandName: { color: colors.white, fontSize: typography.lg, fontWeight: typography.bold, letterSpacing: 0.4 },
+  brandTagline: { color: 'rgba(255,255,255,0.76)', fontSize: 10, marginTop: 1 },
+  heroTitleBlock: { marginTop: spacing.lg },
+  heroReceiptButton: {
+    minHeight: 56,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  heroReceiptIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  heroReceiptCopy: { flex: 1, marginHorizontal: spacing.sm },
+  heroReceiptTitle: { color: colors.white, fontSize: typography.sm, fontWeight: typography.bold },
+  heroReceiptSubtitle: { color: 'rgba(255,255,255,0.76)', fontSize: 11, marginTop: 2 },
   metaPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -774,13 +863,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   statCard: {
-    minHeight: 110,
+    minHeight: 148,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  statImage: {
+    flex: 1,
+    minHeight: 148,
+  },
+  statImageRadius: {
+    borderRadius: 20,
   },
   statGradient: {
     borderRadius: 20,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    minHeight: 110,
+    minHeight: 148,
     justifyContent: 'space-between',
   },
   statIcon: {
@@ -792,7 +890,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   statValue: {
-    fontSize: typography.xl,
+    fontSize: typography['2xl'],
     fontWeight: typography.bold,
     color: colors.white,
     marginTop: spacing.md,
@@ -809,11 +907,21 @@ const styles = StyleSheet.create({
   },
   primaryActionCard: {
     width: 236,
+    minHeight: 164,
+    borderRadius: 22,
+    overflow: 'hidden',
+  },
+  primaryActionImage: {
+    flex: 1,
+    minHeight: 164,
+  },
+  primaryActionImageRadius: {
+    borderRadius: 22,
   },
   primaryActionGradient: {
     borderRadius: 22,
     padding: spacing.lg,
-    minHeight: 150,
+    minHeight: 164,
     justifyContent: 'space-between',
   },
   primaryActionIconWrap: {
